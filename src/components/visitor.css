@@ -75,3 +75,12 @@
   .z-header h1 { font-size: 1.72rem; }
   .z-header nav { font-size: .85rem; }
 }
+
+/* The map owns gestures that start on its drawing, not swipes on the rest of the cloth. */
+.z-map { overflow: hidden; overscroll-behavior: none; }
+.z-map .pixel-canvas {
+  touch-action: none;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}

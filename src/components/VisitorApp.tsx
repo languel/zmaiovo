@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowRight, Volume2, VolumeX } from 'lucide-react';
-import { getAudioContext, speakWebSpeechFallback } from '../ai/audioPipeline';
+import { getAudioContext } from '../ai/audioPipeline';
 import { brainRouter } from '../ai/brainRouter';
+import { phononEngine } from '../ai/phononEngine';
+import { setPhononRoster } from '../ai/phononVoiceRecipe';
 import { createBrowserSimulation } from '../app/browserSimulation';
 import { startMusicEar } from '../app/musicEar';
 import { startSimulationDriver } from '../app/simulationDriver';
@@ -30,7 +32,8 @@ function newVisit() {
     inferenceMode: 'story-sim',
     localApiEnabled: false,
     autoLoadCachedModel: false,
-    voiceEngine: 'browser',
+    voiceEngine: 'light',
+    enableWebSpeechFallback: false,
     enableOmniTts: false,
     interludeSeconds: 10,
   };
@@ -58,6 +61,7 @@ export default function VisitorApp() {
   const [settings, setSettings] = useState(initial);
   const [entered, setEntered] = useState(false);
   const [sound, setSound] = useState(false);
+  const [lightVoiceStatus, setLightVoiceStatus] = useState(() => phononEngine.getProgress().status);
   const [view, setView] = useState<'village' | 'loom'>('village');
   const [draft, setDraft] = useState('');
   const [waiting, setWaiting] = useState(false);
@@ -67,6 +71,7 @@ export default function VisitorApp() {
   const fingerprint = useRef('');
   const submitting = useRef(false);
   const welcomePending = useRef(false);
+  const audioChoiceEpoch = useRef(0);
   const waitingForReply = useRef(false);
 
   useEffect(() => {
@@ -81,6 +86,11 @@ export default function VisitorApp() {
       .catch(() => {});
     return () => controller.abort();
   }, []);
+
+  useEffect(() => {
+    setPhononRoster(cast);
+    return phononEngine.subscribe(({ status }) => setLightVoiceStatus(status));
+  }, [cast]);
 
   useEffect(() => {
     const stopDriver = startSimulationDriver(() => sim);
@@ -102,34 +112,48 @@ export default function VisitorApp() {
     setSettings(next);
   };
 
-  function setPlayback(on: boolean) {
+  function setPlayback(on: boolean, welcome = false) {
+    const epoch = ++audioChoiceEpoch.current;
     setSound(on);
-    updateSettings({ enableOmniTts: on });
+    updateSettings({ enableOmniTts: on && phononEngine.isReady() });
     if (!on) {
       brainRouter.flushAudioQueue();
       villageMusic.setEnabled(false, { remember: false });
       return;
     }
     try {
+      // Open the shared audio context during the tap; the voice may arrive much later.
       getAudioContext();
       villageMusic.setEnabled(true, { remember: false });
     } catch {
       setNotice('Music is unavailable in this browser.');
     }
+    // Open the village immediately. Do not queue browser speech while the local voice loads.
+    void phononEngine.load().then(async () => {
+      if (audioChoiceEpoch.current !== epoch) return;
+      updateSettings({ enableOmniTts: true });
+      if (!welcome || submitting.current || visitorThread(sim.conversations, sim.player.id).length > 0) return;
+      welcomePending.current = true;
+      sim.holdStory = true;
+      try {
+        await brainRouter.speakNarration(
+          'Welcome to Zmeyovo. The well has run dry. Ask Stoyan about the water.',
+          sim.modelSettings,
+        );
+      } finally {
+        welcomePending.current = false;
+        sim.holdStory = waitingForReply.current;
+      }
+    }).catch(() => {
+      // The voice status below offers a retry; the music and typed story still work.
+      if (audioChoiceEpoch.current === epoch) updateSettings({ enableOmniTts: false });
+    });
   }
 
   function enter(on: boolean) {
     setEntered(true);
-    setPlayback(on);
-    if (!on) {
-      sim.holdStory = false;
-      return;
-    }
-    welcomePending.current = true;
-    speakWebSpeechFallback('Welcome to Zmeyovo. The village well has run dry. Ask Stoyan what they should do with the water that is left.', 1, undefined, () => {
-      welcomePending.current = false;
-      sim.holdStory = waitingForReply.current;
-    }, { bus: 'narrator' });
+    sim.holdStory = false;
+    setPlayback(on, true);
   }
 
   async function send(event: FormEvent) {
@@ -238,6 +262,12 @@ export default function VisitorApp() {
               </div>
               {dialogue ? <p className="z-notice">Private text test · {dialogue.label}{dialogue.id === 'pratt' ? ' receives this exchange.' : ' runs on this Mac.'}</p> : null}
               {waiting || notice ? <p className="z-notice" role="status">{notice || 'Stoyan is listening…'}</p> : null}
+              {sound && lightVoiceStatus === 'loading' ? (
+                <p className="z-notice" role="status">Preparing Light Voice…</p>
+              ) : null}
+              {sound && (lightVoiceStatus === 'error' || lightVoiceStatus === 'unloaded') ? (
+                <p className="z-notice" role="status">Light Voice is unavailable. <button type="button" className="underline" onClick={() => setPlayback(true, true)}>Retry voice</button></p>
+              ) : null}
             </form>
             {view === 'village' ? <aside className="z-recent" aria-label="Latest exchange" aria-live="polite">
               {lines.length ? <Thread lines={lines.slice(-2)} visitorId={sim.player.id} /> :

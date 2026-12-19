@@ -1363,36 +1363,43 @@ export const VillageView: React.FC<VillageViewProps> = ({
     return { wx, wy };
   };
 
-  const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    dragRef.current = { active: true, moved: false, lastX: e.clientX, lastY: e.clientY };
-    e.currentTarget.setPointerCapture(e.pointerId);
+  const beginMapDrag = (x: number, y: number) => {
+    dragRef.current = { active: true, moved: false, lastX: x, lastY: y };
   };
 
-  const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!dragRef.current.active) return;
-    const dx = e.clientX - dragRef.current.lastX;
-    const dy = e.clientY - dragRef.current.lastY;
-    if (Math.hypot(dx, dy) > 4) {
-      dragRef.current.moved = true;
+  const moveMapDrag = (x: number, y: number) => {
+    const drag = dragRef.current;
+    if (!drag.active) return;
+    const dx = x - drag.lastX;
+    const dy = y - drag.lastY;
+    if (!drag.moved) {
+      // Keep the starting point until the gesture actually moves, so a slow drag made of
+      // short steps still crosses the threshold without turning into a character tap.
+      if (Math.hypot(dx, dy) < 4) return;
+      drag.moved = true;
       setFollowSelected(false);
       takeOver();
     }
     cameraRef.current.anchor = null;
-    // Dragging takes the camera back from any glide in progress.
     cameraRef.current.glide = null;
     cameraRef.current.x -= dx / cameraRef.current.zoom;
     cameraRef.current.y -= dy / cameraRef.current.zoom;
-    dragRef.current.lastX = e.clientX;
-    dragRef.current.lastY = e.clientY;
+    drag.lastX = x;
+    drag.lastY = y;
   };
 
-  const handlePointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!dragRef.current.active) return;
-    const wasClick = !dragRef.current.moved;
+  const cancelMapDrag = () => {
     dragRef.current.active = false;
-    if (!wasClick) return;
+  };
 
-    const { wx, wy } = screenToWorld(e.clientX, e.clientY);
+  const finishMapDrag = (x: number, y: number) => {
+    if (!dragRef.current.active) return;
+    moveMapDrag(x, y);
+    const wasTap = !dragRef.current.moved;
+    cancelMapDrag();
+    if (!wasTap) return;
+
+    const { wx, wy } = screenToWorld(x, y);
     const tileX = wx / sim.map.tileDim;
     const tileY = wy / sim.map.tileDim;
 
@@ -1418,6 +1425,90 @@ export const VillageView: React.FC<VillageViewProps> = ({
       sim.movePlayerTo(Math.floor(tileX), Math.floor(tileY));
     }
   };
+
+  const pointerDragId = useRef<number | null>(null);
+  const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    // Visitor touch uses the native canvas listeners below. Mouse, trackpad and pen keep
+    // the same pointer path on both views; Studio keeps its existing touch pointer path.
+    if ((visitorView && e.pointerType === 'touch') || !e.isPrimary || e.button !== 0 || dragRef.current.active) return;
+    pointerDragId.current = e.pointerId;
+    beginMapDrag(e.clientX, e.clientY);
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (e.pointerId === pointerDragId.current) moveMapDrag(e.clientX, e.clientY);
+  };
+
+  const handlePointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (e.pointerId !== pointerDragId.current) return;
+    pointerDragId.current = null;
+    finishMapDrag(e.clientX, e.clientY);
+  };
+
+  const handlePointerCancel = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (e.pointerId !== pointerDragId.current) return;
+    pointerDragId.current = null;
+    cancelMapDrag();
+  };
+
+  const mapTouch = useRef({ beginMapDrag, moveMapDrag, finishMapDrag, cancelMapDrag });
+  mapTouch.current = { beginMapDrag, moveMapDrag, finishMapDrag, cancelMapDrag };
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!visitorView || !canvas) return;
+    let finger: number | null = null;
+    const ownMapGesture = (event: TouchEvent) => {
+      // Embedded iPhone browsers can give the scrolling sheet a head start on a drag.
+      // Claim the gesture at its origin, not after React's pointer-move callback. Only
+      // touches starting on the canvas are handled; controls and text can still scroll.
+      if (event.cancelable) event.preventDefault();
+      event.stopPropagation();
+    };
+    const findFinger = (changed: TouchList): Touch | undefined =>
+      Array.from(changed).find((touch) => touch.identifier === finger);
+    const start = (event: TouchEvent) => {
+      ownMapGesture(event);
+      if (event.touches.length !== 1) {
+        if (finger !== null) mapTouch.current.cancelMapDrag();
+        finger = null;
+        return;
+      }
+      const touch = event.changedTouches.item(0);
+      if (!touch || dragRef.current.active) return;
+      finger = touch.identifier;
+      mapTouch.current.beginMapDrag(touch.clientX, touch.clientY);
+    };
+    const move = (event: TouchEvent) => {
+      ownMapGesture(event);
+      const touch = findFinger(event.changedTouches);
+      if (touch) mapTouch.current.moveMapDrag(touch.clientX, touch.clientY);
+    };
+    const end = (event: TouchEvent) => {
+      ownMapGesture(event);
+      const touch = findFinger(event.changedTouches);
+      if (!touch) return;
+      finger = null;
+      mapTouch.current.finishMapDrag(touch.clientX, touch.clientY);
+    };
+    const cancel = (event: TouchEvent) => {
+      if (!findFinger(event.changedTouches)) return;
+      finger = null;
+      mapTouch.current.cancelMapDrag();
+    };
+    const options = { passive: false } as const;
+    canvas.addEventListener('touchstart', start, options);
+    canvas.addEventListener('touchmove', move, options);
+    canvas.addEventListener('touchend', end, options);
+    canvas.addEventListener('touchcancel', cancel);
+    return () => {
+      canvas.removeEventListener('touchstart', start);
+      canvas.removeEventListener('touchmove', move);
+      canvas.removeEventListener('touchend', end);
+      canvas.removeEventListener('touchcancel', cancel);
+      if (finger !== null) mapTouch.current.cancelMapDrag();
+    };
+  }, [visitorView]);
 
   /** Glides the camera gently to a cell, leaving story mode (the viewer has taken over). */
   const glideToCell = (x: number, y: number, zoom = 1.8) => {
@@ -2383,6 +2474,8 @@ export const VillageView: React.FC<VillageViewProps> = ({
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
+          onPointerCancel={handlePointerCancel}
+          onLostPointerCapture={handlePointerCancel}
           onDoubleClick={handleDoubleClick}
           onWheel={handleWheel}
           className="pixel-canvas h-full w-full cursor-grab active:cursor-grabbing touch-none"
