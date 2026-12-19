@@ -8,7 +8,7 @@ import { setPhononRoster } from '../ai/phononVoiceRecipe';
 import { createBrowserSimulation } from '../app/browserSimulation';
 import { startMusicEar } from '../app/musicEar';
 import { startSimulationDriver } from '../app/simulationDriver';
-import { visitorThread, WELL_SPEAKER, type VisitorLine } from '../app/visitorThread';
+import { visitorThread, WELL_SPEAKER } from '../app/visitorThread';
 import { VisitorChronicle, VISITOR_PROLOGUE, type ChronicleLine } from '../app/visitorChronicle';
 import { answerVisitorScribe, routeVisitorQuestion, SCRIBE_ID, VISITOR_HELP } from '../app/visitorScribe';
 import { DEFAULT_MODEL_SETTINGS } from '../data/defaultData';
@@ -47,19 +47,6 @@ function newVisit() {
   return { sim, cast, settings };
 }
 
-function Thread({ lines, visitorId, names }: { lines: VisitorLine[]; visitorId: string; names: ReadonlyMap<string, string> }) {
-  return (
-    <ol className="z-thread">
-      {lines.map((line) => (
-        <li key={`${line.villagerId}:${line.id}`}>
-          <span className="z-stitch" aria-hidden="true">✣</span>
-          <p><strong>{line.senderId === visitorId ? `You → ${names.get(line.villagerId) ?? 'villager'}` : line.senderName}:</strong> {line.text}</p>
-        </li>
-      ))}
-    </ol>
-  );
-}
-
 export default function VisitorApp() {
   const [{ sim, cast, settings: initial }] = useState(newVisit);
   const [settings, setSettings] = useState(initial);
@@ -68,18 +55,19 @@ export default function VisitorApp() {
   const [musicOn, setMusicOn] = useState(true);
   const [largeText, setLargeText] = useState(false);
   const [lightVoiceStatus, setLightVoiceStatus] = useState(() => phononEngine.getProgress().status);
-  const [view, setView] = useState<'village' | 'loom'>('village');
+  const [loomOpen, setLoomOpen] = useState(true);
   const [draft, setDraft] = useState('');
   const [composerOpen, setComposerOpen] = useState(false);
   const [spectating, setSpectating] = useState(false);
   const [composerCover, setComposerCover] = useState(0);
-  const [atLatest, setAtLatest] = useState({ village: true, loom: true });
+  const [atLatest, setAtLatest] = useState(true);
+  const loomVisible = entered && !spectating && loomOpen;
+  const composerVisible = entered && !spectating && composerOpen;
   const [waiting, setWaiting] = useState(false);
   const [notice, setNotice] = useState('');
   const [dialogue, setDialogue] = useState<PrivateDialogue | null>(null);
   const [speakerId, setSpeakerId] = useState(WELL_SPEAKER);
   const [pendingSpeaker, setPendingSpeaker] = useState('');
-  const [lines, setLines] = useState<VisitorLine[]>([]);
   const [chronicle] = useState(() => new VisitorChronicle());
   const [story, setStory] = useState<ChronicleLine[]>([]);
   const welcomeSpoken = useRef(false);
@@ -88,18 +76,16 @@ export default function VisitorApp() {
   ]), [cast, initial.narratorName]);
   const castIds = useMemo(() => new Set(names.keys()), [names]);
   const speakerName = names.get(speakerId) ?? 'the village';
-  const fingerprint = useRef('');
   const help = useRef<HTMLDialogElement>(null);
   const preferences = useRef<HTMLDialogElement>(null);
   const appFrame = useRef<HTMLDivElement>(null);
-  const chatLog = useRef<HTMLElement>(null);
   const loomLog = useRef<HTMLElement>(null);
   const composer = useRef<HTMLFormElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const openComposerButton = useRef<HTMLButtonElement>(null);
   const dock = useRef<HTMLDivElement>(null);
-  const readingLatest = useRef({ village: true, loom: true });
-  const scrollIntentUntil = useRef({ village: 0, loom: 0 });
+  const readingLatest = useRef(true);
+  const scrollIntentUntil = useRef(0);
   const submitting = useRef(false);
   const welcomePending = useRef(false);
   const audioChoiceEpoch = useRef(0);
@@ -128,15 +114,9 @@ export default function VisitorApp() {
     const stopEar = startMusicEar(() => sim, { autoStart: false });
     const stopThread = sim.subscribe(() => {
       setStory(chronicle.capture(sim.conversations, sim.player.id));
-      const next = visitorThread(sim.conversations, sim.player.id, castIds);
-      const mark = JSON.stringify(next.map(({ id, text, villagerId }) => [id, text, villagerId]));
-      if (mark !== fingerprint.current) {
-        fingerprint.current = mark;
-        setLines(next);
-      }
     });
     return () => { stopThread(); stopEar(); stopDriver(); };
-  }, [sim, castIds, chronicle]);
+  }, [sim, chronicle]);
 
   // iOS changes the visual viewport when its keyboard opens, not always the layout viewport.
   useEffect(() => {
@@ -165,57 +145,58 @@ export default function VisitorApp() {
 
   useLayoutEffect(() => {
     const form = composer.current;
-    if (!composerOpen || !form) {
+    if (!composerVisible || !form) {
       setComposerCover(0);
       return;
     }
-    const measure = () => setComposerCover(Math.max(0, form.offsetHeight - (dock.current?.offsetHeight ?? 0)));
+    const measure = () => setComposerCover(loomVisible ? Math.max(0, form.offsetHeight - (dock.current?.offsetHeight ?? 0)) : 0);
     const observer = new ResizeObserver(measure);
     observer.observe(form);
+    if (dock.current) observer.observe(dock.current);
     measure();
     return () => observer.disconnect();
-  }, [composerOpen]);
+  }, [composerVisible, loomVisible]);
 
   useLayoutEffect(() => {
-    const log = view === 'village' ? chatLog.current : loomLog.current;
-    if (!spectating && log && readingLatest.current[view]) log.scrollTop = log.scrollHeight;
-  }, [lines, story, view, composerCover, largeText, spectating]);
+    const log = loomLog.current;
+    if (loomVisible && log && readingLatest.current) log.scrollTop = log.scrollHeight;
+  }, [story, composerCover, largeText, loomVisible]);
 
   useLayoutEffect(() => {
-    const log = view === 'village' ? chatLog.current : loomLog.current;
-    if (!log || spectating) return;
+    const log = loomLog.current;
+    if (!log || !loomVisible) return;
     const observer = new ResizeObserver(() => {
-      if (readingLatest.current[view] && log.clientHeight) log.scrollTop = log.scrollHeight;
+      if (readingLatest.current && log.clientHeight) log.scrollTop = log.scrollHeight;
     });
     observer.observe(log);
     return () => observer.disconnect();
-  }, [entered, view, spectating]);
+  }, [loomVisible]);
 
-  const noteScroll = (kind: 'village' | 'loom') => {
-    scrollIntentUntil.current[kind] = performance.now() + 1600;
+  const noteScroll = () => {
+    scrollIntentUntil.current = performance.now() + 1600;
   };
 
-  const trackLog = (kind: 'village' | 'loom', log: HTMLElement) => {
+  const trackLog = (log: HTMLElement) => {
     if (log.hidden || !log.clientHeight) return;
     const nearEnd = log.scrollHeight - log.clientHeight - log.scrollTop < 28;
-    // A keyboard resize or hidden panel may emit a scroll event too. Only an
-    // intentional scroll away from the newest line should pause following.
-    if (!nearEnd && performance.now() > scrollIntentUntil.current[kind]) return;
-    if (readingLatest.current[kind] === nearEnd) return;
-    readingLatest.current[kind] = nearEnd;
-    setAtLatest((prev) => ({ ...prev, [kind]: nearEnd }));
+    // Keyboard resizes and visibility changes aren't an intentional scroll.
+    if (!nearEnd && performance.now() > scrollIntentUntil.current) return;
+    if (readingLatest.current === nearEnd) return;
+    readingLatest.current = nearEnd;
+    setAtLatest(nearEnd);
   };
 
   const jumpToLatest = () => {
-    const log = view === 'village' ? chatLog.current : loomLog.current;
-    readingLatest.current[view] = true;
-    scrollIntentUntil.current[view] = 0;
-    setAtLatest((prev) => ({ ...prev, [view]: true }));
+    readingLatest.current = true;
+    scrollIntentUntil.current = 0;
+    setAtLatest(true);
+    const log = loomLog.current;
     if (log) log.scrollTop = log.scrollHeight;
+    log?.focus({ preventScroll: true });
   };
 
   const openComposer = () => {
-    flushSync(() => setComposerOpen(true));
+    flushSync(() => { setSpectating(false); setComposerOpen(true); });
     inputRef.current?.focus({ preventScroll: true });
   };
 
@@ -275,7 +256,6 @@ export default function VisitorApp() {
 
   function enter(on: boolean) {
     setEntered(true);
-    setView('loom');
     sim.openWithAuthoredPrologue(VISITOR_PROLOGUE);
     sim.holdStory = false;
     setPlayback(on, true);
@@ -344,17 +324,21 @@ export default function VisitorApp() {
         <header className="z-header">
           {entered ? (
             <button type="button" className="z-spectate" aria-label={spectating ? 'Show conversation' : 'Spectate'} aria-pressed={spectating} title={spectating ? 'Show conversation' : 'Spectate'} onClick={() => {
-              if (!spectating) { inputRef.current?.blur(); setComposerOpen(false); }
+              if (!spectating) inputRef.current?.blur();
               setSpectating(!spectating);
             }}>
               {spectating ? <Minimize2 aria-hidden="true" /> : <><Maximize2 aria-hidden="true" /><span aria-hidden="true">✣</span></>}
             </button>
           ) : <span className="z-mark" aria-hidden="true">✣</span>}
           <h1 className="sr-only">Zmaiovo: A village in drought</h1>
-          <nav aria-label="The village and its story">
-            <button type="button" aria-current={!spectating && view === 'village' ? 'page' : undefined} onClick={() => { setSpectating(false); setView('village'); }}>Village</button>
-            <button type="button" disabled={!entered} aria-current={!spectating && view === 'loom' ? 'page' : undefined} onClick={() => { setSpectating(false); setView('loom'); }}>Loom</button>
-          </nav>
+          {entered ? <div className="z-story-tools" role="group" aria-label="Story controls">
+            <button ref={openComposerButton} type="button" aria-label="Chat" title={composerVisible ? 'Hide chat' : 'Show chat'} aria-controls="z-composer" aria-expanded={composerVisible}
+              onClick={composerVisible ? closeComposer : openComposer}><span className="z-control-glyph" aria-hidden="true"><MessageCircle /></span></button>
+            <button type="button" aria-label="Loom" title={loomVisible ? 'Hide Loom' : 'Show Loom'} aria-controls="z-loom" aria-expanded={loomVisible} onClick={() => {
+              setLoomOpen(!loomVisible);
+              setSpectating(false);
+            }}><span className="z-control-glyph z-loom-glyph" aria-hidden="true">✣</span></button>
+          </div> : <div />}
           <div className="z-tools">
             <button type="button" className="z-audio" aria-label={sound ? 'Turn sound off' : 'Turn sound on'} aria-pressed={sound} onClick={() => entered ? setPlayback(!sound, !welcomeSpoken.current) : enter(true)}>
               {sound ? <Volume2 aria-hidden="true" /> : <VolumeX aria-hidden="true" />}
@@ -367,7 +351,7 @@ export default function VisitorApp() {
             </button>
           </div>
         </header>
-        <main className="z-world" data-entered={entered} data-spectating={spectating} aria-label="Zmaiovo village and story">
+        <main className="z-world" data-entered={entered} data-loom={loomVisible} aria-label="Zmaiovo village and story">
           <div className="z-map">
             <VillageView sim={sim} villagers={cast} settings={settings} aestheticSettings={AESTHETIC}
               sidebarOpen={false} visitorView visitorSpeakerId={speakerId} onVisitorSpeakerChange={setSpeakerId}
@@ -387,14 +371,8 @@ export default function VisitorApp() {
             ) : null}
           </div>
           {entered ? (
-          <div className="z-panel" hidden={spectating}>
-            <div className="z-log">
-              <aside className="z-recent" ref={chatLog} hidden={view !== 'village'} aria-label="Conversation" aria-live="polite" tabIndex={0} onScroll={(event) => trackLog('village', event.currentTarget)} onWheel={() => noteScroll('village')} onTouchMove={() => noteScroll('village')} onPointerDown={() => noteScroll('village')} onKeyDown={() => noteScroll('village')}>
-                {lines.length ? <Thread lines={lines} visitorId={sim.player.id} names={names} /> :
-                  <p className="z-recent-empty">Your conversations appear here. The <button type="button" onClick={() => setView('loom')}>Loom</button> also keeps the village’s story.</p>}
-                <div aria-hidden="true" style={{ height: composerCover }} />
-              </aside>
-              <section className="z-loom" ref={loomLog} hidden={view !== 'loom'} aria-label="The Loom log" tabIndex={0} onScroll={(event) => trackLog('loom', event.currentTarget)} onWheel={() => noteScroll('loom')} onTouchMove={() => noteScroll('loom')} onPointerDown={() => noteScroll('loom')} onKeyDown={() => noteScroll('loom')}>
+          <div className="z-panel" hidden={!loomVisible && !composerVisible}>
+              <section id="z-loom" className="z-loom" ref={loomLog} hidden={!loomVisible} aria-label="The Loom log" tabIndex={0} onScroll={(event) => trackLog(event.currentTarget)} onWheel={noteScroll} onTouchMove={noteScroll} onPointerDown={noteScroll} onKeyDown={noteScroll}>
               <div className="z-loom-head">
                 <span className="z-flower" aria-hidden="true">✣</span>
                 <h2>The Loom</h2>
@@ -415,16 +393,15 @@ export default function VisitorApp() {
               ) : <p className="z-empty">The story begins when you enter the village.</p>}
                 <div aria-hidden="true" style={{ height: composerCover }} />
               </section>
-            </div>
-            <div className="z-dock" ref={dock}>
-              <button ref={openComposerButton} type="button" className="z-dock-talk" aria-controls="z-composer" aria-expanded={composerOpen} disabled={composerOpen} onClick={openComposer}>
+            {loomVisible ? <div className="z-dock" ref={dock}>
+              <button type="button" className="z-dock-talk" aria-controls="z-composer" aria-expanded={composerVisible} disabled={composerVisible} onClick={openComposer}>
                 <MessageCircle aria-hidden="true" /> {waiting ? 'Waiting for a reply…' : `Talk to ${speakerName}`}
               </button>
-              {!atLatest[view] && !composerOpen ? (
+              {!atLatest && !composerVisible ? (
                 <button type="button" className="z-dock-latest" onClick={jumpToLatest}><ArrowDown aria-hidden="true" /> Latest</button>
               ) : null}
-            </div>
-            <form id="z-composer" className="z-compose" ref={composer} hidden={!composerOpen} onSubmit={send} onKeyDown={(event) => {
+            </div> : null}
+            <form id="z-composer" className="z-compose" ref={composer} hidden={!composerVisible} onSubmit={send} onKeyDown={(event) => {
               if (event.key === 'Escape') { event.preventDefault(); closeComposer(); }
             }}>
               <div className="z-recipient">
@@ -489,7 +466,6 @@ export default function VisitorApp() {
             {entered ? <button className="z-help-ask" type="button" onClick={() => {
               help.current?.close();
               setSpeakerId(SCRIBE_ID);
-              setSpectating(false);
               openComposer();
             }}>Ask the Scribe</button> : null}
             <form method="dialog"><button autoFocus className="z-primary" type="submit">Close</button></form>

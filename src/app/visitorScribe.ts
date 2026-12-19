@@ -1,9 +1,9 @@
 export const SCRIBE_ID = 'narrator';
 
 export const VISITOR_HELP = [
-  { title: 'Talk', text: 'Tap a villager, or choose a name under Talk to. Choose The Scribe to ask about the village or the controls.' },
+  { title: 'Talk', text: 'Tap a villager to pick who to talk to, then tap the speech bubble to write. You can also choose a name under Talk to. Choose The Scribe to ask about the village or the controls.' },
   { title: 'Listen', text: 'By default you hear the whole village, one conversation at a time. Hold a villager to follow; drag or pinch to stop.' },
-  { title: 'Read', text: 'The Loom keeps the Scribe’s telling and every conversation from your visit.' },
+  { title: 'Read', text: 'Tap the stitched cross to show or hide the Loom. It keeps the Scribe’s telling and every conversation from your visit.' },
   { title: 'Spectate', text: 'Tap the corner glyph to give the map the whole screen. Tap it again to bring back the story.' },
 ] as const;
 
@@ -11,7 +11,7 @@ export const VISITOR_HELP = [
 export function answerVisitorScribe(question: string, wholeVillage = true): string | undefined {
   const text = question.toLowerCase().replace(/[’']/g, '');
   if (/\b(?:loom|transcript|conversation history|read (?:it|the story|our conversation))\b/.test(text)) {
-    return 'Open the Loom at the top, Traveler. I weave what the villagers say, what you ask, and what I tell, in the order it happens. The cloth is for this visit.';
+    return 'Open the Loom with the stitched cross at the top, Traveler. I weave what the villagers say, what you ask, and what I tell, in the order it happens. The cloth is for this visit.';
   }
   if (/\b(?:sound|audio|volume|mute|unmute|light voice|voices?|silent|cant hear|cannot hear)\b/.test(text)) {
     return 'See the speaker at the top? Touch it to let the village sound through or quiet it again. On your first visit, the voices can take a moment to arrive.';
@@ -25,11 +25,11 @@ export function answerVisitorScribe(question: string, wholeVillage = true): stri
     return 'Drag the cloth with one finger to look around, or pinch with two to draw closer. Tap an empty path if you want your Traveler to walk there.';
   }
   if (/\b(?:ui|interface|controls?|help|guide|how (?:do|can|should) (?:i|we) (?:use|play|start))\b/.test(text)) {
-    return 'Tap a villager and speak through Talk to. Hold a figure to follow and listen. Open the Loom to read what happened, or touch the little question mark beside sound for a reminder.';
+    return 'Tap a villager, then touch the speech bubble to write. Hold a figure to follow and listen. Open the Loom to read what happened, or touch the little question mark in the corner for a reminder.';
   }
   if (/\b(?:talk|speak|ask|address|message|type|choose|select|spinner)\b/.test(text) &&
       /\b(?:how|where|who|which|can i|scribe|spinner)\b/.test(text)) {
-    return 'Tap a villager or choose a name under Talk to, then write what you want to say. Choose The Scribe to send your words to me. You can also begin a message with @scribe.';
+    return 'Touch the speech bubble to write, Traveler. Tap a villager or choose a name under Talk to. Choose The Scribe to send your words to me. You can also begin a message with @scribe.';
   }
   if (/\b(?:who are you|what are you|whats your name|introduce yourself)\b/.test(text)) {
     return 'I’m the Scribe. I keep the story of this village, stitch by stitch. Talk to me whenever you need me.';
