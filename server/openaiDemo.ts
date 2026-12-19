@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Plugin } from 'vite';
+import { dialogueProfile } from './dialogueProfile';
 import { LIVE_MODEL, VILLAGE_BRAIN_MODEL, buildLiveSession } from '../src/ai/openaiDemoConfig';
 
 const PREFIX = '/__seloai_openai';
@@ -72,26 +73,32 @@ export function openaiDemoPlugin(): Plugin {
         if (!loopback(req) || req.headers['sec-fetch-site'] === 'cross-site') {
           return json(res, 403, { error: 'Only the local demo may access this endpoint.' });
         }
+        const dialogue = dialogueProfile(process.env);
         const apiKey = process.env.SELOAI_OPENAI_DEMO === '1' ? process.env.OPENAI_API_KEY?.trim() : '';
         if (req.method === 'GET' && path === '/status') {
-          return json(res, 200, { enabled: Boolean(apiKey), liveModel: LIVE_MODEL, brainModel: VILLAGE_BRAIN_MODEL });
+          return json(res, 200, {
+            enabled: Boolean(apiKey), liveModel: LIVE_MODEL, brainModel: VILLAGE_BRAIN_MODEL,
+            dialogue: dialogue ? { id: dialogue.id, label: dialogue.label, model: dialogue.model } : null,
+          });
         }
         if (req.method === 'GET' && path === '/models' && apiKey) {
           return json(res, 200, { data: [{ id: VILLAGE_BRAIN_MODEL }] });
         }
-        if (req.method !== 'POST' || !['/session', '/chat/completions'].includes(path)) {
+        if (req.method !== 'POST' || !['/session', '/chat/completions', '/dialogue/chat/completions'].includes(path)) {
           return json(res, 404, { error: 'Not found.' });
         }
         if (req.headers.origin !== `http://${req.headers.host}`
           || req.headers['content-type']?.split(';')[0] !== 'application/json') {
           return json(res, 403, { error: 'Expected a local same-origin JSON request.' });
         }
-        if (!apiKey) return json(res, 503, { error: 'The private OpenAI demo is disabled.' });
+        const textLane = path === '/dialogue/chat/completions';
+        if (textLane ? !dialogue : !apiKey) return json(res, 503, { error: 'This private demo route is disabled.' });
 
         let data: Record<string, unknown>;
         try { data = await body(req); }
         catch { return json(res, 400, { error: 'Expected a JSON object under 64 KB.' }); }
-        const headers = { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' };
+        const key = textLane ? dialogue?.key : apiKey;
+        const headers = { ...(key ? { Authorization: `Bearer ${key}` } : {}), 'Content-Type': 'application/json' };
         if (path === '/session') {
           if (typeof data.sdp !== 'string' || !/^v=0\r?\n/.test(data.sdp)) {
             return json(res, 400, { error: 'A WebRTC offer is required.' });
@@ -117,8 +124,10 @@ export function openaiDemoPlugin(): Plugin {
           }
         }
 
+        const profile = textLane ? dialogue! : null;
+        const model = profile?.model ?? VILLAGE_BRAIN_MODEL;
         const messages = chatMessages(data.messages);
-        if (!messages || data.model !== VILLAGE_BRAIN_MODEL) {
+        if (!messages || data.model !== model) {
           return json(res, 400, { error: 'This route only accepts text for the configured village model.' });
         }
         if (chatInFlight >= 2) return json(res, 429, { error: 'Village brain is busy.' });
@@ -131,18 +140,25 @@ export function openaiDemoPlugin(): Plugin {
           const requested = data.max_completion_tokens ?? data.max_tokens;
           const limit = typeof requested === 'number' && Number.isFinite(requested)
             ? Math.max(32, Math.min(512, Math.round(requested))) : 160;
-          const upstream = await fetch(`${OFFICIAL}/chat/completions`, {
-            method: 'POST', headers, signal: AbortSignal.timeout(15_000),
+          // Pratt's Qwen alias spends some of max_tokens on reasoning before it speaks.
+          const providerLimit = profile?.id === 'pratt' ? Math.max(limit, 360) : limit;
+          const upstream = await fetch(`${profile?.origin ?? OFFICIAL}/chat/completions`, {
+            method: 'POST', headers: { ...headers, 'Accept-Encoding': 'identity' },
+            signal: AbortSignal.timeout(25_000), redirect: 'error',
             body: JSON.stringify({
-              model: VILLAGE_BRAIN_MODEL, messages, max_completion_tokens: limit,
-              reasoning_effort: 'none', stream: data.stream === true, store: false,
+              model, messages, stream: data.stream === true,
+              ...(profile
+                ? { max_tokens: providerLimit, ...profile.parameters }
+                : { max_completion_tokens: limit, reasoning_effort: 'none', store: false }),
             }),
           });
-          if (!upstream.ok) return json(res, 502, { error: `OpenAI village brain failed (HTTP ${upstream.status}).` });
-          res.writeHead(200, {
-            'Content-Type': data.stream === true ? 'text/event-stream' : 'application/json',
-            'Cache-Control': 'no-store',
-          });
+          if (!upstream.ok) return json(res, 502, { error: `${profile?.label ?? 'OpenAI'} village brain failed (HTTP ${upstream.status}).` });
+          if (data.stream !== true) {
+            const result: unknown = await upstream.json();
+            return json(res, 200, result);
+          }
+          res.setHeader('Content-Type', 'text/event-stream');
+          res.setHeader('Cache-Control', 'no-store');
           const reader = upstream.body?.getReader();
           if (reader) {
             try {
@@ -158,7 +174,7 @@ export function openaiDemoPlugin(): Plugin {
           }
           res.end();
         } catch {
-          if (!res.headersSent) json(res, 502, { error: 'OpenAI village brain connection failed.' });
+          if (!res.headersSent) json(res, 502, { error: 'The village brain connection failed.' });
           else res.end();
         } finally {
           chatInFlight--;

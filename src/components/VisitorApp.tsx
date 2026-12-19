@@ -15,6 +15,8 @@ import { OpenAILiveDemo } from './OpenAILiveDemo';
 import { VillageView } from './VillageView';
 import './visitor.css';
 
+type PrivateDialogue = { id: 'pratt' | 'ollama'; label: string; model: string };
+
 const AESTHETIC = { ...DEFAULT_AESTHETIC_SETTINGS, showDecorations: false };
 
 /** Always begin from the authored world, never the research studio's saved world or API settings. */
@@ -58,11 +60,25 @@ export default function VisitorApp() {
   const [draft, setDraft] = useState('');
   const [waiting, setWaiting] = useState(false);
   const [notice, setNotice] = useState('');
+  const [dialogue, setDialogue] = useState<PrivateDialogue | null>(null);
   const [lines, setLines] = useState<ChatMessage[]>([]);
   const fingerprint = useRef('');
   const submitting = useRef(false);
   const welcomePending = useRef(false);
   const waitingForReply = useRef(false);
+
+  useEffect(() => {
+    if (!import.meta.env.DEV || !['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname)) return;
+    const controller = new AbortController();
+    void fetch('/__seloai_openai/status', { signal: controller.signal, cache: 'no-store' })
+      .then((response) => response.ok && response.headers.get('content-type')?.includes('application/json') ? response.json() : null)
+      .then((value) => {
+        const choice = value?.dialogue;
+        if (!controller.signal.aborted && (choice?.id === 'pratt' || choice?.id === 'ollama')) setDialogue(choice);
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, []);
 
   useEffect(() => {
     const stopDriver = startSimulationDriver(() => sim);
@@ -125,11 +141,34 @@ export default function VisitorApp() {
     setDraft('');
     setNotice('');
     setWaiting(true);
+    const previousReplies = new Set(visitorThread(sim.conversations, sim.player.id).filter(({ senderId }) => senderId === WELL_SPEAKER).map(({ id }) => id));
+    // Only this deliberate visitor turn uses the configured private provider.
+    // The opening, band and ambient village stay on the local story path.
+    const previous = sim.modelSettings;
+    const usePrivateDialogue = dialogue && !previous.localApiEnabled;
+    if (usePrivateDialogue) sim.updateSettings({
+      ...previous,
+      inferenceMode: 'local-api',
+      localApiEnabled: true,
+      localApiProvider: dialogue.id === 'ollama' ? 'ollama' : 'custom',
+      localApiUrl: `${location.origin}/__seloai_openai/dialogue`,
+      localApiModel: dialogue.model,
+      localApiKey: '',
+    });
     try {
       await sim.sendUserTextToVillager(WELL_SPEAKER, line, sound, false);
+      const reply = visitorThread(sim.conversations, sim.player.id).find(({ id, senderId }) => senderId === WELL_SPEAKER && !previousReplies.has(id));
+      if (!reply) setNotice(usePrivateDialogue ? `${dialogue.label} returned no spoken reply. You can try again.` : 'No reply yet. You can try again.');
     } catch {
-      setNotice('Stoyan couldn’t answer. You can try again.');
+      setNotice(usePrivateDialogue ? `${dialogue.label} couldn’t answer. You can try again.` : 'Stoyan couldn’t answer. You can try again.');
     } finally {
+      if (usePrivateDialogue && sim.modelSettings.localApiUrl.endsWith('/__seloai_openai/dialogue')) {
+        sim.updateSettings({ ...sim.modelSettings,
+          inferenceMode: previous.inferenceMode, localApiEnabled: previous.localApiEnabled,
+          localApiProvider: previous.localApiProvider, localApiUrl: previous.localApiUrl,
+          localApiModel: previous.localApiModel, localApiKey: previous.localApiKey,
+        });
+      }
       waitingForReply.current = false;
       sim.holdStory = welcomePending.current;
       submitting.current = false;
@@ -195,6 +234,7 @@ export default function VisitorApp() {
                   <ArrowRight aria-hidden="true" />
                 </button>
               </div>
+              {dialogue ? <p className="z-notice">Private text test · {dialogue.label}{dialogue.id === 'pratt' ? ' receives this exchange.' : ' runs on this Mac.'}</p> : null}
               {waiting || notice ? <p className="z-notice" role="status">{notice || 'Stoyan is listening…'}</p> : null}
             </form>
             {view === 'village' ? <aside className="z-recent" aria-label="Latest exchange" aria-live="polite">

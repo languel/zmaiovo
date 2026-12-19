@@ -16,3 +16,13 @@ The public-style build has no sign-in, credentials or model download. It uses lo
 A separate [private OpenAI pilot](docs/OPENAI-LIVE-DEMO.md) uses GPT-Live 1.2 for voice and Luna for village turns. It needs an authorized server-side key, is off by default, and has not been tested against the paid upstream service. The demo has not been deployed.
 
 `pnpm build` produces a static build. `pnpm test --maxWorkers=2 --minWorkers=1` runs the regression suite.
+
+### Private dialogue backends
+
+Start only one backend at a time on the Mac. The published static build ignores these settings.
+
+- `ZMAIOVO_DIALOGUE=ollama pnpm dev --host 127.0.0.1 --port 5184`: use the installed Liquid `lfm3-1.7b-pi:latest` through local Ollama.
+- `ZMAIOVO_DIALOGUE=pratt pnpm dev --host 127.0.0.1 --port 5184`: use the server's `PRATT_LLM_API_KEY` and PrattLLM's `pratt-qwen` for typed visitor turns. Keep this to authorized Pratt testing; do not use the institutional key to serve anonymous visitors.
+- [OpenAI Live pilot](docs/OPENAI-LIVE-DEMO.md): enable it separately on localhost with a project key. [Sign in with ChatGPT](https://developers.openai.com/siwc/quickstart) supports eligible Responses API requests, not the documented [GPT-Live WebRTC credential](https://developers.openai.com/api/docs/guides/voice-webrtc?voice-api=live).
+
+When a private dialogue backend is configured, the composer names it before sending. The key stays on the server; the village does not send ambient activity through the Pratt or Ollama test lane.
