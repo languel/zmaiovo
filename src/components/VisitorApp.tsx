@@ -73,6 +73,8 @@ export default function VisitorApp() {
   const [notice, setNotice] = useState('');
   const [micStage, setMicStage] = useState<DictationStage>('idle');
   const [micNote, setMicNote] = useState('');
+  const dictationRecipient = useRef<string | null>(null);
+  const deliverDictation = useRef<(text: string, autoSend: boolean) => void>(() => {});
   const [audioHandoff] = useState(() => createVisitorAudioHandoff({
     session: () => visitorBrowserAudioSession(navigator),
     visible: () => !document.hidden,
@@ -89,7 +91,7 @@ export default function VisitorApp() {
         }
         setMicStage(stage);
       },
-      text: (text) => setDraft((previous) => appendDictation(previous, text)),
+      text: (text, autoSend) => deliverDictation.current(text, autoSend),
       note: setMicNote,
     }) : null;
   });
@@ -445,11 +447,14 @@ export default function VisitorApp() {
     setPlayback(sound, true, nextVisit.sim);
   }
 
-  async function send(event: FormEvent) {
+  function send(event: FormEvent) {
     event.preventDefault();
-    const originalDraft = draft;
-    const { targetId, question: line } = routeVisitorQuestion(speakerId, originalDraft.trim());
-    if (!entered || !line || submitting.current || micActive) return;
+    if (!micActive) void submitMessage(draft, speakerId);
+  }
+
+  async function submitMessage(originalDraft: string, recipient: string) {
+    const { targetId, question: line } = routeVisitorQuestion(recipient, originalDraft.trim());
+    if (!entered || !line || submitting.current) return;
     if (window.matchMedia('(pointer: coarse)').matches) inputRef.current?.blur();
     setMicNote('');
     const toScribe = targetId === SCRIBE_ID;
@@ -457,6 +462,7 @@ export default function VisitorApp() {
     const authoredAnswer = toScribe ? answerVisitorScribe(line, isWholeMapEavesdrop(sim.modelSettings.proximityRadiusTiles)) : undefined;
     const lane = authoredAnswer ? { id: 'story' as const } : selectedLane;
     if (!lane) {
+      setDraft(originalDraft);
       setNotice('Set up the dialogue brain in Settings. Draft kept.');
       return;
     }
@@ -503,6 +509,19 @@ export default function VisitorApp() {
     }
   }
 
+  useLayoutEffect(() => {
+    deliverDictation.current = (transcript, autoSend) => {
+      const recipient = dictationRecipient.current;
+      dictationRecipient.current = null;
+      const text = appendDictation(draft, transcript);
+      if (!autoSend || !composerVisible || document.hidden || recipient !== speakerId || submitting.current) {
+        setDraft(text);
+        return;
+      }
+      void submitMessage(text, recipient);
+    };
+  });
+
   return (
     <div className="zmaiovo" ref={appFrame} data-large-text={largeText || undefined}>
       <div className="z-cloth">
@@ -528,10 +547,10 @@ export default function VisitorApp() {
             <button type="button" className="z-audio" aria-label={sound ? 'Turn sound off' : 'Turn sound on'} aria-pressed={sound} onClick={() => entered ? setPlayback(!sound, !welcomeSpoken.current) : enter(true)}>
               {sound ? <Volume2 aria-hidden="true" /> : <VolumeX aria-hidden="true" />}
             </button>
-            <button type="button" className="z-settings-toggle" aria-label="Settings" aria-haspopup="dialog" onClick={() => preferences.current?.showModal()}>
+            <button type="button" className="z-settings-toggle" aria-label="Settings" aria-haspopup="dialog" onClick={() => { dictation?.cancel(); preferences.current?.showModal(); }}>
               <Settings2 aria-hidden="true" />
             </button>
-            <button type="button" className="z-help-toggle" aria-label="Help" aria-haspopup="dialog" onClick={() => help.current?.showModal()}>
+            <button type="button" className="z-help-toggle" aria-label="Help" aria-haspopup="dialog" onClick={() => { dictation?.cancel(); help.current?.showModal(); }}>
               <CircleHelp aria-hidden="true" />
             </button>
           </div>
@@ -600,13 +619,19 @@ export default function VisitorApp() {
               </div>
               <div className="z-input">
                 <input ref={inputRef} id="z-question" aria-label={`Say something to ${speakerName}`} placeholder={`Say something to ${speakerName}…`} value={draft}
-                  maxLength={DRAFT_LIMIT} onFocus={() => { dictation?.cancel(); setMicNote(''); }} onChange={(event) => setDraft(event.target.value)} enterKeyHint="send" />
-                {dictation ? <button type="button" className="z-mic" aria-label={micActive ? 'Stop dictation' : 'Dictate message'}
-                  title={micActive ? 'Stop dictation' : 'Dictate with your browser’s speech service'} aria-pressed={micActive}
+                  maxLength={DRAFT_LIMIT} onFocus={() => { dictation?.cancel(); setMicNote(''); }} onChange={(event) => setDraft(event.target.value)} enterKeyHint="send"
+                  onKeyDown={(event) => {
+                    // Safari can report 229 on the Enter that commits an IME candidate.
+                    if (event.key !== 'Enter' || event.nativeEvent.isComposing || event.keyCode === 229) return;
+                    event.preventDefault();
+                    if (!micActive) void submitMessage(event.currentTarget.value, speakerId);
+                  }} />
+                {dictation ? <button type="button" className="z-mic" aria-label={micActive ? 'Stop dictation' : 'Dictate and send message'}
+                  title={micActive ? 'Stop and keep draft' : 'Dictate and send on pause'} aria-pressed={micActive}
                   disabled={micStage === 'finishing' || waiting || (!micActive && draft.length >= DRAFT_LIMIT)}
                   onClick={() => {
                     if (micActive) dictation.stop();
-                    else { inputRef.current?.blur(); dictation.start(); }
+                    else { inputRef.current?.blur(); dictationRecipient.current = speakerId; dictation.start(); }
                   }}>
                   {micActive ? <Square aria-hidden="true" /> : <Mic aria-hidden="true" />}
                 </button> : null}
@@ -614,7 +639,7 @@ export default function VisitorApp() {
                   <ArrowRight aria-hidden="true" />
                 </button>
               </div>
-              {micActive || micNote ? <p className="z-notice" role="status">{micStage === 'starting' ? 'Opening browser dictation…' : micStage === 'listening' ? 'Listening… tap again to finish.' : micStage === 'finishing' ? 'Finishing dictation…' : micNote}</p> : null}
+              {micActive || micNote ? <p className="z-notice" role="status">{micStage === 'starting' ? 'Opening browser dictation…' : micStage === 'listening' ? 'Listening… sends when you pause.' : micStage === 'finishing' ? 'Finishing dictation…' : micNote}</p> : null}
               {waiting || notice ? <p className="z-notice" role="status">{notice || (pendingSpeaker ? `${pendingSpeaker} is listening…` : 'Waiting for a pause…')}</p> : null}
               {sound && (lightVoiceStatus === 'error' || lightVoiceStatus === 'unloaded') ? (
                 <p className="z-notice" role="status">Light Voice is unavailable. <button type="button" className="underline" onClick={() => setPlayback(true, true)}>Retry voice</button></p>

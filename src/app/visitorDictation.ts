@@ -43,14 +43,14 @@ function failureMessage(error: string) {
 export function createDictation(
   RecognitionClass: new () => Recognition,
   language: string,
-  ui: { stage: (stage: DictationStage) => void; text: (text: string) => void; note: (note: string) => void },
+  ui: { stage: (stage: DictationStage) => void; text: (text: string, autoSend: boolean) => void; note: (note: string) => void },
 ) {
   let active: Recognition | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  let hasText = false;
+  let finalText = '';
   let stopping = false;
 
-  function finish(rec: Recognition, abort = false) {
+  function finish(rec: Recognition, abort = false, deliver = true) {
     if (active !== rec) return;
     active = null;
     clearTimeout(timer);
@@ -59,6 +59,7 @@ export function createDictation(
       try { rec.abort(); } catch { /* browser already ended capture */ }
     }
     ui.stage('idle');
+    if (deliver && finalText) ui.text(finalText, !abort && !stopping);
   }
 
   function stop() {
@@ -68,11 +69,11 @@ export function createDictation(
     ui.stage('finishing');
     clearTimeout(timer);
     timer = setTimeout(() => {
-      if (!hasText) ui.note('I didn’t catch that. Tap the mic to try again.');
+      if (!finalText) ui.note('I didn’t catch that. Tap the mic to try again.');
       finish(rec, true);
     }, 3000);
     try { rec.stop(); } catch {
-      if (!hasText) ui.note(failureMessage('unknown'));
+      if (!finalText) ui.note(failureMessage('unknown'));
       finish(rec, true);
     }
   }
@@ -80,7 +81,7 @@ export function createDictation(
   return {
     start() {
       if (active) return;
-      hasText = false;
+      finalText = '';
       stopping = false;
       ui.note('');
       let rec: Recognition;
@@ -94,18 +95,22 @@ export function createDictation(
       rec.interimResults = false;
       rec.onstart = () => { if (active === rec && !stopping) ui.stage('listening'); };
       rec.onresult = ({ results }) => {
-        if (active !== rec || hasText) return;
+        if (active !== rec || finalText) return;
         const transcript = Array.from(results).filter((r) => r.isFinal).map((r) => r[0].transcript).join(' ').trim();
-        if (transcript) { hasText = true; ui.text(transcript); }
+        if (!transcript) return;
+        finalText = transcript;
+        // Keep a draft if the browser returns text but never ends capture.
+        clearTimeout(timer);
+        timer = setTimeout(() => finish(rec, true), 3000);
       };
       rec.onerror = ({ error }) => {
         if (active !== rec) return;
-        if (!hasText) ui.note(failureMessage(error));
+        if (!finalText) ui.note(failureMessage(error));
         finish(rec, true);
       };
       rec.onend = () => {
         if (active !== rec) return;
-        if (!hasText) ui.note('I didn’t catch that. Try Safari or type your message.');
+        if (!finalText) ui.note('I didn’t catch that. Try Safari or type your message.');
         finish(rec);
       };
       ui.stage('starting');
@@ -116,6 +121,6 @@ export function createDictation(
       }
     },
     stop,
-    cancel() { if (active) finish(active, true); },
+    cancel() { if (active) finish(active, true, false); },
   };
 }
