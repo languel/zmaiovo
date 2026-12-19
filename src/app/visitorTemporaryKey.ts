@@ -1,4 +1,5 @@
 import type { VisitorTextOverride } from '../engine/types';
+import { isOpenRouterModelId } from './openRouterModels';
 
 export const OPENROUTER_CHAT = 'https://openrouter.ai/api/v1/chat/completions';
 export const TEMPORARY_KEY_MS = 20 * 60_000;
@@ -82,12 +83,17 @@ export function createTemporaryKeySession(
   };
   return {
     use(key: string, model: string) {
-      if (!allowed() || !/^sk-or-v1-[A-Za-z0-9_-]{20,160}$/.test(key) ||
-          !/^[A-Za-z0-9][A-Za-z0-9_.-]{0,52}\/[A-Za-z0-9][A-Za-z0-9_.:-]{0,111}$/.test(model) ||
-          model.startsWith('openrouter/auto')) return false;
+      if (!allowed() || !/^sk-or-v1-[A-Za-z0-9_-]{20,160}$/.test(key) || !isOpenRouterModelId(model)) return false;
       clear();
       active = { key, model, expires: Date.now() + TEMPORARY_KEY_MS, used: 0, stop: new AbortController() };
       timer = setTimeout(clear, TEMPORARY_KEY_MS);
+      show(model);
+      return true;
+    },
+    selectModel(model: string) {
+      if (!active || !allowed() || active.expires <= Date.now() || active.used >= MAX_REQUESTS ||
+          !isOpenRouterModelId(model)) return false;
+      active.model = model;
       show(model);
       return true;
     },

@@ -45,6 +45,23 @@ describe('temporary OpenRouter key', () => {
     expect(network).not.toHaveBeenCalled();
   });
 
+  it('switches models without re-entry, network calls, or extending the key lifetime', async () => {
+    vi.useFakeTimers();
+    const show = vi.fn();
+    const network = vi.fn<typeof fetch>().mockImplementation(async () => reply());
+    const lease = createTemporaryKeySession(show, () => true, network);
+    expect(lease.use(testKey, 'a/first:free')).toBe(true);
+    vi.advanceTimersByTime(TEMPORARY_KEY_MS - 100);
+    expect(lease.selectModel('a/next:free')).toBe(true);
+    expect(show).toHaveBeenLastCalledWith('a/next:free');
+    expect(network).not.toHaveBeenCalled();
+    await lease.settings(messages, request);
+    expect(JSON.parse(String(network.mock.calls[0][1]?.body))).toMatchObject({ model: 'a/next:free' });
+    vi.advanceTimersByTime(100);
+    expect(lease.selectModel('a/first:free')).toBe(false);
+    expect(show).toHaveBeenLastCalledWith(null);
+  });
+
   it('does not forward upstream error details and aborts requests when the key is cleared', async () => {
     const upstream = vi.fn<typeof fetch>().mockResolvedValueOnce(new Response(testKey, { status: 401 }))
       .mockImplementation((_url, init) => new Promise((_resolve, reject) => {

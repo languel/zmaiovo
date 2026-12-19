@@ -1,0 +1,104 @@
+import { useEffect, useState, type RefObject } from 'react';
+import { ChevronDown, Star } from 'lucide-react';
+import { fetchFreeTextModels, isOpenRouterModelId, readOpenRouterFavorites, saveOpenRouterFavorites, toggleOpenRouterFavorite, type OpenRouterModel } from '../app/openRouterModels';
+import type { createTemporaryKeySession } from '../app/visitorTemporaryKey';
+
+const MANUAL = '__manual__';
+
+export default function VisitorOpenRouter({ model, allowed, waiting, input, session, selected, choose }: {
+  model: string | null;
+  allowed: boolean;
+  waiting: boolean;
+  input: RefObject<HTMLInputElement>;
+  session: ReturnType<typeof createTemporaryKeySession>;
+  selected: string;
+  choose: (id: string) => void;
+}) {
+  const [catalog, setCatalog] = useState<OpenRouterModel[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const [refresh, setRefresh] = useState(0);
+  const [favorites, setFavorites] = useState(readOpenRouterFavorites);
+  const [manual, setManual] = useState(false);
+  const [note, setNote] = useState('');
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let ignore = false;
+    const timer = setTimeout(() => controller.abort(), 10_000);
+    setLoading(true);
+    setFailed(false);
+    void fetchFreeTextModels(controller.signal).then((models) => {
+      if (!ignore) setCatalog(models);
+    }).catch(() => { if (!ignore) setFailed(true); }).finally(() => {
+      clearTimeout(timer);
+      if (!ignore) setLoading(false);
+    });
+    return () => { ignore = true; clearTimeout(timer); controller.abort(); };
+  }, [refresh]);
+
+  const valid = isOpenRouterModelId(selected.trim());
+  const favorite = favorites.includes(selected.trim());
+  const isListed = catalog.some(({ id }) => id === selected);
+  // Keep a manual ID visible when returning to Settings, even outside the free catalog.
+  const choosingManually = manual || (!!selected && !isListed && !favorite);
+  const names = new Map(catalog.map(({ id, label }) => [id, label]));
+  function apply() {
+    const id = selected.trim();
+    const key = input.current;
+    const ok = model ? session.selectModel(id) : session.use(key?.value.trim() ?? '', id);
+    if (key) key.value = '';
+    setNote(ok ? '' : model ? 'Select a model ID.' : 'Enter an OpenRouter key and choose a model.');
+  }
+
+  return <>
+    <label className="z-temp-field" htmlFor="z-router-model">Model</label>
+    <div className="z-router-row">
+      <div className="z-speaker-picker">
+        <select id="z-router-model" value={choosingManually ? MANUAL : selected} disabled={waiting} onChange={(event) => {
+          const value = event.target.value;
+          setManual(value === MANUAL);
+          choose(value === MANUAL ? '' : value);
+          setNote('');
+        }}>
+          <option value="">{loading ? 'Loading free models…' : 'Choose a model'}</option>
+          {favorites.length ? <optgroup label="Favorites">
+            {favorites.map((id) => <option key={id} value={id}>{names.get(id) ?? id}</option>)}
+          </optgroup> : null}
+          {catalog.length ? <optgroup label="Free text models">
+            {catalog.filter(({ id }) => !favorites.includes(id)).map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+          </optgroup> : null}
+          <option value={MANUAL}>Enter model ID…</option>
+        </select>
+        <ChevronDown aria-hidden="true" />
+      </div>
+      <button type="button" className="z-router-star" aria-label={favorite ? 'Remove from favorites' : 'Add to favorites'}
+        title={favorite ? 'Remove from favorites' : 'Add to favorites'} aria-pressed={favorite} disabled={!valid}
+        onClick={() => {
+          const next = toggleOpenRouterFavorite(favorites, selected.trim());
+          setFavorites(next);
+          saveOpenRouterFavorites(next);
+          if (!favorite) setManual(false);
+        }}><Star aria-hidden="true" /></button>
+    </div>
+    {choosingManually ? <label className="z-temp-field" htmlFor="z-temporary-model">
+      Model ID
+      <input id="z-temporary-model" type="text" value={selected} placeholder="provider/model" autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={165} disabled={waiting} onChange={(event) => choose(event.target.value)} />
+    </label> : null}
+    {failed ? <p className="z-notice" role="status">Free list unavailable. <button type="button" className="underline" onClick={() => setRefresh((previous) => previous + 1)}>Retry</button></p> : null}
+    {!failed && !loading && !catalog.length ? <p className="z-notice" role="status">No free text models listed.</p> : null}
+    {valid && !isListed ? <p className="z-notice">Not on the current free list. Check pricing before use.</p> : null}
+    {!allowed ? <p className="z-notice" role="status">Use a normal browser tab to enter a key.</p> :
+      model ? <div className="z-router-active">
+        <p className="z-notice">Active: {model}</p>
+        {selected.trim() !== model ? <button type="button" className="z-brain-action" disabled={!valid || waiting} onClick={apply}>Use model</button> : null}
+        <button type="button" className="z-brain-action" onClick={() => { session.clear(); setNote('Key cleared.'); }}>Forget key</button>
+      </div> : <>
+        <label className="z-temp-field" htmlFor="z-temporary-key">API key · this tab only
+          <input id="z-temporary-key" ref={input} type="password" autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={170} />
+        </label>
+        <button type="button" className="z-brain-action" disabled={!valid || waiting} onClick={apply}>Use key for this visit</button>
+      </>}
+    {note ? <p className="z-notice" role="status">{note}</p> : null}
+  </>;
+}

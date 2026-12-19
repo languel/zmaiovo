@@ -1,0 +1,65 @@
+export const OPENROUTER_MODELS = 'https://openrouter.ai/api/v1/models';
+const FAVORITES_KEY = 'zmaiovo:openrouter-favorites-v1';
+const FAVORITES_LIMIT = 24;
+
+export type OpenRouterModel = { id: string; label: string };
+
+export function isOpenRouterModelId(id: string): boolean {
+  return /^~?[a-z\d][a-z\d_.-]{0,52}\/[a-z\d][a-z\d_.:-]{0,111}$/i.test(id) &&
+    !id.toLowerCase().startsWith('openrouter/auto') &&
+    !/sk-or-v1-/i.test(id);
+}
+
+function objectFields(value: unknown): Record<string, unknown> {
+  return typeof value === 'object' && value !== null ? value as Record<string, unknown> : {};
+}
+
+function includesText(values: unknown) {
+  return Array.isArray(values) && values.includes('text');
+}
+
+export function freeTextModels(payload: unknown): OpenRouterModel[] {
+  const { data } = objectFields(payload);
+  if (!Array.isArray(data)) throw new Error('Unexpected model catalog.');
+  const models = new Map<string, OpenRouterModel>();
+  for (const entry of data) {
+    const { id, name, architecture, pricing } = objectFields(entry);
+    const { input_modalities, output_modalities } = objectFields(architecture);
+    const { prompt, completion } = objectFields(pricing);
+    const zero = (price: unknown) => price === 0 || (typeof price === 'string' && /^0(?:\.0+)?$/.test(price));
+    if (typeof id !== 'string' || !id.endsWith(':free') || !isOpenRouterModelId(id) ||
+        !includesText(input_modalities) || !includesText(output_modalities) ||
+        !zero(prompt) || !zero(completion) || models.has(id)) continue;
+    models.set(id, { id, label: typeof name === 'string' && name.trim() ? name.trim().slice(0, 100) : id });
+  }
+  return [...models.values()].sort((a, b) => a.label.localeCompare(b.label) || a.id.localeCompare(b.id));
+}
+
+export async function fetchFreeTextModels(signal: AbortSignal): Promise<OpenRouterModel[]> {
+  const result = await fetch(OPENROUTER_MODELS, {
+    signal, credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer',
+  });
+  if (!result.ok) throw new Error('Model catalog unavailable.');
+  return freeTextModels(await result.json());
+}
+
+function cleanFavorites(items: unknown): string[] {
+  return Array.isArray(items)
+    ? [...new Set(items.filter((item): item is string => typeof item === 'string' && isOpenRouterModelId(item)))].slice(0, FAVORITES_LIMIT)
+    : [];
+}
+
+export function readOpenRouterFavorites(): string[] {
+  try { return cleanFavorites(JSON.parse(localStorage.getItem(FAVORITES_KEY) ?? '[]')); }
+  catch { return []; }
+}
+
+export function saveOpenRouterFavorites(items: string[]) {
+  try { localStorage.setItem(FAVORITES_KEY, JSON.stringify(cleanFavorites(items))); }
+  catch { /* Browsers can disable storage; favorites still work until reload. */ }
+}
+
+export function toggleOpenRouterFavorite(items: string[], model: string): string[] {
+  if (!isOpenRouterModelId(model)) return items;
+  return items.includes(model) ? items.filter((id) => id !== model) : cleanFavorites([model, ...items]);
+}
