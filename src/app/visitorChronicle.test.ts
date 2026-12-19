@@ -44,4 +44,16 @@ describe('visitor chronicle', () => {
     expect(ledger.capture([later], 'traveler').map(({ text }) => text))
       .toEqual(['Come see the well.', 'It will be dry at dawn.']);
   });
+
+  it('discards the archived visit on reset, then records one fresh opening', () => {
+    const ledger = new VisitorChronicle();
+    const older = conversation('visit', ['traveler', 'lamia'], [message('old', 'traveler', 'Old exchange', 1)]);
+    ledger.capture([older], 'traveler');
+    ledger.capture([], 'traveler');
+    ledger.reset();
+    expect(ledger.capture([], 'traveler')).toEqual([]);
+    const fresh = conversation('opening', ['traveler', 'narrator'], [message('new', 'narrator', VISITOR_PROLOGUE, 2, 'narration')]);
+    expect(ledger.capture([fresh], 'traveler').map(({ text }) => text)).toEqual([VISITOR_PROLOGUE]);
+    expect(ledger.capture([fresh], 'traveler')).toHaveLength(1);
+  });
 });

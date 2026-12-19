@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useLayoutEffect, type FormEvent } from 'react';
 import { flushSync } from 'react-dom';
-import { ArrowDown, ArrowRight, Check, ChevronDown, CircleHelp, Maximize2, MessageCircle, Mic, Minimize2, Minus, Settings2, Square, Volume2, VolumeX } from 'lucide-react';
+import { ArrowDown, ArrowRight, Check, ChevronDown, CircleHelp, Maximize2, MessageCircle, Mic, Minimize2, Minus, RotateCcw, Settings2, Square, Volume2, VolumeX } from 'lucide-react';
 import { getAudioContext, resumeExistingPlayback } from '../ai/audioPipeline';
 import { brainRouter } from '../ai/brainRouter';
 import { omniEngine } from '../ai/omniEngine';
@@ -51,7 +51,10 @@ function newVisit() {
 }
 
 export default function VisitorApp() {
-  const [{ sim, cast, settings: initial }] = useState(newVisit);
+  const [{ sim, cast, settings: initial }, setVisit] = useState(newVisit);
+  const [visitNumber, setVisitNumber] = useState(0);
+  const activeVisit = useRef(sim);
+  const [confirmReset, setConfirmReset] = useState(false);
   const [settings, setSettings] = useState(initial);
   const [entered, setEntered] = useState(false);
   const [sound, setSound] = useState(false);
@@ -111,7 +114,7 @@ export default function VisitorApp() {
   const smallDeadline = useRef<ReturnType<typeof setTimeout> | undefined>();
   const selectedLane: BrainLane | undefined =
     brain === 'story' ? { id: 'story' } :
-    brain === 'omni' ? (!handheldApple && omniProgress.status === 'ready' ? { id: 'omni' } : undefined) :
+    brain === 'omni' ? (omniProgress.status === 'ready' ? { id: 'omni' } : undefined) :
     brain === 'liquid-small' ? (smallProgress.status === 'ready' ? { id: brain } : undefined) :
     brain === 'openrouter-session' ? (temporaryModel && temporaryAllowed
       ? { id: brain, model: temporaryModel, textOverride: temporaryKey.settings } : undefined) :
@@ -190,7 +193,7 @@ export default function VisitorApp() {
   }), []);
 
   async function loadOmni() {
-    if (handheldApple || omniLoading || smallLoading || omniEngine.isReady()) return;
+    if (loadAbort.current || omniLoading || smallLoading || omniEngine.isReady()) return;
     setLoadNote('');
     setStartingBrain('omni');
     const abort = new AbortController();
@@ -224,6 +227,7 @@ export default function VisitorApp() {
 
   function changeBrain(id: VisitorBrain) {
     if (temporaryInput.current) temporaryInput.current.value = '';
+    if (brain === 'omni' && id !== 'omni') loadAbort.current?.abort();
     setBrain(id);
     setNotice('');
     setLoadNote('');
@@ -238,7 +242,7 @@ export default function VisitorApp() {
     const stopDriver = startSimulationDriver(() => sim);
     const stopEar = startMusicEar(() => sim, { autoStart: false });
     const stopThread = sim.subscribe(() => {
-      setStory(chronicle.capture(sim.conversations, sim.player.id));
+      if (activeVisit.current === sim) setStory(chronicle.capture(sim.conversations, sim.player.id));
     });
     return () => { stopThread(); stopEar(); stopDriver(); };
   }, [sim, chronicle]);
@@ -344,17 +348,17 @@ export default function VisitorApp() {
     openComposerButton.current?.focus({ preventScroll: true });
   };
 
-  const updateSettings = (patch: Partial<ModelSettings>) => {
-    const next = { ...sim.modelSettings, ...patch };
-    sim.updateSettings(next);
+  const updateSettings = (patch: Partial<ModelSettings>, target = sim) => {
+    const next = { ...target.modelSettings, ...patch };
+    target.updateSettings(next);
     setSettings(next);
   };
 
-  function setPlayback(on: boolean, welcome = false) {
+  function setPlayback(on: boolean, welcome = false, visit = sim) {
     const epoch = ++audioChoiceEpoch.current;
     audioHandoff.playback(on);
     setSound(on);
-    updateSettings({ enableOmniTts: on && phononEngine.isReady() });
+    updateSettings({ enableOmniTts: on && phononEngine.isReady() }, visit);
     if (!on) {
       brainRouter.flushAudioQueue();
       villageMusic.setEnabled(false, { remember: false });
@@ -370,26 +374,28 @@ export default function VisitorApp() {
     // Open the village immediately. Do not queue browser speech while the local voice loads.
     void phononEngine.load().then(async () => {
       if (audioChoiceEpoch.current !== epoch) return;
-      updateSettings({ enableOmniTts: true });
+      updateSettings({ enableOmniTts: true }, visit);
       if (!welcome || welcomeSpoken.current) return;
       welcomeSpoken.current = true;
       welcomePending.current = true;
-      sim.holdStory = true;
+      visit.holdStory = true;
       try {
         // Separate stitched paragraphs give the local voice natural breaths.
-        await sim.withVisitorSpeechFloor(async () => {
+        await visit.withVisitorSpeechFloor(async () => {
           for (const paragraph of VISITOR_PROLOGUE.split('\n\n')) {
             if (audioChoiceEpoch.current !== epoch) break;
-            await brainRouter.speakNarration(paragraph, sim.modelSettings);
+            await brainRouter.speakNarration(paragraph, visit.modelSettings);
           }
         });
       } finally {
-        welcomePending.current = false;
-        sim.holdStory = waitingForReply.current;
+        if (activeVisit.current === visit) {
+          welcomePending.current = false;
+          visit.holdStory = waitingForReply.current;
+        }
       }
     }).catch(() => {
       // The voice status below offers a retry; the music and typed story still work.
-      if (audioChoiceEpoch.current === epoch) updateSettings({ enableOmniTts: false });
+      if (audioChoiceEpoch.current === epoch) updateSettings({ enableOmniTts: false }, visit);
     });
   }
 
@@ -398,6 +404,45 @@ export default function VisitorApp() {
     sim.openWithAuthoredPrologue(VISITOR_PROLOGUE);
     sim.holdStory = false;
     setPlayback(on, true);
+  }
+
+  function resetVisit() {
+    if (!entered || submitting.current) return;
+    const nextVisit = newVisit();
+    const keptSettings = { ...sim.modelSettings };
+    // Retire the old simulation so delayed ambient turns cannot reappear in the new Loom.
+    sim.holdStory = true;
+    sim.updateSettings({ ...keptSettings, enableOmniTts: false });
+    audioChoiceEpoch.current++;
+    dictation?.cancel();
+    brainRouter.flushAudioQueue();
+    brainRouter.resetStoryMemory();
+    villageMusic.resetStory();
+    activeVisit.current = nextVisit.sim;
+    nextVisit.sim.updateSettings(keptSettings);
+    nextVisit.sim.openWithAuthoredPrologue(VISITOR_PROLOGUE);
+    nextVisit.sim.holdStory = false;
+    chronicle.reset();
+    setStory(chronicle.capture(nextVisit.sim.conversations, nextVisit.sim.player.id));
+    setVisit(nextVisit);
+    setVisitNumber((number) => number + 1);
+    setSpeakerId(WELL_SPEAKER);
+    setPendingSpeaker('');
+    setDraft('');
+    setNotice('');
+    setMicNote('');
+    setLastReply('');
+    setComposerOpen(false);
+    setLoomOpen(true);
+    setSpectating(false);
+    readingLatest.current = true;
+    scrollIntentUntil.current = 0;
+    setAtLatest(true);
+    welcomePending.current = false;
+    welcomeSpoken.current = false;
+    setConfirmReset(false);
+    preferences.current?.close();
+    setPlayback(sound, true, nextVisit.sim);
   }
 
   async function send(event: FormEvent) {
@@ -412,7 +457,7 @@ export default function VisitorApp() {
     const authoredAnswer = toScribe ? answerVisitorScribe(line, isWholeMapEavesdrop(sim.modelSettings.proximityRadiusTiles)) : undefined;
     const lane = authoredAnswer ? { id: 'story' as const } : selectedLane;
     if (!lane) {
-      setNotice(`Set up ${BRAIN_LABELS[brain]} in Settings, or switch to Story Sim. Your draft is still here.`);
+      setNotice('Set up the dialogue brain in Settings. Draft kept.');
       return;
     }
     if (toScribe) setSpeakerId(SCRIBE_ID);
@@ -437,7 +482,7 @@ export default function VisitorApp() {
           else await sim.sendUserTextToVillager(targetId, line, sound, false, replySettings);
           const reply = visitorThread(sim.conversations, sim.player.id, castIds).find(({ senderId, id }) => senderId === targetId && !previousReplies.has(id));
           if (!reply) {
-            setNotice(`${BRAIN_LABELS[lane.id]} returned no spoken reply. You can retry or switch brains.`);
+            setNotice('No reply. Try again or change brains in Settings.');
             setDraft((current) => current || originalDraft);
             return;
           }
@@ -445,9 +490,8 @@ export default function VisitorApp() {
           const name = source ? BRAIN_LABELS[source] : 'Unverified source';
           const elapsed = Math.max(0, Math.round((performance.now() - started) / 100) / 10);
           setLastReply(`Last reply: ${name} · ${elapsed}s${sound ? ' with audio' : ''}`);
-          if (source !== lane.id) setNotice(`Reply source: ${name} (selected: ${BRAIN_LABELS[lane.id]}).`);
         } catch {
-          setNotice(`${BRAIN_LABELS[lane.id]} couldn’t answer. Retry, or switch to Story Sim.`);
+          setNotice('No reply. Try again or change brains in Settings.');
           setDraft((current) => current || originalDraft);
         }
       });
@@ -494,7 +538,7 @@ export default function VisitorApp() {
         </header>
         <main className="z-world" data-entered={entered} data-loom={loomVisible} aria-label="Zmaiovo village and story">
           <div className="z-map">
-            <VillageView sim={sim} villagers={cast} settings={settings} aestheticSettings={AESTHETIC}
+            <VillageView key={visitNumber} sim={sim} villagers={cast} settings={settings} aestheticSettings={AESTHETIC}
               sidebarOpen={false} visitorView visitorSpeakerId={speakerId} onVisitorSpeakerChange={setSpeakerId}
               onUpdateSettings={updateSettings} onOpenMonitor={() => undefined} />
             {!entered ? (
@@ -517,7 +561,6 @@ export default function VisitorApp() {
               <div className="z-loom-head">
                 <span className="z-flower" aria-hidden="true">✣</span>
                 <h2>The Loom</h2>
-                <p>The Scribe, the villagers, and you.</p>
               </div>
               {story.length ? (
                 <ol className="z-thread">
@@ -572,11 +615,7 @@ export default function VisitorApp() {
                 </button>
               </div>
               {micActive || micNote ? <p className="z-notice" role="status">{micStage === 'starting' ? 'Opening browser dictation…' : micStage === 'listening' ? 'Listening… tap again to finish.' : micStage === 'finishing' ? 'Finishing dictation…' : micNote}</p> : null}
-              {brain !== 'story' ? <p className="z-notice">{BRAIN_LABELS[brain]}{!selectedLane ? ' · set up in Settings' : brain === 'omni' || brain === 'liquid-small' || brain === 'ollama' ? ' · on this device' : ' · receives this exchange'}</p> : null}
               {waiting || notice ? <p className="z-notice" role="status">{notice || (pendingSpeaker ? `${pendingSpeaker} is listening…` : 'Waiting for a pause…')}</p> : null}
-              {sound && lightVoiceStatus === 'loading' ? (
-                <p className="z-notice" role="status">Preparing Light Voice…</p>
-              ) : null}
               {sound && (lightVoiceStatus === 'error' || lightVoiceStatus === 'unloaded') ? (
                 <p className="z-notice" role="status">Light Voice is unavailable. <button type="button" className="underline" onClick={() => setPlayback(true, true)}>Retry voice</button></p>
               ) : null}
@@ -585,6 +624,7 @@ export default function VisitorApp() {
           ) : null}
         </main>
         <dialog ref={preferences} className="z-help z-settings-dialog" aria-labelledby="z-settings-title" onClose={() => {
+          setConfirmReset(false);
           if (temporaryInput.current) temporaryInput.current.value = '';
         }} onClick={(event) => {
           if (event.target === event.currentTarget) event.currentTarget.close();
@@ -601,7 +641,7 @@ export default function VisitorApp() {
                   <select id="z-brain" value={brain} disabled={waiting} onChange={(event) => changeBrain(event.target.value as VisitorBrain)}>
                     <option value="story">{BRAIN_LABELS.story}</option>
                     <option value="liquid-small">Liquid 350M</option>
-                    <option value="omni">{handheldApple ? 'Liquid Omni · Desktop' : 'Liquid Omni'}</option>
+                    <option value="omni">{handheldApple ? 'Liquid Omni · Experimental' : 'Liquid Omni'}</option>
                     <option value="openrouter-session">OpenRouter · Key</option>
                     {privateBrains.choices.map(({ id, label, available }) => <option key={id} value={id}>{label}{available ? '' : ' · Setup'}</option>)}
                   </select>
@@ -609,13 +649,11 @@ export default function VisitorApp() {
                 </div>
               </div>
               <p className="z-notice">For replies to you. Overheard conversations stay on Story Sim.</p>
-              {brain === 'omni' ? (handheldApple ? <>
-                <p className="z-notice">Full Omni can crash Safari on iPhone or iPad while loading. Try Liquid 350M here; use Omni on a desktop browser.</p>
-                <button type="button" className="z-brain-action" onClick={() => changeBrain('liquid-small')}>Switch to Liquid 350M</button>
-              </> : <>
+              {brain === 'omni' ? <>
                 <p className="z-notice">Runs here with WebGPU. First download is about 1.6 GB; use Wi-Fi.</p>
+                {handheldApple ? <p className="z-notice">Experimental on iPhone and iPad: Safari may close the tab while loading. To free up memory, try entering quietly first.</p> : null}
                 {omniProgress.status !== 'ready' && !omniLoading ? <button type="button" className="z-brain-action" disabled={smallLoading} onClick={loadOmni}>
-                  {omniProgress.status === 'error' ? 'Retry Liquid Omni' : 'Load Liquid Omni'}
+                  {omniProgress.status === 'error' ? 'Retry Liquid Omni' : handheldApple ? 'Try Liquid Omni' : 'Load Liquid Omni'}
                 </button> : null}
                 {omniLoading ? <>
                   <div className="z-brain-progress" role="status">
@@ -629,7 +667,7 @@ export default function VisitorApp() {
                 </> : null}
                 {omniProgress.status === 'ready' ? <p className="z-notice" role="status">Ready for text replies. Voices still use Light Voice.</p> : null}
                 {omniProgress.status === 'error' ? <p className="z-notice" role="status">{omniProgress.error || 'This device could not load the model.'} Try Liquid 350M or Story Sim.</p> : null}
-              </>) : null}
+              </> : null}
               {brain === 'liquid-small' ? <>
                 <p className="z-notice">Smaller text-only model on this device. First download is about 300 MB. Voices still use Light Voice.</p>
                 {smallProgress.status !== 'ready' && !smallLoading ? <button type="button" className="z-brain-action" disabled={omniLoading} onClick={loadSmall}>
@@ -700,6 +738,15 @@ export default function VisitorApp() {
               <input type="checkbox" checked={largeText} onChange={(event) => setLargeText(event.target.checked)} />
               <span className="z-check-stitch" aria-hidden="true"><Check /></span>
             </span></label>
+            {entered ? <div className="z-reset-story">
+              {confirmReset ? <>
+                <p id="z-reset-description">Clear this visit’s Loom and unsent draft, and start from the Scribe’s opening? Your settings stay as they are.</p>
+                <div className="z-reset-actions">
+                  <button type="button" className="z-brain-action" onClick={() => setConfirmReset(false)}>Keep story</button>
+                  <button type="button" className="z-brain-action" aria-describedby="z-reset-description" disabled={waiting} onClick={resetVisit}>Reset and restart</button>
+                </div>
+              </> : <button type="button" className="z-reset-toggle" disabled={waiting} onClick={() => setConfirmReset(true)}><RotateCcw aria-hidden="true" /> Reset story</button>}
+            </div> : null}
             <form method="dialog"><button className="z-primary" type="submit">Close</button></form>
           </section>
         </dialog>

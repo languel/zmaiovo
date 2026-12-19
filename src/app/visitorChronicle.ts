@@ -22,6 +22,11 @@ export class VisitorChronicle {
   private readonly archive = new Map<string, ChronicleLine>();
   private lines: ChronicleLine[] = [];
 
+  reset(): void {
+    this.archive.clear();
+    this.lines = [];
+  }
+
   capture(conversations: readonly Conversation[], visitorId: string): ChronicleLine[] {
     let changed = false;
     // New conversations are stored first. Traverse in opening order to break timestamp ties.
