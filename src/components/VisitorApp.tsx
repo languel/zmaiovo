@@ -13,7 +13,7 @@ import { startSimulationDriver } from '../app/simulationDriver';
 import { createVisitorAudioHandoff, visitorBrowserAudioSession } from '../app/visitorAudioHandoff';
 import { canAcceptTemporaryKey, createTemporaryKeySession } from '../app/visitorTemporaryKey';
 import { useVisitorLocalBrains } from '../app/useVisitorLocalBrains';
-import { BRAIN_LABELS, observedBrain, OMNI_MODEL, replyBrainSettings, type BrainLane, type VisitorBrain } from '../app/visitorBrain';
+import { appleMobile, BRAIN_LABELS, LIQUID_SMALL_MODEL, observedBrain, OMNI_MODEL, replyBrainSettings, type BrainLane, type VisitorBrain } from '../app/visitorBrain';
 import { appendDictation, createDictation, dictationConstructor, DRAFT_LIMIT, type DictationStage } from '../app/visitorDictation';
 import { visitorThread, WELL_SPEAKER } from '../app/visitorThread';
 import { VisitorChronicle, VISITOR_PROLOGUE, type ChronicleLine } from '../app/visitorChronicle';
@@ -100,12 +100,19 @@ export default function VisitorApp() {
   const [temporaryKey] = useState(() => createTemporaryKeySession(setTemporaryModel, () => canAcceptTemporaryKey(window, navigator)));
   const [brain, setBrain] = useState<VisitorBrain>('story');
   const [omniProgress, setOmniProgress] = useState(() => omniEngine.progress);
-  const [omniStarting, setOmniStarting] = useState(false);
+  const [smallProgress, setSmallProgress] = useState(() => brainRouter.textProgress);
+  const [startingBrain, setStartingBrain] = useState<'omni' | 'liquid-small' | null>(null);
+  const [loadNote, setLoadNote] = useState('');
   const [lastReply, setLastReply] = useState('');
-  const omniLoading = omniStarting || omniProgress.status === 'loading';
+  const handheldApple = appleMobile(navigator);
+  const omniLoading = startingBrain === 'omni' || omniProgress.status === 'loading';
+  const smallLoading = startingBrain === 'liquid-small' || smallProgress.status === 'loading';
+  const loadAbort = useRef<AbortController | null>(null);
+  const smallDeadline = useRef<ReturnType<typeof setTimeout> | undefined>();
   const selectedLane: BrainLane | undefined =
     brain === 'story' ? { id: 'story' } :
-    brain === 'omni' ? (omniProgress.status === 'ready' ? { id: 'omni' } : undefined) :
+    brain === 'omni' ? (!handheldApple && omniProgress.status === 'ready' ? { id: 'omni' } : undefined) :
+    brain === 'liquid-small' ? (smallProgress.status === 'ready' ? { id: brain } : undefined) :
     brain === 'openrouter-session' ? (temporaryModel && temporaryAllowed
       ? { id: brain, model: temporaryModel, textOverride: temporaryKey.settings } : undefined) :
     privateBrains.lane(brain);
@@ -174,19 +181,52 @@ export default function VisitorApp() {
   }, [dictation, audioHandoff]);
 
   useEffect(() => omniEngine.subscribe(setOmniProgress), []);
+  useEffect(() => brainRouter.subscribeTextStatus((progress) => {
+    setSmallProgress(progress);
+    if (progress.status === 'ready' || progress.status === 'error') {
+      clearTimeout(smallDeadline.current);
+      setStartingBrain((previous) => previous === 'liquid-small' ? null : previous);
+    }
+  }), []);
 
   async function loadOmni() {
-    if (omniLoading || omniEngine.isReady()) return;
-    setOmniStarting(true);
-    try { await omniEngine.load(OMNI_MODEL, undefined, { remember: false }); }
-    catch { /* the loader emits its error to Settings */ }
-    finally { setOmniStarting(false); }
+    if (handheldApple || omniLoading || smallLoading || omniEngine.isReady()) return;
+    setLoadNote('');
+    setStartingBrain('omni');
+    const abort = new AbortController();
+    loadAbort.current = abort;
+    const timeout = setTimeout(() => abort.abort(), 5 * 60_000);
+    try {
+      brainRouter.terminateTextWorker();
+      await omniEngine.load(OMNI_MODEL, undefined, { remember: false, signal: abort.signal });
+    } catch { /* the loader emits its error to Settings */ }
+    finally { clearTimeout(timeout); loadAbort.current = null; setStartingBrain(null); }
+  }
+
+  async function loadSmall() {
+    if (omniLoading || smallLoading || smallProgress.status === 'ready') return;
+    setLoadNote('');
+    setStartingBrain('liquid-small');
+    // Only one model should reserve GPU memory at a time.
+    if (omniEngine.isReady()) await omniEngine.unload();
+    try {
+      brainRouter.loadTextModel(LIQUID_SMALL_MODEL, 'q4', { remember: false });
+      smallDeadline.current = setTimeout(() => stopSmall('Loading timed out. Try again or use Story Sim.'), 4 * 60_000);
+    } catch { stopSmall('This browser couldn’t start the model worker.'); }
+  }
+
+  function stopSmall(note = 'Load stopped.') {
+    clearTimeout(smallDeadline.current);
+    brainRouter.terminateTextWorker();
+    setStartingBrain(null);
+    setLoadNote(note);
   }
 
   function changeBrain(id: VisitorBrain) {
     if (temporaryInput.current) temporaryInput.current.value = '';
     setBrain(id);
     setNotice('');
+    setLoadNote('');
   }
 
   useEffect(() => {
@@ -532,7 +572,7 @@ export default function VisitorApp() {
                 </button>
               </div>
               {micActive || micNote ? <p className="z-notice" role="status">{micStage === 'starting' ? 'Opening browser dictation…' : micStage === 'listening' ? 'Listening… tap again to finish.' : micStage === 'finishing' ? 'Finishing dictation…' : micNote}</p> : null}
-              {brain !== 'story' ? <p className="z-notice">{BRAIN_LABELS[brain]}{!selectedLane ? ' · set up in Settings' : brain === 'omni' || brain === 'ollama' ? ' · on this device' : ' · receives this exchange'}</p> : null}
+              {brain !== 'story' ? <p className="z-notice">{BRAIN_LABELS[brain]}{!selectedLane ? ' · set up in Settings' : brain === 'omni' || brain === 'liquid-small' || brain === 'ollama' ? ' · on this device' : ' · receives this exchange'}</p> : null}
               {waiting || notice ? <p className="z-notice" role="status">{notice || (pendingSpeaker ? `${pendingSpeaker} is listening…` : 'Waiting for a pause…')}</p> : null}
               {sound && lightVoiceStatus === 'loading' ? (
                 <p className="z-notice" role="status">Preparing Light Voice…</p>
@@ -560,7 +600,8 @@ export default function VisitorApp() {
                 <div className="z-speaker-picker z-setting-picker">
                   <select id="z-brain" value={brain} disabled={waiting} onChange={(event) => changeBrain(event.target.value as VisitorBrain)}>
                     <option value="story">{BRAIN_LABELS.story}</option>
-                    <option value="omni">Liquid Omni</option>
+                    <option value="liquid-small">Liquid 350M</option>
+                    <option value="omni">{handheldApple ? 'Liquid Omni · Desktop' : 'Liquid Omni'}</option>
                     <option value="openrouter-session">OpenRouter · Key</option>
                     {privateBrains.choices.map(({ id, label, available }) => <option key={id} value={id}>{label}{available ? '' : ' · Setup'}</option>)}
                   </select>
@@ -568,16 +609,42 @@ export default function VisitorApp() {
                 </div>
               </div>
               <p className="z-notice">For replies to you. Overheard conversations stay on Story Sim.</p>
-              {brain === 'omni' ? <>
+              {brain === 'omni' ? (handheldApple ? <>
+                <p className="z-notice">Full Omni can crash Safari on iPhone or iPad while loading. Try Liquid 350M here; use Omni on a desktop browser.</p>
+                <button type="button" className="z-brain-action" onClick={() => changeBrain('liquid-small')}>Switch to Liquid 350M</button>
+              </> : <>
                 <p className="z-notice">Runs here with WebGPU. First download is about 1.6 GB; use Wi-Fi.</p>
-                {omniProgress.status !== 'ready' ? <button type="button" className="z-brain-action" disabled={omniLoading} onClick={loadOmni}>
-                  {omniLoading ? 'Loading Liquid Omni…' : omniProgress.status === 'error' ? 'Retry Liquid Omni' : 'Load Liquid Omni'}
-                </button> : <p className="z-notice" role="status">Ready for text replies. Voices still use Light Voice.</p>}
-                {omniLoading ? <div className="z-brain-progress" role="status">
-                  <progress max={1} value={Math.max(.01, omniProgress.fraction)} aria-label="Liquid Omni load"/>
-                  <span>{Math.round(Math.max(.01, omniProgress.fraction) * 100)}%</span>
-                </div> : null}
-                {omniProgress.status === 'error' ? <p className="z-notice" role="status">{omniProgress.error || 'This device could not load the model.'} You can switch back to Story Sim.</p> : null}
+                {omniProgress.status !== 'ready' && !omniLoading ? <button type="button" className="z-brain-action" disabled={smallLoading} onClick={loadOmni}>
+                  {omniProgress.status === 'error' ? 'Retry Liquid Omni' : 'Load Liquid Omni'}
+                </button> : null}
+                {omniLoading ? <>
+                  <div className="z-brain-progress" role="status">
+                    <span>{omniProgress.phase === 'warmup' ? 'Preparing the GPU…' : omniProgress.phase === 'weights' ? 'Loading weights…' : 'Checking device and model…'}</span>
+                    {omniProgress.phase === 'weights' ? <>
+                      <progress max={1} value={omniProgress.fraction} aria-label="Omni weights loaded"/>
+                      <span>{Math.round(omniProgress.fraction * 100)}%</span>
+                    </> : null}
+                  </div>
+                  <button type="button" className="z-brain-action" onClick={() => loadAbort.current?.abort()}>Stop loading</button>
+                </> : null}
+                {omniProgress.status === 'ready' ? <p className="z-notice" role="status">Ready for text replies. Voices still use Light Voice.</p> : null}
+                {omniProgress.status === 'error' ? <p className="z-notice" role="status">{omniProgress.error || 'This device could not load the model.'} Try Liquid 350M or Story Sim.</p> : null}
+              </>) : null}
+              {brain === 'liquid-small' ? <>
+                <p className="z-notice">Smaller text-only model on this device. First download is about 300 MB. Voices still use Light Voice.</p>
+                {smallProgress.status !== 'ready' && !smallLoading ? <button type="button" className="z-brain-action" disabled={omniLoading} onClick={loadSmall}>
+                  {smallProgress.status === 'error' || loadNote ? 'Retry Liquid 350M' : 'Load Liquid 350M'}
+                </button> : null}
+                {smallLoading ? <>
+                  <div className="z-brain-progress" role="status">
+                    <span>{smallProgress.totalBytes ? 'Downloading model files…' : 'Checking or preparing the GPU…'}</span>
+                    {smallProgress.totalBytes ? <span>{Math.round((smallProgress.loadedBytes ?? 0) / 1_000_000)} MB</span> : null}
+                  </div>
+                  <button type="button" className="z-brain-action" onClick={() => stopSmall()}>Stop loading</button>
+                </> : null}
+                {smallProgress.status === 'ready' ? <p className="z-notice" role="status">Liquid 350M is ready for text replies.</p> : null}
+                {smallProgress.status === 'error' || loadNote ? <p className="z-notice" role="status">{loadNote || 'This browser could not start Liquid 350M. You can use Story Sim or OpenRouter instead.'}</p> : null}
+                {smallProgress.status === 'error' && smallProgress.error ? <p className="z-notice">Browser detail: {smallProgress.error.slice(0, 180)}</p> : null}
               </> : null}
               {brain === 'openrouter-session' ? <>
                 <p className="z-notice" id="z-temp-key-note">Only for this tab. Zmaiovo doesn’t save the key or send it to a Zmaiovo server. OpenRouter receives it and your conversation when you send. Use a separate, spend-limited test key; browser extensions can still see it.</p>
@@ -608,7 +675,7 @@ export default function VisitorApp() {
                    <p className="z-notice">Enable the private sign-in pilot and open the Mac loopback URL in the handoff.</p>}
                 {privateBrains.signInNote ? <p className="z-notice" role="status">{privateBrains.signInNote}</p> : null}
               </> : null}
-              {privateBrains.local && brain !== 'story' && brain !== 'omni' && brain !== 'openrouter-session' && brain !== 'chatgpt' ? (
+              {privateBrains.local && brain !== 'story' && brain !== 'omni' && brain !== 'liquid-small' && brain !== 'openrouter-session' && brain !== 'chatgpt' ? (
                 <p className="z-notice">{!selectedLane ? 'Configure this provider in the local setup, then restart the dev server.' : brain === 'ollama' ? 'Replies stay on this Mac.' : `The current exchange goes to ${BRAIN_LABELS[brain]}.`}</p>
               ) : null}
               {lastReply ? <p className="z-notice" role="status">{lastReply}</p> : null}

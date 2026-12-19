@@ -1,3 +1,4 @@
+import { LIQUID_SMALL_MODEL } from '../app/visitorBrain';
 import { buildNarratorConfig, getEffectiveVoice } from '../data/defaultData';
 import { placeKey } from '../engine/placeNames';
 import type { StoryLine } from '../music/listener';
@@ -90,7 +91,7 @@ class BrainRouter {
   private worker: Worker | null = null;
   private pending = new Map<string, PendingRequest>();
   private reqCounter = 0;
-  private pendingTextLoad: { modelId: string; dtype: TextDtype } | null = null;
+  private pendingTextLoad: { modelId: string; dtype: TextDtype; remember: boolean } | null = null;
   private loadedTextModelId = '';
   public textProgress: ModelProgress = {
     status: 'unloaded',
@@ -219,7 +220,7 @@ class BrainRouter {
         if (msg.status === 'ready') {
           if (this.pendingTextLoad) {
             this.loadedTextModelId = this.pendingTextLoad.modelId;
-            saveLastLoadedModel({
+            if (this.pendingTextLoad.remember) saveLastLoadedModel({
               brainEngine: 'transformers-onnx',
               modelId: this.pendingTextLoad.modelId,
               textDtype: this.pendingTextLoad.dtype,
@@ -265,6 +266,11 @@ class BrainRouter {
     this.worker.onerror = (ev) => {
       const err = new Error(ev.message || 'Text worker encountered a fatal error');
       this.rejectAllPending(err);
+      this.worker?.terminate();
+      this.worker = null;
+      this.loadedTextModelId = '';
+      this.textProgress = { status: 'error', fraction: 0, message: 'The browser stopped the model worker.', error: err.message };
+      for (const fn of this.textListeners) fn(this.textProgress);
     };
     return this.worker;
   }
@@ -277,8 +283,8 @@ class BrainRouter {
     this.pending.clear();
   }
 
-  loadTextModel(modelId: string, dtype: TextDtype) {
-    this.pendingTextLoad = { modelId, dtype };
+  loadTextModel(modelId: string, dtype: TextDtype, { remember = true } = {}) {
+    this.pendingTextLoad = { modelId, dtype, remember };
     this.log({
       channel: 'lfm3-1.7b',
       level: 'info',
@@ -545,6 +551,31 @@ class BrainRouter {
     ]
       .filter(Boolean)
       .join('\n');
+
+    if (settings.inferenceMode === 'strict-webgpu' && settings.textModelId === LIQUID_SMALL_MODEL) {
+      // A tiny model needs a focused prompt. The long full-model directions can get echoed
+      // instead of answered (for example, repeating the word "Counter" from a cue).
+      const compact = [
+        { role: 'system' as const, content: [
+          `You are ${villager.name}, speaking to a traveler in ${placeName(world)}.`,
+          world.premise,
+          villager.identity.replace(/#([A-Za-z]+)/g, '$1'),
+          'Answer the traveler directly in one short sentence in your own voice. Only speak dialogue.',
+        ].filter(Boolean).join(' ') },
+        ...spokenHistory.slice(-3).map((turn) => ({
+          role: turn.senderId === villager.id ? 'assistant' as const : 'user' as const,
+          content: turn.text,
+        })),
+      ];
+      if (compact.length === 1) compact.push({ role: 'user', content: 'What are you doing?' });
+      const result = await this.runTextBrain(compact, settings, {
+        maxTokens: 60, temperature: .35, onChunk: params.onChunk, sanitizeName: villager.name,
+        allowOmniFallback: false,
+      });
+      if (!result?.text?.trim()) throw new Error('Liquid 350M did not return dialogue.');
+      runtime.recentUtterances = pushRing(runtime.recentUtterances, result.text);
+      return result;
+    }
 
     const chatMessages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }> = [
       { role: 'system', content: systemPrompt },

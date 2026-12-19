@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_MODEL_SETTINGS } from '../data/defaultData';
-import { observedBrain, replyBrainSettings } from './visitorBrain';
+import { appleMobile, LIQUID_SMALL_MODEL, observedBrain, replyBrainSettings } from './visitorBrain';
 
 describe('visitor brain comparison', () => {
   it('leaves Story Sim unchanged and pins WebGPU to Omni without any paid API', () => {
@@ -8,6 +8,17 @@ describe('visitor brain comparison', () => {
     expect(replyBrainSettings(DEFAULT_MODEL_SETTINGS, { id: 'omni' })).toMatchObject({
       inferenceMode: 'strict-webgpu', brainEngine: 'lfm3-omni', localApiEnabled: false, voiceEngine: 'light',
     });
+  });
+
+  it('recognizes both iPhone and desktop-mode iPad without treating Mac as a phone', () => {
+    expect(appleMobile({ userAgent: 'iPhone; CPU iPhone OS 26', maxTouchPoints: 5 })).toBe(true);
+    expect(appleMobile({ userAgent: 'Macintosh; Intel Mac OS X', maxTouchPoints: 5 })).toBe(true);
+    expect(appleMobile({ userAgent: 'Macintosh; Intel Mac OS X', maxTouchPoints: 0 })).toBe(false);
+    expect(replyBrainSettings(DEFAULT_MODEL_SETTINGS, { id: 'liquid-small' })).toMatchObject({
+      inferenceMode: 'strict-webgpu', brainEngine: 'transformers-onnx', textModelId: LIQUID_SMALL_MODEL,
+      textDtype: 'q4', localApiEnabled: false,
+    });
+    expect(observedBrain('liquid-small', 'webgpu-onnx')).toBe('liquid-small');
   });
 
   it('uses only the selected private server and never puts a credential in the model settings', () => {

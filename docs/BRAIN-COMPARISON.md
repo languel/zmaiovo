@@ -4,9 +4,11 @@ Use **Settings → Dialogue brain**. Story Sim is the default on every fresh vis
 
 The selected brain handles only a visitor’s deliberate conversation, including lore questions to the Scribe. Authored help, the opening, ambient conversations, music, and Light Voice output remain unchanged. Comparison prose cannot itself refill the well. Cloud brain choices can receive the current dialogue context but never raw microphone audio; dictation is separate.
 
-## Public browser test: Liquid Omni (WebGPU)
+## Public browser test: Liquid 350M on phones, Omni on desktops
 
-Open the [public preview](https://languel.github.io/zmaiovo/) in Safari, choose **Liquid Omni · WebGPU**, then **Load Liquid Omni**. The opt-in download uses about **1.6 GB** (the [LiquidAI Q4_K_M weights and Q8_0 projector](https://huggingface.co/LiquidAI/LFM3-Omni-2B-GGUF/tree/main)), in addition to memory needed to run the model. No weights ship with the site. WebGPU support is necessary, not sufficient, and private-mode/browser storage limitations can make the download recur. Use Wi-Fi, start in Quiet mode for the first comparison, and report whether you reach Ready and get a reply. The simulation remains available by switching back to Story Sim.
+On iPhone or iPad, choose **Liquid 350M → Load Liquid 350M** in Settings. It is a smaller WebGPU experiment: [LFM2.5-350M Q4](https://huggingface.co/onnx-community/LFM2.5-350M-ONNX), about 300 MB of weights and a text-only model. Enter quietly for the first test. Full Omni is disabled on these devices after Safari terminated a phone test during loading. Device memory or GPU initialization is a plausible cause, not confirmed remotely.
+
+On desktop, open the [public preview](https://languel.github.io/zmaiovo/) and choose **Liquid Omni → Load Liquid Omni**. The opt-in download uses about **1.6 GB** (the [LiquidAI Q4_K_M weights and Q8_0 projector](https://huggingface.co/LiquidAI/LFM3-Omni-2B-GGUF/tree/main)), in addition to memory needed to run the model. No weights ship with the site. WebGPU support is necessary, not sufficient, and private-mode/browser storage limitations can make the download recur. Use Wi-Fi, start in Quiet mode for the first comparison, and report whether you reach Ready and get a reply. The simulation remains available by switching back to Story Sim.
 
 ## Public Safari test: temporary OpenRouter key
 

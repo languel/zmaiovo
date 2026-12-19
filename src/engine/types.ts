@@ -485,6 +485,7 @@ export type ModelStatus = 'unloaded' | 'loading' | 'ready' | 'error';
 export interface ModelProgress {
   status: ModelStatus;
   fraction: number;
+  phase?: 'checking' | 'weights' | 'warmup';
   loadedBytes?: number;
   totalBytes?: number;
   message: string;

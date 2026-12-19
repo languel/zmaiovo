@@ -161,7 +161,7 @@ html:has(.zmaiovo), body:has(.zmaiovo), #root:has(> .zmaiovo) { overflow: hidden
 .z-brain-settings .z-setting { border: 0; }
 .z-brain-action { margin-top: .35rem; min-height: 44px; padding: .2rem .6rem; border: 1px solid var(--z-red); border-radius: 2px; background: #fff9ec; color: var(--z-red); }
 .z-brain-action:disabled { opacity: .65; }
-.z-brain-progress { display: flex; align-items: center; gap: .5rem; margin-top: .28rem; color: var(--z-muted); font: .75rem system-ui, sans-serif; }
+.z-brain-progress { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: .28rem; color: var(--z-muted); font: .75rem system-ui, sans-serif; }
 /* A native, labeled progress element with a stitched burgundy fill. */
 .z-brain-progress progress {
   appearance: none;

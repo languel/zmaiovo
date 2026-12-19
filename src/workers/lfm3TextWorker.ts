@@ -1,4 +1,5 @@
 import { pipeline, TextStreamer, env } from '@huggingface/transformers';
+import { LIQUID_SMALL_MODEL } from '../app/visitorBrain';
 import { resolvePublicUrl } from '../utils/assetUrl';
 
 // Prefer locally hosted models under /models/ first, with remote HF fallback
@@ -58,6 +59,11 @@ async function handleLoad(modelId: string, dtype: TextDtype) {
 
     const fileProgress = new Map<string, { loaded: number; total: number }>();
 
+    // The visitor trial has no bundled local weights. A static SPA preview can
+    // return its HTML shell for a local model probe instead of a proper 404.
+    env.allowLocalModels = modelId !== LIQUID_SMALL_MODEL;
+    // Keep this lane separate from cached studio/local probes (including old HTML shells).
+    env.cacheKey = modelId === LIQUID_SMALL_MODEL ? 'zmaiovo-liquid350-webgpu-v1' : 'transformers-cache';
     generator = await pipeline('text-generation', modelId, {
       dtype,
       device: 'webgpu',

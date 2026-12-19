@@ -1,13 +1,18 @@
 import type { ChatMessage, ModelSettings, ReplyModelSettings, VisitorTextOverride } from '../engine/types';
 
 export type PrivateBrain = 'pratt' | 'ollama' | 'openrouter' | 'nim' | 'chatgpt';
-export type VisitorBrain = 'story' | 'omni' | 'openrouter-session' | PrivateBrain;
+export type VisitorBrain = 'story' | 'omni' | 'liquid-small' | 'openrouter-session' | PrivateBrain;
 export type BrainProfile = { id: PrivateBrain; label: string; model: string; available: boolean };
 
+export const LIQUID_SMALL_MODEL = 'onnx-community/LFM2.5-350M-ONNX';
+export function appleMobile(navigator: { userAgent: string; maxTouchPoints?: number }) {
+  return /iPhone|iPad|iPod/i.test(navigator.userAgent) || (/Macintosh/i.test(navigator.userAgent) && (navigator.maxTouchPoints ?? 0) > 1);
+}
 export const OMNI_MODEL = 'LiquidAI/LFM3-Omni-2B-GGUF';
 export const BRAIN_LABELS: Record<VisitorBrain, string> = {
   story: 'Story Sim',
   omni: 'Liquid Omni · WebGPU',
+  'liquid-small': 'Liquid 350M · WebGPU',
   pratt: 'PrattLLM',
   ollama: 'Liquid · Ollama',
   openrouter: 'OpenRouter',
@@ -20,6 +25,10 @@ export type BrainLane = { id: VisitorBrain; model?: string; baseUrl?: string; te
 
 export function replyBrainSettings(settings: ModelSettings, lane: BrainLane): ReplyModelSettings | undefined {
   if (lane.id === 'story') return;
+  if (lane.id === 'liquid-small') return {
+    ...settings, inferenceMode: 'strict-webgpu', brainEngine: 'transformers-onnx', textModelId: LIQUID_SMALL_MODEL, textDtype: 'q4',
+    localApiEnabled: false, enableWebSpeechFallback: false, voiceEngine: 'light',
+  };
   if (lane.id === 'omni') return {
     ...settings, inferenceMode: 'strict-webgpu', brainEngine: 'lfm3-omni', localApiEnabled: false,
     enableWebSpeechFallback: false, voiceEngine: 'light',
@@ -41,6 +50,7 @@ export function observedBrain(lane: VisitorBrain, source: ChatMessage['source'])
   switch (source) {
     case 'story-sim': return 'story';
     case 'lfm3-omni': return 'omni';
+    case 'webgpu-onnx': return lane === 'liquid-small' ? lane : null;
     case 'ollama': return lane === 'ollama' ? 'ollama' : null;
     case 'openrouter': return lane === 'openrouter-session' ? lane : null;
     case 'openai': return lane === 'chatgpt' ? 'chatgpt' : null;

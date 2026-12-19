@@ -8,7 +8,7 @@ interface OmniModule {
     checkAvailability(modelId: string, opts?: { mmproj?: string }): Promise<{ ok: boolean; reason?: string }>;
     from_pretrained(
       modelId: string,
-      opts?: { mmproj?: string; onProgress?: (p: any) => void },
+      opts?: { mmproj?: string; signal?: AbortSignal; onProgress?: (p: any) => void },
     ): Promise<OmniModelInstance>;
   };
 }
@@ -127,11 +127,12 @@ class OmniEngine {
     return { ok: true };
   }
 
-  async load(modelId: string, mmproj?: string, { remember = true } = {}): Promise<void> {
+  async load(modelId: string, mmproj?: string, { remember = true, signal }: { remember?: boolean; signal?: AbortSignal } = {}): Promise<void> {
     if (this.model && this.loadedModelId === modelId && this.loadedMmproj === (mmproj ?? '')) {
       return;
     }
 
+    signal?.throwIfAborted();
     const gpuCheck = await this.checkWebGpu();
     if (!gpuCheck.ok) {
       this.emit({
@@ -146,6 +147,7 @@ class OmniEngine {
     this.emit({
       status: 'loading',
       fraction: 0.02,
+      phase: 'checking',
       message: `Checking GPU availability for ${modelId}…`,
     });
 
@@ -159,6 +161,7 @@ class OmniEngine {
       this.emit({
         status: 'loading',
         fraction: 0.04,
+        phase: 'checking',
         message: isLocal
           ? `Checking GPU & loading local ${resolvedModelId}…`
           : `Checking GPU & fetching ${resolvedModelId}…`,
@@ -173,24 +176,30 @@ class OmniEngine {
       }
       this.model = null;
 
+      signal?.throwIfAborted();
+      let reachedWeights = false;
+      let displayedFraction = 0;
       this.model = await Lfm3OmniForConditionalGeneration.from_pretrained(resolvedModelId, {
         ...opts,
+        signal,
         onProgress: (t: any) => {
-          const fraction =
-            t.kind === 'bytes' && t.total > 0
-              ? Math.min(0.99, t.loaded / t.total)
-              : t.status === 'ready'
-                ? 1
-                : t.fraction ?? 0.1;
-          this.emit({
-            status: 'loading',
-            fraction,
-            loadedBytes: t.loaded,
-            totalBytes: t.total,
-            message: t.message ?? t.status ?? `Loading ${modelId} (${Math.round(fraction * 100)}%)`,
-          });
+          if (signal?.aborted) return;
+          if (t.kind === 'bytes' && t.total > 0) {
+            reachedWeights = true;
+            displayedFraction = Math.max(displayedFraction, Math.min(.99, t.loaded / t.total));
+            this.emit({ status: 'loading', phase: 'weights', fraction: displayedFraction, loadedBytes: t.loaded,
+              totalBytes: t.total, message: 'Loading weights' });
+          } else if (/warm|compil|tuning/i.test(String(t.message))) {
+            this.emit({ status: 'loading', phase: 'warmup', fraction: displayedFraction, message: 'Preparing the GPU' });
+          } else if (!reachedWeights) {
+            this.emit({ status: 'loading', phase: 'checking', fraction: .04, message: 'Checking device and model' });
+          }
         },
       });
+      if (signal?.aborted) {
+        await this.model.dispose?.().catch(() => {});
+        signal.throwIfAborted();
+      }
 
       const info = this.model.deviceInfo();
       this.deviceLabel =
@@ -216,7 +225,7 @@ class OmniEngine {
         status: 'error',
         fraction: 0,
         message: 'Failed to load LFM3-Omni-2B',
-        error: err?.message || String(err),
+        error: signal?.aborted ? 'Load stopped.' : err?.message || String(err),
       });
       throw err;
     }
