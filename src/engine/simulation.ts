@@ -2433,10 +2433,12 @@ export class VillageSimulation {
     }
   }
 
+  private nextGroupSpeaker = 0;
+
   getOrCreateHumanConversation(villagerId: string): Conversation {
     const existing = this.conversations.find(
       (c) =>
-        c.active &&
+        c.active && !c.visitorGroup &&
         c.participantIds.includes(villagerId) &&
         c.participantIds.includes(this.player.id),
     );
@@ -3206,6 +3208,50 @@ export class VillageSimulation {
     } else {
       await this.executeNarratorReplyTurn(conv, text, speakReply, replySettings);
     }
+  }
+
+  /** Everyone hears one shared line; two rotating villagers answer on the same speech floor. */
+  async sendUserTextToEveryone(text: string, speakReply: boolean, replySettings?: ReplyModelSettings): Promise<void> {
+    const targets = [...this.configs.values()].filter(({ id }) => this.runtimes.has(id));
+    if (!targets.length) return;
+
+    let conv = this.conversations.find((c) => c.visitorGroup && c.participantIds.includes(this.player.id));
+    if (!conv) {
+      const now = this.now();
+      conv = {
+        id: `conv-human-everyone-${now}`, visitorGroup: true, participantIds: [this.player.id],
+        messages: [], startedAt: now, updatedAt: now, active: true,
+      };
+      this.conversations = [conv, ...this.conversations].slice(0, MAX_CONVERSATIONS);
+    }
+    conv.participantIds = [this.player.id, ...targets.map(({ id }) => id)];
+    const now = this.now();
+    this.pushConversationMessage(conv, {
+      id: `msg-u-${now}`, senderId: this.player.id, senderName: this.player.name,
+      text, timestamp: now, source: 'human-text',
+    });
+    conv.updatedAt = now;
+    this.notify(true);
+
+    const count = Math.min(2, targets.length);
+    const first = this.nextGroupSpeaker;
+    this.nextGroupSpeaker = (first + count) % targets.length;
+    let answered = false;
+    let firstError: unknown;
+    for (let i = 0; i < count; i++) {
+      const cfg = targets[(first + i) % targets.length];
+      const rt = this.runtimes.get(cfg.id);
+      if (!rt) continue;
+      try {
+        await this.executeVillagerReplyTurn(conv, cfg, rt, text, speakReply, replySettings);
+        answered = true;
+      } catch (error) {
+        firstError = error;
+        // Leave a partial exchange intact; don't retry an unavailable/rate-limited brain here.
+        break;
+      }
+    }
+    if (!answered && firstError) throw firstError;
   }
 
   async sendUserTextToVillager(

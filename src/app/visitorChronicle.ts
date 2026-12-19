@@ -1,4 +1,4 @@
-import type { ChatMessage, Conversation } from '../engine/types';
+import { EVERYONE_ID, type ChatMessage, type Conversation } from '../engine/types';
 
 /** One authored opening, shared by the entry card, Scribe’s voice, and the Loom. */
 export const VISITOR_PROLOGUE = [
@@ -31,13 +31,13 @@ export class VisitorChronicle {
     let changed = false;
     // New conversations are stored first. Traverse in opening order to break timestamp ties.
     for (let index = conversations.length - 1; index >= 0; index--) {
-      const { id, participantIds, messages } = conversations[index];
+      const { id, participantIds, messages, visitorGroup } = conversations[index];
       for (const message of messages) {
         if (message.composing || message.kind === 'thought' || !message.text.trim()) continue;
         const key = JSON.stringify([id, message.id, message.senderId]);
         const previous = this.archive.get(key);
         if (previous?.text === message.text && previous.timestamp === message.timestamp) continue;
-        this.archive.set(key, toLine(key, message, participantIds, visitorId));
+        this.archive.set(key, toLine(key, message, participantIds, visitorId, visitorGroup));
         changed = true;
       }
     }
@@ -46,11 +46,11 @@ export class VisitorChronicle {
   }
 }
 
-function toLine(key: string, message: ChatMessage, participants: string[], visitorId: string): ChronicleLine {
+function toLine(key: string, message: ChatMessage, participants: string[], visitorId: string, visitorGroup?: true): ChronicleLine {
   const { senderId, senderName, text, timestamp } = message;
   return {
     key, senderId, senderName, text, timestamp,
     kind: message.kind === 'narration' || senderId === 'narrator' ? 'narration' : 'speech',
-    addresseeId: senderId === visitorId ? participants.find((id) => id !== visitorId) : undefined,
+    addresseeId: senderId === visitorId ? (visitorGroup ? EVERYONE_ID : participants.find((id) => id !== visitorId)) : undefined,
   };
 }

@@ -1,3 +1,6 @@
+import { VisitorChronicle } from '../../app/visitorChronicle';
+import { visitorThread } from '../../app/visitorThread';
+import { EVERYONE_ID } from '../types';
 import { createBrowserSimulation } from '../../app/browserSimulation';
 import {
   describe,
@@ -58,6 +61,28 @@ describe('Simulation', () => {
     expect(conv!.messages.length).toBe(2);
     expect(conv!.messages[1].source).toBe('story-sim');
     expect(conv!.messages[1].text.length).toBeGreaterThan(5);
+  });
+
+  it('logs a single Everyone message, takes turns, and keeps direct conversations separate', async () => {
+    const sim = createBrowserSimulation(createDefaultMap(), DEFAULT_VILLAGERS, [], {
+      ...DEFAULT_MODEL_SETTINGS, inferenceMode: 'story-sim', enableWebSpeechFallback: false,
+    });
+    const ids = DEFAULT_VILLAGERS.map(({ id }) => id);
+    const traveler = sim.player.id;
+    await sim.sendUserTextToEveryone('What have you heard about the well?', false);
+    const group = sim.conversations.find(({ visitorGroup }) => visitorGroup)!;
+    expect(group.participantIds).toEqual([traveler, ...ids]);
+    expect(group.messages.map(({ senderId }) => senderId)).toEqual([traveler, ...ids.slice(0, 2)]);
+    expect(new VisitorChronicle().capture(sim.conversations, traveler).filter(({ senderId }) => senderId === traveler))
+      .toMatchObject([{ addresseeId: EVERYONE_ID }]);
+    expect(visitorThread(sim.conversations, traveler, new Set(ids)).map(({ villagerId }) => villagerId))
+      .toEqual([EVERYONE_ID, EVERYONE_ID, EVERYONE_ID]);
+
+    await sim.sendUserTextToEveryone('What could we do about it?', false);
+    expect(group.messages.slice(-3).map(({ senderId }) => senderId)).toEqual([traveler, ...ids.slice(2, 4)]);
+    await sim.sendUserTextToVillager(ids[0], 'What do you think?', false);
+    expect(sim.conversations.find(({ visitorGroup }) => !visitorGroup)?.participantIds).toEqual([traveler, ids[0]]);
+    expect(group.messages.filter(({ senderId }) => senderId === traveler)).toHaveLength(2);
   });
 
   it('computes spatial volume attenuation and left/right stereo pan by proximity', () => {

@@ -16,12 +16,12 @@ import { canAcceptTemporaryKey, createTemporaryKeySession, openRouterProblemMess
 import { useVisitorLocalBrains } from '../app/useVisitorLocalBrains';
 import { appleMobile, BRAIN_LABELS, LIQUID_SMALL_MODEL, observedBrain, OMNI_MODEL, replyBrainSettings, type BrainLane, type VisitorBrain } from '../app/visitorBrain';
 import { appendDictation, createDictation, dictationConstructor, DRAFT_LIMIT, type DictationStage } from '../app/visitorDictation';
-import { visitorThread, WELL_SPEAKER } from '../app/visitorThread';
+import { visitorThread, type VisitorLine } from '../app/visitorThread';
 import { VisitorChronicle, VISITOR_PROLOGUE, type ChronicleLine } from '../app/visitorChronicle';
 import { answerVisitorScribe, routeVisitorQuestion, SCRIBE_ID, VISITOR_HELP } from '../app/visitorScribe';
 import { DEFAULT_MODEL_SETTINGS } from '../data/defaultData';
 import { EAVESDROP_WHOLE_MAP_RADIUS, isWholeMapEavesdrop } from '../engine/spatialMix';
-import type { ModelSettings } from '../engine/types';
+import { EVERYONE_ID, type ModelSettings } from '../engine/types';
 import { villageMusic } from '../music/villageMusic';
 import { DEFAULT_AESTHETIC_SETTINGS } from '../utils/aestheticThemes';
 import { DEFAULT_WORLD_PACK_ID, findWorldPack } from '../world/packs';
@@ -143,13 +143,14 @@ export default function VisitorApp() {
       id: brain, model: 'liquid-omni', baseUrl: HOSTED_OMNI, accessCode: hostedCode.current, omniVoice,
     } : undefined) :
     privateBrains.lane(brain);
-  const [speakerId, setSpeakerId] = useState(WELL_SPEAKER);
+  const [speakerId, setSpeakerId] = useState(SCRIBE_ID);
   const [pendingSpeaker, setPendingSpeaker] = useState('');
   const [chronicle] = useState(() => new VisitorChronicle());
   const [story, setStory] = useState<ChronicleLine[]>([]);
   const welcomeSpoken = useRef(false);
   const names = useMemo(() => new Map([
-    ...cast.map(({ id, name }) => [id, name] as const), [SCRIBE_ID, initial.narratorName],
+    [SCRIBE_ID, initial.narratorName], [EVERYONE_ID, 'Everyone'],
+    ...cast.map(({ id, name }) => [id, name] as const),
   ]), [cast, initial.narratorName]);
   const castIds = useMemo(() => new Set(names.keys()), [names]);
   const speakerName = names.get(speakerId) ?? 'the village';
@@ -481,7 +482,7 @@ export default function VisitorApp() {
     setStory(chronicle.capture(nextVisit.sim.conversations, nextVisit.sim.player.id));
     setVisit(nextVisit);
     setVisitNumber((number) => number + 1);
-    setSpeakerId(WELL_SPEAKER);
+    setSpeakerId(SCRIBE_ID);
     setPendingSpeaker('');
     setDraft('');
     setNotice('');
@@ -511,6 +512,7 @@ export default function VisitorApp() {
     if (window.matchMedia('(pointer: coarse)').matches) inputRef.current?.blur();
     setMicNote('');
     const toScribe = targetId === SCRIBE_ID;
+    const toEveryone = targetId === EVERYONE_ID;
     const targetName = names.get(targetId) ?? speakerName;
     const authoredAnswer = toScribe ? answerVisitorScribe(line, isWholeMapEavesdrop(sim.modelSettings.proximityRadiusTiles)) : undefined;
     const lane = authoredAnswer ? { id: 'story' as const } : selectedLane;
@@ -532,15 +534,19 @@ export default function VisitorApp() {
     try {
       await sim.withVisitorSpeechFloor(async () => {
         setPendingSpeaker(targetName);
-        const previousReplies = new Set(visitorThread(sim.conversations, sim.player.id, castIds).filter(({ senderId }) => senderId === targetId).map(({ id }) => id));
+        const isReply = ({ senderId, villagerId }: VisitorLine) =>
+          villagerId === targetId && (toEveryone ? senderId !== sim.player.id : senderId === targetId);
+        const replies = () => visitorThread(sim.conversations, sim.player.id, castIds).filter(isReply);
+        const previousReplies = new Set(replies().map(({ id }) => id));
         // Pass the comparison brain only to this reply. Ambient turns and the public
         // story state never inherit a paid provider or treat a model's prose as an action.
         const replySettings = replyBrainSettings(sim.modelSettings, lane);
         const started = performance.now();
         try {
           if (toScribe) await sim.sendUserTextToScribe(line, sound, authoredAnswer, replySettings);
+          else if (toEveryone) await sim.sendUserTextToEveryone(line, sound, replySettings);
           else await sim.sendUserTextToVillager(targetId, line, sound, false, replySettings);
-          const reply = visitorThread(sim.conversations, sim.player.id, castIds).find(({ senderId, id }) => senderId === targetId && !previousReplies.has(id));
+          const reply = replies().reverse().find(({ id }) => !previousReplies.has(id));
           if (!reply) {
             setNotice('No reply. Try again or change brains in Settings.');
             setDraft((current) => current || originalDraft);
@@ -665,7 +671,7 @@ export default function VisitorApp() {
               <div className="z-recipient">
                 <label htmlFor="z-speaker">Talk to</label>
                 <div className="z-speaker-picker">
-                  <select id="z-speaker" value={speakerId} onChange={(event) => setSpeakerId(event.target.value)}>
+                  <select id="z-speaker" value={speakerId} disabled={waiting} onChange={(event) => setSpeakerId(event.target.value)}>
                     {[...names].map(([id, name]) => <option key={id} value={id}>{name}</option>)}
                   </select>
                   <ChevronDown aria-hidden="true" />

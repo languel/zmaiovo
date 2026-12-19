@@ -1,7 +1,7 @@
 export const SCRIBE_ID = 'narrator';
 
 export const VISITOR_HELP = [
-  { title: 'Talk', text: 'Tap a villager to pick who to talk to, then tap the speech bubble to write. Press Return to send, or tap the mic and speak. It sends when you pause. Choose The Scribe to ask about the village or the controls.' },
+  { title: 'Talk', text: 'Tap a villager to pick who to talk to, then tap the speech bubble to write. Press Return to send, or tap the mic and speak. It sends when you pause. Ask the Scribe for help, or choose Everyone to address the village.' },
   { title: 'Listen', text: 'By default you hear the whole village, one conversation at a time. Hold a villager to follow; drag or pinch to stop.' },
   { title: 'Read', text: 'Tap the stitched cross to show or hide the Loom. It keeps the Scribe’s telling and every conversation from your visit.' },
   { title: 'Spectate', text: 'Tap the corner glyph to give the map the whole screen. Tap it again to bring back the story.' },
@@ -32,7 +32,7 @@ export function answerVisitorScribe(question: string, wholeVillage = true): stri
   }
   if (/\b(?:talk|speak|ask|address|message|type|choose|select|spinner)\b/.test(text) &&
       /\b(?:how|where|who|which|can i|scribe|spinner)\b/.test(text)) {
-    return 'Touch the speech bubble to write, Traveler. Tap a villager or choose a name under Talk to. Choose The Scribe to send your words to me. You can also begin a message with @scribe.';
+    return 'Touch the speech bubble to write, Traveler. Tap a villager or choose a name under Talk to. Choose Everyone to address the village. To speak to me directly, choose The Scribe or begin with @scribe.';
   }
   if (/\b(?:who are you|what are you|whats your name|introduce yourself)\b/.test(text)) {
     return 'I’m the Scribe. I keep the story of this village, stitch by stitch. Talk to me whenever you need me.';

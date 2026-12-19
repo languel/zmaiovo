@@ -333,7 +333,10 @@ export interface ChatMessage {
   hasAudio?: boolean;
 }
 
+export const EVERYONE_ID = "visitor-everyone";
+
 export interface Conversation {
+  visitorGroup?: true;
   id: string;
   participantIds: string[];
   messages: ChatMessage[];
