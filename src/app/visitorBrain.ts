@@ -2,7 +2,7 @@ import { LIQUID_FREE_MODEL } from './openRouterModels';
 import type { ChatMessage, ModelSettings, ReplyModelSettings, VisitorTextOverride } from '../engine/types';
 
 export type PrivateBrain = 'pratt' | 'ollama' | 'openrouter' | 'nim' | 'chatgpt';
-export type VisitorBrain = 'story' | 'omni' | 'liquid-small' | 'openrouter-session' | PrivateBrain;
+export type VisitorBrain = 'story' | 'omni' | 'liquid-small' | 'openrouter-session' | 'hosted-omni' | PrivateBrain;
 export type BrainProfile = { id: PrivateBrain; label: string; model: string; available: boolean };
 
 export const LIQUID_SMALL_MODEL = 'onnx-community/LFM2.5-350M-ONNX';
@@ -13,6 +13,7 @@ export const OMNI_MODEL = 'LiquidAI/LFM3-Omni-2B-GGUF';
 export const BRAIN_LABELS: Record<VisitorBrain, string> = {
   story: 'Story Sim',
   omni: 'Liquid Omni · WebGPU',
+  'hosted-omni': 'Liquid Omni · Hosted',
   'liquid-small': 'Liquid 350M · WebGPU',
   pratt: 'PrattLLM',
   ollama: 'Liquid · Ollama',
@@ -22,7 +23,7 @@ export const BRAIN_LABELS: Record<VisitorBrain, string> = {
   chatgpt: 'ChatGPT · Sign in',
 };
 
-export type BrainLane = { id: VisitorBrain; model?: string; baseUrl?: string; textOverride?: VisitorTextOverride };
+export type BrainLane = { id: VisitorBrain; model?: string; baseUrl?: string; textOverride?: VisitorTextOverride; accessCode?: string; hostedVoice?: boolean };
 
 export function replyBrainSettings(settings: ModelSettings, lane: BrainLane): ReplyModelSettings | undefined {
   if (lane.id === 'story') return;
@@ -34,6 +35,18 @@ export function replyBrainSettings(settings: ModelSettings, lane: BrainLane): Re
     ...settings, inferenceMode: 'strict-webgpu', brainEngine: 'lfm3-omni', localApiEnabled: false,
     enableWebSpeechFallback: false, voiceEngine: 'light',
   };
+  if (lane.id === 'hosted-omni') {
+    if (!lane.baseUrl || !lane.accessCode) throw new Error('Hosted Omni is not connected.');
+    const voice = lane.hostedVoice ? {
+      enableOmniTts: true, voiceEngine: 'api' as const, voiceApiEnabled: true, voiceProvider: 'custom' as const,
+      voiceApiUrl: lane.baseUrl, voiceApiModel: 'liquid-omni', voiceApiKey: lane.accessCode,
+    } : {};
+    return {
+      ...settings, ...voice, inferenceMode: 'local-api', localApiEnabled: true,
+      localApiProvider: 'custom', localApiModel: 'liquid-omni', localApiUrl: lane.baseUrl, localApiKey: lane.accessCode,
+      compactVisitorPrompt: true, visitorHostedVoice: Boolean(lane.hostedVoice),
+    };
+  }
   if (lane.id === 'openrouter-session') {
     if (!lane.textOverride) throw new Error('The temporary dialogue key is not connected.');
     return { ...settings, inferenceMode: 'local-api', localApiEnabled: false, localApiKey: '', visitorTextOverride: lane.textOverride, compactVisitorPrompt: lane.model === LIQUID_FREE_MODEL };
@@ -55,7 +68,7 @@ export function observedBrain(lane: VisitorBrain, source: ChatMessage['source'])
     case 'ollama': return lane === 'ollama' ? 'ollama' : null;
     case 'openrouter': return lane === 'openrouter-session' ? lane : null;
     case 'openai': return lane === 'chatgpt' ? 'chatgpt' : null;
-    case 'custom-api': return ['pratt', 'openrouter', 'nim'].includes(lane) ? lane : null;
+    case 'custom-api': return ['pratt', 'openrouter', 'nim', 'hosted-omni'].includes(lane) ? lane : null;
     default: return null;
   }
 }

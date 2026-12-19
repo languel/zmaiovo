@@ -29,6 +29,15 @@ import { VillageView } from './VillageView';
 import VisitorOpenRouter from './VisitorOpenRouter';
 import './visitor.css';
 
+const HOSTED_OMNI = (() => {
+  try {
+    const url = new URL(import.meta.env.VITE_HOSTED_OMNI_URL || '');
+    if (url.protocol === 'https:' && url.hostname.endsWith('.workers.dev') && !url.port &&
+        url.pathname === '/' && !url.username && !url.password && !url.hash && !url.search) return url.origin + '/v1';
+  } catch { /* no hosted pilot configured */ }
+  return '';
+})();
+
 const AESTHETIC = { ...DEFAULT_AESTHETIC_SETTINGS, showDecorations: false };
 
 /** Always begin from the authored world, never the research studio's saved world or API settings. */
@@ -101,6 +110,10 @@ export default function VisitorApp() {
   const privateBrains = useVisitorLocalBrains();
   const [temporaryModel, setTemporaryModel] = useState<string | null>(null);
   const [temporaryAllowed, setTemporaryAllowed] = useState(false);
+  const hostedInput = useRef<HTMLInputElement>(null);
+  const hostedCode = useRef('');
+  const [hostedReady, setHostedReady] = useState(false);
+  const [hostedVoice, setHostedVoice] = useState(false);
   const [routerSelection, setRouterSelection] = useState('');
   const temporaryInput = useRef<HTMLInputElement>(null);
   const [temporaryKey] = useState(() => createTemporaryKeySession(setTemporaryModel, () => canAcceptTemporaryKey(window, navigator)));
@@ -121,6 +134,9 @@ export default function VisitorApp() {
     brain === 'liquid-small' ? (smallProgress.status === 'ready' ? { id: brain } : undefined) :
     brain === 'openrouter-session' ? (temporaryModel && temporaryAllowed
       ? { id: brain, model: temporaryModel, textOverride: temporaryKey.settings } : undefined) :
+    brain === 'hosted-omni' ? (hostedReady && HOSTED_OMNI ? {
+      id: brain, model: 'liquid-omni', baseUrl: HOSTED_OMNI, accessCode: hostedCode.current, hostedVoice,
+    } : undefined) :
     privateBrains.lane(brain);
   const [speakerId, setSpeakerId] = useState(WELL_SPEAKER);
   const [pendingSpeaker, setPendingSpeaker] = useState('');
@@ -151,6 +167,9 @@ export default function VisitorApp() {
     // No other tab or frame should be able to read a pasted credential.
     if (window.opener) window.opener = null;
     const forget = () => {
+      hostedCode.current = '';
+      setHostedReady(false);
+      if (hostedInput.current) hostedInput.current.value = '';
       temporaryKey.clear();
       if (temporaryInput.current) temporaryInput.current.value = '';
     };
@@ -653,6 +672,7 @@ export default function VisitorApp() {
         </main>
         <dialog ref={preferences} className="z-help z-settings-dialog" aria-labelledby="z-settings-title" onClose={() => {
           setConfirmReset(false);
+          if (hostedInput.current) hostedInput.current.value = '';
           if (temporaryInput.current) temporaryInput.current.value = '';
         }} onClick={(event) => {
           if (event.target === event.currentTarget) event.currentTarget.close();
@@ -669,6 +689,7 @@ export default function VisitorApp() {
                   <select id="z-brain" value={brain} disabled={waiting} onChange={(event) => changeBrain(event.target.value as VisitorBrain)}>
                     <option value="story">{BRAIN_LABELS.story}</option>
                     <option value="liquid-small">Liquid 350M</option>
+                    {HOSTED_OMNI ? <option value="hosted-omni">Liquid Omni · Hosted</option> : null}
                     <option value="omni">{handheldApple ? 'Liquid Omni · Experimental' : 'Liquid Omni'}</option>
                     <option value="openrouter-session">OpenRouter · Key</option>
                     {privateBrains.choices.map(({ id, label, available }) => <option key={id} value={id}>{label}{available ? '' : ' · Setup'}</option>)}
@@ -709,6 +730,30 @@ export default function VisitorApp() {
                 {smallProgress.status === 'error' || loadNote ? <p className="z-notice" role="status">{loadNote || 'This browser could not start Liquid 350M. You can use Story Sim or OpenRouter instead.'}</p> : null}
                 {smallProgress.status === 'error' && smallProgress.error ? <p className="z-notice">Browser detail: {smallProgress.error.slice(0, 180)}</p> : null}
               </> : null}
+              {brain === 'hosted-omni' ? (!temporaryAllowed
+                ? <p className="z-notice">Open a normal browser tab to use the hosted pilot.</p>
+                : <>
+                  {hostedReady ? <div className="z-router-active">
+                    <label className="z-setting"><span>Omni voice for replies</span><span className="z-setting-check">
+                      <input type="checkbox" checked={hostedVoice} onChange={(event) => setHostedVoice(event.target.checked)} />
+                      <span className="z-check-stitch" aria-hidden="true"><Check /></span>
+                    </span></label>
+                    <button type="button" className="z-brain-action" onClick={() => {
+                      hostedCode.current = '';
+                      setHostedReady(false);
+                    }}>Forget access code</button>
+                  </div> : <>
+                    <label className="z-temp-field" htmlFor="z-hosted-code">Demo access code
+                      <input id="z-hosted-code" ref={hostedInput} type="password" autoComplete="off" autoCapitalize="none" spellCheck={false} maxLength={140} />
+                    </label>
+                    <button type="button" className="z-brain-action" onClick={() => {
+                      const input = hostedInput.current;
+                      const code = input?.value.trim() ?? '';
+                      if (input) input.value = '';
+                      if (code.length >= 24) { hostedCode.current = code; setHostedReady(true); }
+                    }}>Use code</button>
+                  </>}
+                </>) : null}
               {brain === 'openrouter-session' ? <VisitorOpenRouter model={temporaryModel} allowed={temporaryAllowed} waiting={waiting}
                 input={temporaryInput} session={temporaryKey} selected={routerSelection} choose={setRouterSelection} /> : null}
               {privateBrains.local && brain === 'chatgpt' ? <>
@@ -758,6 +803,7 @@ export default function VisitorApp() {
               {brain === 'omni' ? <p>1.6 GB download over Wi-Fi. Runs on this device.</p> : null}
               {brain === 'liquid-small' ? <p>About 300 MB. Runs on this device.</p> : null}
               {brain === 'ollama' ? <p>Replies stay on this Mac.</p> : null}
+              {brain === 'hosted-omni' ? <p>Direct replies go to the hosted model. No model download or microphone audio.</p> : null}
               {brain === 'chatgpt' ? <p>OpenAI receives text only, not microphone audio.</p> : null}
               {brain === 'openrouter-session' ? <p>Test sends one sample request, not your story. Use a spend-limited key. Only favorites are saved; the key expires when you leave, after 20 minutes, or after 12 requests.</p> : null}
             </details> : null}

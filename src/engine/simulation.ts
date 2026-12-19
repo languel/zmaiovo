@@ -3016,7 +3016,7 @@ export class VillageSimulation {
       // Queued now, in order; awaited here, or by the caller when pipelined.
       const voices: Promise<void>[] = [];
       if (hearSpeech && !res.audioHandled && lineForTts && resolver().inRange) {
-        voices.push(this.mind.speakLine(lineForTts, speakerCfg, this.modelSettings, resolver));
+        voices.push(this.mind.speakLine(lineForTts, speakerCfg, replySettings?.visitorHostedVoice ? replySettings : this.modelSettings, resolver));
       }
       if (this.modelSettings.speakReasoning && parsed.reasoning.length > 0 && speakReasoningAudio && resolver().inRange) {
         voices.push(this.mind.speakLine(parsed.reasoning.join(' '), speakerCfg, this.modelSettings, resolver));
@@ -3171,7 +3171,7 @@ export class VillageSimulation {
     this.notify(true);
 
     if (speakReply && this.modelSettings.narratorEnabled && streamingMsg.text.trim()) {
-      await this.mind.speakNarration(streamingMsg.text, this.modelSettings);
+      await this.mind.speakNarration(streamingMsg.text, replySettings?.visitorHostedVoice ? replySettings : this.modelSettings);
     }
   }
 
