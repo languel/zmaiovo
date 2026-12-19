@@ -96,7 +96,7 @@
 .z-utterance { white-space: pre-line; }
 .z-narration .z-utterance { color: var(--z-muted); font-style: italic; }
 
-.z-help { margin: auto; width: min(26rem, calc(100% - 1.75rem)); max-height: 85svh; background: #f4e9d6; color: var(--z-ink); border: 4px double var(--z-red); }
+.z-help { margin: auto; width: min(26rem, calc(100% - 1.75rem)); max-height: 85svh; overflow: auto; background: #f4e9d6; color: var(--z-ink); border: 4px double var(--z-red); }
 .z-help::backdrop { background: #402b24a6; }
 .z-help-paper { padding: clamp(1rem, 6vw, 1.65rem); }
 .z-help h2 { font-size: clamp(1.55rem, 6vw, 2rem); font-weight: 700; line-height: 1.1; }
@@ -104,3 +104,6 @@
 .z-help dl > div { margin-top: .7rem; }
 .z-help dt { color: var(--z-red); font-weight: 700; }
 .z-help dd { line-height: 1.35; }
+
+.z-help-ask { min-height: 44px; margin-top: .35rem; color: var(--z-red); text-decoration: underline; text-underline-offset: .2em; }
+.z-help-ask + form .z-primary { margin-top: .25rem; }

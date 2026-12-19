@@ -2135,6 +2135,7 @@ export class VillageSimulation {
     speakAudio: boolean,
     spatialResolver?: () => SpatialMix,
     source: ChatMessage['source'] = 'story-sim',
+    scribeReply = false,
   ): Promise<void> {
     const clean = text.trim();
     if (!clean) return;
@@ -2147,6 +2148,7 @@ export class VillageSimulation {
       text: clean,
       timestamp: this.now(),
       kind: 'narration',
+      scribeReply,
       source,
     });
     conv.updatedAt = this.now();
@@ -3067,6 +3069,7 @@ export class VillageSimulation {
       timestamp: this.now(),
       kind: 'narration',
       composing: true,
+      scribeReply: true,
       source: 'story-sim',
     };
     this.pushConversationMessage(conv, streamingMsg);
@@ -3122,6 +3125,20 @@ export class VillageSimulation {
     await this.mind.speakLine(text, traveler, this.modelSettings);
   }
 
+  async sendUserTextToScribe(text: string, speakReply: boolean, authoredAnswer?: string): Promise<void> {
+    const conv = this.getOrCreateHumanConversation('narrator');
+    this.pushConversationMessage(conv, {
+      id: `msg-u-${this.now()}`, senderId: this.player.id, senderName: this.player.name,
+      text, timestamp: this.now(), source: 'human-text',
+    });
+    conv.updatedAt = this.now();
+    if (authoredAnswer) {
+      await this.emitNarrationTurn(conv, authoredAnswer, speakReply, undefined, 'story-sim', true);
+    } else {
+      await this.executeNarratorReplyTurn(conv, text, speakReply);
+    }
+  }
+
   async sendUserTextToVillager(
     villagerId: string,
     text: string,
@@ -3165,17 +3182,7 @@ export class VillageSimulation {
 
     if (targets.length === 0) {
       if (activeTargetId === 'narrator') {
-        const conv = this.getOrCreateHumanConversation('narrator');
-        this.pushConversationMessage(conv, {
-          id: `msg-u-${this.now()}`,
-          senderId: this.player.id,
-          senderName: this.player.name,
-          text,
-          timestamp: this.now(),
-          source: 'human-text',
-        });
-        conv.updatedAt = this.now();
-        await this.executeNarratorReplyTurn(conv, text, speakReply);
+        await this.sendUserTextToScribe(text, speakReply);
         return { focusedTargetId: 'narrator' };
       }
       if (activeTargetId) {

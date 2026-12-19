@@ -9,6 +9,7 @@ import { startMusicEar } from '../app/musicEar';
 import { startSimulationDriver } from '../app/simulationDriver';
 import { visitorThread, WELL_SPEAKER, type VisitorLine } from '../app/visitorThread';
 import { VisitorChronicle, VISITOR_PROLOGUE, type ChronicleLine } from '../app/visitorChronicle';
+import { answerVisitorScribe, routeVisitorQuestion, SCRIBE_ID, VISITOR_HELP } from '../app/visitorScribe';
 import { DEFAULT_MODEL_SETTINGS } from '../data/defaultData';
 import type { ModelSettings } from '../engine/types';
 import { villageMusic } from '../music/villageMusic';
@@ -73,7 +74,9 @@ export default function VisitorApp() {
   const [chronicle] = useState(() => new VisitorChronicle());
   const [story, setStory] = useState<ChronicleLine[]>([]);
   const welcomeSpoken = useRef(false);
-  const names = useMemo(() => new Map(cast.map(({ id, name }) => [id, name])), [cast]);
+  const names = useMemo(() => new Map([
+    ...cast.map(({ id, name }) => [id, name] as const), [SCRIBE_ID, initial.narratorName],
+  ]), [cast, initial.narratorName]);
   const castIds = useMemo(() => new Set(names.keys()), [names]);
   const speakerName = names.get(speakerId) ?? 'the village';
   const fingerprint = useRef('');
@@ -171,8 +174,11 @@ export default function VisitorApp() {
 
   async function send(event: FormEvent) {
     event.preventDefault();
-    const line = draft.trim();
+    const { targetId, question: line } = routeVisitorQuestion(speakerId, draft.trim());
     if (!entered || !line || submitting.current) return;
+    const toScribe = targetId === SCRIBE_ID;
+    const targetName = names.get(targetId) ?? speakerName;
+    if (toScribe) setSpeakerId(SCRIBE_ID);
     submitting.current = true;
     waitingForReply.current = true;
     // Let the visitor's turn have the floor instead of starting a new ambient narration.
@@ -180,12 +186,12 @@ export default function VisitorApp() {
     setDraft('');
     setNotice('');
     setWaiting(true);
-    setPendingSpeaker(speakerName);
-    const previousReplies = new Set(visitorThread(sim.conversations, sim.player.id, castIds).filter(({ senderId }) => senderId === speakerId).map(({ id }) => id));
+    setPendingSpeaker(targetName);
+    const previousReplies = new Set(visitorThread(sim.conversations, sim.player.id, castIds).filter(({ senderId }) => senderId === targetId).map(({ id }) => id));
     // Only this deliberate visitor turn uses the configured private provider.
     // The opening, band and ambient village stay on the local story path.
     const previous = sim.modelSettings;
-    const usePrivateDialogue = PRIVATE_ROUTES && dialogue && !previous.localApiEnabled;
+    const usePrivateDialogue = !toScribe && PRIVATE_ROUTES && dialogue && !previous.localApiEnabled;
     if (usePrivateDialogue) sim.updateSettings({
       ...previous,
       inferenceMode: 'local-api',
@@ -196,11 +202,12 @@ export default function VisitorApp() {
       localApiKey: '',
     });
     try {
-      await sim.sendUserTextToVillager(speakerId, line, sound, false);
-      const reply = visitorThread(sim.conversations, sim.player.id, castIds).find(({ id, senderId }) => senderId === speakerId && !previousReplies.has(id));
+      if (toScribe) await sim.sendUserTextToScribe(line, sound, answerVisitorScribe(line));
+      else await sim.sendUserTextToVillager(targetId, line, sound, false);
+      const reply = visitorThread(sim.conversations, sim.player.id, castIds).find(({ id, senderId }) => senderId === targetId && !previousReplies.has(id));
       if (!reply) setNotice(usePrivateDialogue ? `${dialogue.label} returned no spoken reply. You can try again.` : 'No reply yet. You can try again.');
     } catch {
-      setNotice(usePrivateDialogue ? `${dialogue.label} couldn’t answer. You can try again.` : `${speakerName} couldn’t answer. You can try again.`);
+      setNotice(usePrivateDialogue ? `${dialogue.label} couldn’t answer. You can try again.` : `${targetName} couldn’t answer. You can try again.`);
     } finally {
       if (usePrivateDialogue && sim.modelSettings.localApiUrl.endsWith(`${PRIVATE_ROUTES}/dialogue`)) {
         sim.updateSettings({ ...sim.modelSettings,
@@ -283,7 +290,7 @@ export default function VisitorApp() {
               <div className="z-recipient">
                 <label htmlFor="z-speaker">Talk to</label>
                 <select id="z-speaker" value={speakerId} onChange={(event) => setSpeakerId(event.target.value)}>
-                  {cast.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+                  {[...names].map(([id, name]) => <option key={id} value={id}>{name}</option>)}
                 </select>
               </div>
               <div className="z-input">
@@ -315,10 +322,13 @@ export default function VisitorApp() {
             <span className="z-flower" aria-hidden="true">✣</span>
             <h2 id="z-help-title">Visiting Zmaiovo</h2>
             <dl>
-              <div><dt>Talk</dt><dd>Tap a villager, or choose a name under Talk to.</dd></div>
-              <div><dt>Listen</dt><dd>Press and hold a villager to follow and overhear them. Drag or pinch to take the camera back.</dd></div>
-              <div><dt>Read</dt><dd>The Loom keeps the Scribe’s telling and every conversation from your visit.</dd></div>
+              {VISITOR_HELP.map(({ title, text }) => <div key={title}><dt>{title}</dt><dd>{text}</dd></div>)}
             </dl>
+            {entered ? <button className="z-help-ask" type="button" onClick={() => {
+              help.current?.close();
+              setSpeakerId(SCRIBE_ID);
+              document.getElementById('z-question')?.focus();
+            }}>Ask the Scribe</button> : null}
             <form method="dialog"><button autoFocus className="z-primary" type="submit">Close</button></form>
           </section>
         </dialog>

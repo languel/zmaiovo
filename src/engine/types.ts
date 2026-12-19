@@ -309,6 +309,8 @@ export interface ChatMessage {
   kind?: 'speech' | 'narration' | 'thought';
   /** Preview text while a turn is being written; not spoken or narrated yet. */
   composing?: boolean;
+  /** A Scribe line answering the visitor, rather than an unprompted story beat. */
+  scribeReply?: boolean;
   /** Raw LLM <think>...</think> reasoning trace, separated from story text */
   reasoning?: string;
   source:

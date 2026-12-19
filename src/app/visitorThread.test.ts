@@ -40,4 +40,15 @@ describe('the visitor Loom', () => {
       { ...a, villagerId: 'lamia' }, { ...b, villagerId: 'lamia' }, { ...c, villagerId: 'stoyan' },
     ]);
   });
+  it('includes direct Scribe answers while leaving unprompted narration in the full chronicle', () => {
+    const question = msg('q', 'traveler', 2, 'How do I listen?');
+    const answer = { ...msg('a', 'narrator', 3, 'Hold a villager.', 'narration'), scribeReply: true };
+    const input = [conversation(['traveler', 'narrator'], [
+      msg('intro', 'narrator', 1, 'Welcome.', 'narration'), question, answer,
+    ])];
+    expect(visitorThread(input, 'traveler', new Set(['narrator']))).toEqual([
+      { ...question, villagerId: 'narrator' }, { ...answer, villagerId: 'narrator' },
+    ]);
+  });
+
 });
