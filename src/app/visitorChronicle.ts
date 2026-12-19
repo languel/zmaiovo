@@ -1,3 +1,4 @@
+import { spokenPlaceName } from '../engine/dialogueText';
 import { EVERYONE_ID, type ChatMessage, type Conversation } from '../engine/types';
 
 /** One authored opening, shared by the entry card, Scribe’s voice, and the Loom. */
@@ -53,4 +54,27 @@ function toLine(key: string, message: ChatMessage, participants: string[], visit
     kind: message.kind === 'narration' || senderId === 'narrator' ? 'narration' : 'speech',
     addresseeId: senderId === visitorId ? (visitorGroup ? EVERYONE_ID : participants.find((id) => id !== visitorId)) : undefined,
   };
+}
+
+
+/** Place tags remain useful for directions inside the sim, but aren't part of the spoken story. */
+export function loomDialogueText(
+  line: Pick<ChronicleLine, 'senderId' | 'text'>,
+  travelerId: string,
+  placesByTag: ReadonlyMap<string, string>,
+): string {
+  if (line.senderId === travelerId) return line.text;
+  return line.text.replace(
+    /(^|[\s("'“‘\[—–])((?:the|a|an) +)?`?#([\p{L}][\p{L}\p{N}_-]*)`?/giu,
+    (_match, prefix: string, article: string | undefined, tag: string, offset: number) => {
+      const label = placesByTag.get(tag.toLowerCase());
+      if (!label) {
+        const words = tag.replace(/[-_]+/g, ' ').replace(/(\p{Ll})(\p{Lu})/gu, '$1 $2');
+        return prefix + (article ?? '') + words;
+      }
+      const named = spokenPlaceName(label);
+      const words = article ? article + named.replace(/^(the|a|an)\s+/i, '') : named;
+      return prefix + (offset === 0 && !prefix ? words.charAt(0).toUpperCase() + words.slice(1) : words);
+    },
+  );
 }

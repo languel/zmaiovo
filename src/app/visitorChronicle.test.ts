@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ChatMessage, Conversation } from '../engine/types';
-import { VisitorChronicle, VISITOR_PROLOGUE } from './visitorChronicle';
+import { loomDialogueText, VisitorChronicle, VISITOR_PROLOGUE } from './visitorChronicle';
 
 const message = (id: string, senderId: string, text: string, timestamp: number, kind?: ChatMessage['kind']): ChatMessage =>
   ({ id, senderId, senderName: senderId, text, timestamp, kind, source: 'story-sim', reasoning: 'not part of the story' });
@@ -43,6 +43,27 @@ describe('visitor chronicle', () => {
     const later = conversation('b', ['traveler', 'lamia'], [message('1', 'lamia', 'It will be dry at dawn.', 2)]);
     expect(ledger.capture([later], 'traveler').map(({ text }) => text))
       .toEqual(['Come see the well.', 'It will be dry at dawn.']);
+  });
+
+  it('converts scene tags in villager and Scribe lines without rewriting the traveler or paragraph breaks', () => {
+    const request = 'Meet me at #SamodivaSpring.';
+    const text = 'Near the #SamodivaSpring.\n\nThen follow `#old-mill`. Read https://example.com/#note.';
+    const labels = new Map([['samodivaspring', 'Samodiva Pure Spring']]);
+    expect(loomDialogueText({ senderId: 'traveler', text: request }, 'traveler', labels)).toBe(request);
+    for (const senderId of ['narrator', 'samodiva']) {
+      expect(loomDialogueText({ senderId, text }, 'traveler', labels))
+        .toBe('Near the Samodiva Pure Spring.\n\nThen follow old mill. Read https://example.com/#note.');
+    }
+  });
+
+  it('uses the actual place label and keeps possessives in the Baba Rada line', () => {
+    const labels = new Map([['babaherbhouse', 'Znaharka Herb House'], ['lamiawell', 'Well']]);
+    const text = "Every gourd along #BabaHerbhouse stays parched, Lamia, until someone sets an honest offering on #LamiaWell's threshold.";
+    expect(loomDialogueText({ senderId: 'baba-rada', text }, 'traveler', labels)).toBe(
+      "Every gourd along the Znaharka Herb House stays parched, Lamia, until someone sets an honest offering on the well's threshold.",
+    );
+    expect(loomDialogueText({ senderId: 'narrator', text: '#LamiaWell’s stones are dry.' }, 'traveler', labels))
+      .toBe('The well’s stones are dry.');
   });
 
   it('discards the archived visit on reset, then records one fresh opening', () => {

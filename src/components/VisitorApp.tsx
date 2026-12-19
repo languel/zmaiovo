@@ -18,7 +18,7 @@ import { useVisitorLocalBrains } from '../app/useVisitorLocalBrains';
 import { appleMobile, BRAIN_LABELS, LIQUID_SMALL_MODEL, observedBrain, OMNI_MODEL, replyBrainSettings, type BrainLane, type VisitorBrain } from '../app/visitorBrain';
 import { appendDictation, createDictation, dictationConstructor, DRAFT_LIMIT, type DictationStage } from '../app/visitorDictation';
 import { visitorThread, type VisitorLine } from '../app/visitorThread';
-import { VisitorChronicle, VISITOR_PROLOGUE, type ChronicleLine } from '../app/visitorChronicle';
+import { loomDialogueText, VisitorChronicle, VISITOR_PROLOGUE, type ChronicleLine } from '../app/visitorChronicle';
 import { answerVisitorScribe, routeVisitorQuestion, SCRIBE_ID, VISITOR_HELP } from '../app/visitorScribe';
 import { DEFAULT_MODEL_SETTINGS } from '../data/defaultData';
 import { EAVESDROP_WHOLE_MAP_RADIUS, isWholeMapEavesdrop } from '../engine/spatialMix';
@@ -168,6 +168,9 @@ export default function VisitorApp() {
     addHead(sim.player.id, traveler);
     return heads;
   }, [cast, entered, initial.playerFigure, initial.playerVoice, sim.player.id]);
+  const placeNamesByTag = useMemo(() => new Map(
+    (sim.map.pointsOfInterest ?? []).map(({ tag, label }) => [tag.toLowerCase(), label]),
+  ), [sim.map]);
   const castIds = useMemo(() => new Set(names.keys()), [names]);
   const speakerName = names.get(speakerId) ?? 'the village';
   const help = useRef<HTMLDialogElement>(null);
@@ -669,7 +672,7 @@ export default function VisitorApp() {
                       </span>
                       <div>
                         <strong>{line.senderId === sim.player.id ? `You${line.addresseeId && names.has(line.addresseeId) ? ` → ${names.get(line.addresseeId)}` : ''}` : line.senderName}:</strong>
-                        {' '}<span className="z-utterance">{line.text}</span>
+                        {' '}<span className="z-utterance">{loomDialogueText(line, sim.player.id, placeNamesByTag)}</span>
                       </div>
                     </li>
                   ))}
