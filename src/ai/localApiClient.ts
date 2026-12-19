@@ -251,6 +251,7 @@ export async function chatWithExternalApi(params: {
   maxTokens?: number;
   temperature?: number;
   onChunk?: (chunk: string) => void;
+  signal?: AbortSignal;
 }): Promise<{ text: string; durationMs: number }> {
   const provider = params.provider ?? 'custom';
   const startedAt = performance.now();
@@ -266,6 +267,7 @@ export async function chatWithExternalApi(params: {
     method: 'POST',
     headers: spec.headers,
     body: JSON.stringify(spec.body),
+    signal: params.signal,
   });
 
   if (!res.ok) {
@@ -343,6 +345,7 @@ export async function synthesizeSpeechViaApi(params: {
   apiKey?: string;
   text: string;
   gender?: 'female' | 'male' | 'neutral';
+  voicePreset?: 'scribe-greek';
 }): Promise<{ audioBuffer: ArrayBuffer; mimeType: string; durationMs: number }> {
   const startedAt = performance.now();
   const clean = normalizeBaseUrl(params.baseUrl);
@@ -413,8 +416,8 @@ export async function synthesizeSpeechViaApi(params: {
     body: JSON.stringify({
       model: params.model || 'tts-1',
       input: params.text,
-      voice: voiceName,
-      response_format: 'mp3',
+      voice: params.voicePreset ?? voiceName,
+      response_format: params.voicePreset ? 'wav' : 'mp3',
     }),
   });
   if (!res.ok) {

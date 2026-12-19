@@ -1481,6 +1481,8 @@ class BrainRouter {
             apiKey: settings.voiceApiKey,
             text: said,
             gender: voice.gender,
+            voicePreset: (settings as ReplyModelSettings).visitorReplyVoice && settings.voiceApiModel === 'liquid-omni' &&
+              villager.id === 'narrator' && voice.language === 'Greek' ? 'scribe-greek' : undefined,
           });
           if (typeof AudioContext !== 'undefined') {
             const ctx = new AudioContext();

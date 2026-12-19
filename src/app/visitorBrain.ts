@@ -23,7 +23,7 @@ export const BRAIN_LABELS: Record<VisitorBrain, string> = {
   chatgpt: 'ChatGPT · Sign in',
 };
 
-export type BrainLane = { id: VisitorBrain; model?: string; baseUrl?: string; textOverride?: VisitorTextOverride; accessCode?: string; hostedVoice?: boolean };
+export type BrainLane = { id: VisitorBrain; model?: string; baseUrl?: string; textOverride?: VisitorTextOverride; accessCode?: string; omniVoice?: boolean };
 
 export function replyBrainSettings(settings: ModelSettings, lane: BrainLane): ReplyModelSettings | undefined {
   if (lane.id === 'story') return;
@@ -33,18 +33,19 @@ export function replyBrainSettings(settings: ModelSettings, lane: BrainLane): Re
   };
   if (lane.id === 'omni') return {
     ...settings, inferenceMode: 'strict-webgpu', brainEngine: 'lfm3-omni', localApiEnabled: false,
-    enableWebSpeechFallback: false, voiceEngine: 'light',
+    enableWebSpeechFallback: false, voiceEngine: lane.omniVoice ? 'omni' : 'light',
+    visitorReplyVoice: Boolean(lane.omniVoice),
   };
   if (lane.id === 'hosted-omni') {
     if (!lane.baseUrl || !lane.accessCode) throw new Error('Hosted Omni is not connected.');
-    const voice = lane.hostedVoice ? {
+    const voice = lane.omniVoice ? {
       enableOmniTts: true, voiceEngine: 'api' as const, voiceApiEnabled: true, voiceProvider: 'custom' as const,
       voiceApiUrl: lane.baseUrl, voiceApiModel: 'liquid-omni', voiceApiKey: lane.accessCode,
     } : {};
     return {
       ...settings, ...voice, inferenceMode: 'local-api', localApiEnabled: true,
       localApiProvider: 'custom', localApiModel: 'liquid-omni', localApiUrl: lane.baseUrl, localApiKey: lane.accessCode,
-      compactVisitorPrompt: true, visitorHostedVoice: Boolean(lane.hostedVoice),
+      compactVisitorPrompt: true, visitorReplyVoice: Boolean(lane.omniVoice),
     };
   }
   if (lane.id === 'openrouter-session') {

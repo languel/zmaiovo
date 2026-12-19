@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom';
 import { ArrowDown, ArrowRight, Check, ChevronDown, CircleHelp, Maximize2, MessageCircle, Mic, Minimize2, Minus, RotateCcw, Settings2, Square, Volume2, VolumeX } from 'lucide-react';
 import { getAudioContext, resumeExistingPlayback } from '../ai/audioPipeline';
 import { brainRouter } from '../ai/brainRouter';
+import { chatWithExternalApi } from '../ai/localApiClient';
 import { omniEngine } from '../ai/omniEngine';
 import { setDip } from '../ai/mixer';
 import { phononEngine } from '../ai/phononEngine';
@@ -115,7 +116,9 @@ export default function VisitorApp() {
   const hostedInput = useRef<HTMLInputElement>(null);
   const hostedCode = useRef('');
   const [hostedReady, setHostedReady] = useState(false);
-  const [hostedVoice, setHostedVoice] = useState(false);
+  const [omniVoice, setOmniVoice] = useState(false);
+  const [hostedCheck, setHostedCheck] = useState('');
+  const [checkingHosted, setCheckingHosted] = useState(false);
   const [routerSelection, setRouterSelection] = useState('');
   const temporaryInput = useRef<HTMLInputElement>(null);
   const [temporaryKey] = useState(() => createTemporaryKeySession(setTemporaryModel, () => canAcceptTemporaryKey(window, navigator)));
@@ -132,12 +135,12 @@ export default function VisitorApp() {
   const smallDeadline = useRef<ReturnType<typeof setTimeout> | undefined>();
   const selectedLane: BrainLane | undefined =
     brain === 'story' ? { id: 'story' } :
-    brain === 'omni' ? (omniProgress.status === 'ready' ? { id: 'omni' } : undefined) :
+    brain === 'omni' ? (omniProgress.status === 'ready' ? { id: 'omni', omniVoice } : undefined) :
     brain === 'liquid-small' ? (smallProgress.status === 'ready' ? { id: brain } : undefined) :
     brain === 'openrouter-session' ? (temporaryModel && temporaryAllowed
       ? { id: brain, model: temporaryModel, textOverride: temporaryKey.settings } : undefined) :
     brain === 'hosted-omni' ? (hostedReady && HOSTED_OMNI ? {
-      id: brain, model: 'liquid-omni', baseUrl: HOSTED_OMNI, accessCode: hostedCode.current, hostedVoice,
+      id: brain, model: 'liquid-omni', baseUrl: HOSTED_OMNI, accessCode: hostedCode.current, omniVoice,
     } : undefined) :
     privateBrains.lane(brain);
   const [speakerId, setSpeakerId] = useState(WELL_SPEAKER);
@@ -430,6 +433,34 @@ export default function VisitorApp() {
     setPlayback(on, true);
   }
 
+  async function testHosted() {
+    if (!HOSTED_OMNI || !hostedCode.current || checkingHosted) return;
+    const code = hostedCode.current;
+    setCheckingHosted(true);
+    setHostedCheck('');
+    try {
+      const reply = await chatWithExternalApi({ baseUrl: HOSTED_OMNI, model: 'liquid-omni',
+        apiKey: code, messages: [{ role: 'user', content: 'Reply with one word: ready.' }],
+        maxTokens: 12, signal: AbortSignal.timeout(35000) });
+      if (hostedCode.current === code) setHostedCheck(reply.text
+        ? `Connected · ${(reply.durationMs / 1000).toFixed(1)}s`
+        : 'Connected, but no text came back.');
+    } catch (error) {
+      const message = String(error);
+      if (hostedCode.current === code) setHostedCheck(
+        message.includes('HTTP 401') ? 'Access code rejected.'
+          : message.includes('HTTP 410') ? 'Hosted test ended.'
+          : message.includes('HTTP 429') ? 'Omni is busy. Try again shortly.'
+          : message.includes('HTTP 503') ? 'Omni is warming up. Try again shortly.'
+          : 'Could not reach hosted Omni. Try a normal browser tab.');
+    } finally { setCheckingHosted(false); }
+  }
+
+  const omniVoiceControl = <label className="z-setting"><span>Omni voice for replies</span><span className="z-setting-check">
+    <input type="checkbox" checked={omniVoice} onChange={(event) => setOmniVoice(event.target.checked)} />
+    <span className="z-check-stitch" aria-hidden="true"><Check /></span>
+  </span></label>;
+
   function resetVisit() {
     if (!entered || submitting.current) return;
     const nextVisit = newVisit();
@@ -692,7 +723,7 @@ export default function VisitorApp() {
                     <option value="story">{BRAIN_LABELS.story}</option>
                     <option value="liquid-small">Liquid 350M</option>
                     {HOSTED_OMNI ? <option value="hosted-omni">Liquid Omni · Hosted</option> : null}
-                    <option value="omni">{handheldApple ? 'Liquid Omni · Experimental' : 'Liquid Omni'}</option>
+                    <option value="omni">{handheldApple ? 'Liquid Omni · On device (experimental)' : 'Liquid Omni · On device'}</option>
                     <option value="openrouter-session">OpenRouter · Key</option>
                     {privateBrains.choices.map(({ id, label, available }) => <option key={id} value={id}>{label}{available ? '' : ' · Setup'}</option>)}
                   </select>
@@ -714,7 +745,7 @@ export default function VisitorApp() {
                   </div>
                   <button type="button" className="z-brain-action" onClick={() => loadAbort.current?.abort()}>Stop loading</button>
                 </> : null}
-                {omniProgress.status === 'ready' ? <p className="z-notice" role="status">Ready.</p> : null}
+                {omniProgress.status === 'ready' ? omniVoiceControl : null}
                 {omniProgress.status === 'error' ? <p className="z-notice" role="status">{omniProgress.error || 'This device could not load the model.'} Try Liquid 350M or Story Sim.</p> : null}
               </> : null}
               {brain === 'liquid-small' ? <>
@@ -736,13 +767,15 @@ export default function VisitorApp() {
                 ? <p className="z-notice">Open a normal browser tab to use the hosted pilot.</p>
                 : <>
                   {hostedReady ? <div className="z-router-active">
-                    <label className="z-setting"><span>Omni voice for replies</span><span className="z-setting-check">
-                      <input type="checkbox" checked={hostedVoice} onChange={(event) => setHostedVoice(event.target.checked)} />
-                      <span className="z-check-stitch" aria-hidden="true"><Check /></span>
-                    </span></label>
+                    {omniVoiceControl}
+                    <button type="button" className="z-brain-action" disabled={waiting || checkingHosted} onClick={() => void testHosted()}>
+                      {checkingHosted ? 'Testing…' : 'Test connection'}
+                    </button>
+                    {hostedCheck ? <p className="z-notice" role="status">{hostedCheck}</p> : null}
                     <button type="button" className="z-brain-action" onClick={() => {
                       hostedCode.current = '';
                       setHostedReady(false);
+                      setHostedCheck('');
                     }}>Forget access code</button>
                   </div> : <>
                     <label className="z-temp-field" htmlFor="z-hosted-code">Demo access code
@@ -805,7 +838,7 @@ export default function VisitorApp() {
               {brain === 'omni' ? <p>1.6 GB download over Wi-Fi. Runs on this device.</p> : null}
               {brain === 'liquid-small' ? <p>About 300 MB. Runs on this device.</p> : null}
               {brain === 'ollama' ? <p>Replies stay on this Mac.</p> : null}
-              {brain === 'hosted-omni' ? <p>Direct replies go to the hosted model. No model download or microphone audio.</p> : null}
+              {brain === 'hosted-omni' ? <p>No model download. Omni voice applies to direct replies; the welcome and village stay on Light Voice.</p> : null}
               {brain === 'chatgpt' ? <p>OpenAI receives text only, not microphone audio.</p> : null}
               {brain === 'openrouter-session' ? <p>Test sends one sample request, not your story. Use a spend-limited key. Only favorites are saved; the key expires when you leave, after 20 minutes, or after 12 requests.</p> : null}
             </details> : null}

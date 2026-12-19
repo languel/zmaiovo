@@ -10,6 +10,17 @@ describe('visitor brain comparison', () => {
     });
   });
 
+  it('keeps Omni audio opt-in for both on-device and hosted replies', () => {
+    const local = { id: 'omni' } as const;
+    const hosted = { id: 'hosted-omni', baseUrl: 'https://example.com/v1', accessCode: 'test only' } as const;
+    expect(replyBrainSettings(DEFAULT_MODEL_SETTINGS, local)).toMatchObject({ visitorReplyVoice: false });
+    expect(replyBrainSettings(DEFAULT_MODEL_SETTINGS, { ...local, omniVoice: true }))
+      .toMatchObject({ visitorReplyVoice: true, voiceEngine: 'omni' });
+    expect(replyBrainSettings(DEFAULT_MODEL_SETTINGS, hosted)).toMatchObject({ visitorReplyVoice: false });
+    expect(replyBrainSettings(DEFAULT_MODEL_SETTINGS, { ...hosted, omniVoice: true }))
+      .toMatchObject({ visitorReplyVoice: true, voiceEngine: 'api', voiceApiModel: 'liquid-omni' });
+  });
+
   it('recognizes both iPhone and desktop-mode iPad without treating Mac as a phone', () => {
     expect(appleMobile({ userAgent: 'iPhone; CPU iPhone OS 26', maxTouchPoints: 5 })).toBe(true);
     expect(appleMobile({ userAgent: 'Macintosh; Intel Mac OS X', maxTouchPoints: 5 })).toBe(true);
