@@ -1,0 +1,60 @@
+name: Publish Zmaiovo preview
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test --maxWorkers=2 --minWorkers=1
+      - name: Build public static preview
+        env:
+          VITE_BASE_PATH: /zmaiovo/
+        run: pnpm build
+      - name: Check only static visitor files are uploaded
+        run: |
+          test -f dist/index.html
+          grep -q '/zmaiovo/assets/' dist/index.html
+          test ! -e dist/server
+          test ! -e dist/models
+          test -z "$(find dist -type f \( -name '.env*' -o -name '*.map' \) -print -quit)"
+          if grep -RlE 'PRATT_LLM_API_KEY|OPENAI_API_KEY|/__seloai_openai/' dist --include='*.js' --include='*.html'; then
+            echo "Private backend wiring found in the compiled preview."
+            exit 1
+          fi
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy visitor preview
+        id: deployment
+        uses: actions/deploy-pages@v4

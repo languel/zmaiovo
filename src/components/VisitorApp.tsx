@@ -17,6 +17,8 @@ import './visitor.css';
 
 type PrivateDialogue = { id: 'pratt' | 'ollama'; label: string; model: string };
 
+const PRIVATE_ROUTES = import.meta.env.DEV ? '/__seloai_openai' : null;
+
 const AESTHETIC = { ...DEFAULT_AESTHETIC_SETTINGS, showDecorations: false };
 
 /** Always begin from the authored world, never the research studio's saved world or API settings. */
@@ -68,9 +70,9 @@ export default function VisitorApp() {
   const waitingForReply = useRef(false);
 
   useEffect(() => {
-    if (!import.meta.env.DEV || !['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname)) return;
+    if (!PRIVATE_ROUTES || !['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname)) return;
     const controller = new AbortController();
-    void fetch('/__seloai_openai/status', { signal: controller.signal, cache: 'no-store' })
+    void fetch(`${PRIVATE_ROUTES}/status`, { signal: controller.signal, cache: 'no-store' })
       .then((response) => response.ok && response.headers.get('content-type')?.includes('application/json') ? response.json() : null)
       .then((value) => {
         const choice = value?.dialogue;
@@ -145,13 +147,13 @@ export default function VisitorApp() {
     // Only this deliberate visitor turn uses the configured private provider.
     // The opening, band and ambient village stay on the local story path.
     const previous = sim.modelSettings;
-    const usePrivateDialogue = dialogue && !previous.localApiEnabled;
+    const usePrivateDialogue = PRIVATE_ROUTES && dialogue && !previous.localApiEnabled;
     if (usePrivateDialogue) sim.updateSettings({
       ...previous,
       inferenceMode: 'local-api',
       localApiEnabled: true,
       localApiProvider: dialogue.id === 'ollama' ? 'ollama' : 'custom',
-      localApiUrl: `${location.origin}/__seloai_openai/dialogue`,
+      localApiUrl: `${location.origin}${PRIVATE_ROUTES}/dialogue`,
       localApiModel: dialogue.model,
       localApiKey: '',
     });
@@ -162,7 +164,7 @@ export default function VisitorApp() {
     } catch {
       setNotice(usePrivateDialogue ? `${dialogue.label} couldn’t answer. You can try again.` : 'Stoyan couldn’t answer. You can try again.');
     } finally {
-      if (usePrivateDialogue && sim.modelSettings.localApiUrl.endsWith('/__seloai_openai/dialogue')) {
+      if (usePrivateDialogue && sim.modelSettings.localApiUrl.endsWith(`${PRIVATE_ROUTES}/dialogue`)) {
         sim.updateSettings({ ...sim.modelSettings,
           inferenceMode: previous.inferenceMode, localApiEnabled: previous.localApiEnabled,
           localApiProvider: previous.localApiProvider, localApiUrl: previous.localApiUrl,
@@ -243,7 +245,7 @@ export default function VisitorApp() {
             </aside> : null}
           </div>
         ) : null}
-        {entered ? <OpenAILiveDemo sim={sim} onBrainSettings={updateSettings} /> : null}
+        {import.meta.env.DEV && entered ? <OpenAILiveDemo sim={sim} onBrainSettings={updateSettings} /> : null}
       </div>
     </div>
   );
