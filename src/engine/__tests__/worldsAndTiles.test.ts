@@ -244,7 +244,7 @@ describe('Worlds and tilesets', () => {
     expect(loadRes.preset).toBe('balkan-myth');
     expect(appliedVillagers.map((v) => v.id)).toContain('lamia');
 
-    // Run a dialogue with Lamia Zmeitsa at the well under Story-Sim mode
+    // Run a dialogue with Lamia at the well under Story-Sim mode
     await sim.sendUserAddressedMessage(
       'lamia',
       'We brought silver obols and honeycomb to #LamiaWell. Will you release the water?',
@@ -252,8 +252,8 @@ describe('Worlds and tilesets', () => {
     );
     const conv = sim.conversations[0];
     expect(conv).toBeDefined();
-    expect(conv.messages.some((m) => m.senderName === 'Lamia Zmeitsa')).toBe(true);
-    const lamiaLine = conv.messages.find((m) => m.senderName === 'Lamia Zmeitsa')!.text.toLowerCase();
+    expect(conv.messages.some((m) => m.senderName === 'Lamia')).toBe(true);
+    const lamiaLine = conv.messages.find((m) => m.senderName === 'Lamia')!.text.toLowerCase();
     expect(/well|tribute|obols|water|zmeyovo|spring|coil/.test(lamiaLine)).toBe(true);
   });
 

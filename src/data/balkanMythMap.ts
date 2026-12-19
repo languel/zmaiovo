@@ -31,7 +31,7 @@ import type {
 export const BALKAN_MYTH_TILESET_URL = '/assets/balkan-myth-tileset.png';
 
 export const BALKAN_MYTH_OPENING_DIRECTIVE =
-  'Drought grips Zmeyovo: the central stone well stands choked under Lamia Zmeitsa’s emerald coils, and she demands a sacrifice before releasing the water. Gather near #LamiaWell, debate at #KhoroStar, or seek pure spring water at #SamodivaSpring.';
+  'Drought grips Zmeyovo: the central stone well stands choked under Lamia’s emerald coils, and she demands a sacrifice before releasing the water. Gather near #LamiaWell, debate at #KhoroStar, or seek pure spring water at #SamodivaSpring.';
 
 function createEmptyGrid(width: number, height: number, fill = -1): TileGrid {
   return Array.from({ length: width }, () => Array.from({ length: height }, () => fill));
@@ -431,7 +431,7 @@ export function createBalkanMythMap(width = 48, height = 36): VillageMap {
       label: 'Well',
       x: 23,
       y: 16,
-      description: 'Octagonal drought-parched stone well bound under Lamia Zmeitsa’s emerald coils, fronted by the offering altar.',
+      description: 'Octagonal drought-parched stone well bound under Lamia’s emerald coils, fronted by the offering altar.',
     },
     {
       id: 'poi-balkan-khoro',
@@ -522,7 +522,7 @@ export function createBalkanMythVillagers(): VillagerConfig[] {
   return [
     {
       id: 'lamia',
-      name: 'Lamia Zmeitsa',
+      name: 'Lamia',
       role: 'Serpent Keeper of the Well',
       accentColor: '#2e8b57',
       spritesheetId: 'custom',

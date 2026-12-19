@@ -18,7 +18,7 @@ export const ZMEYOVO_CONTEXT: WorldContext = {
   playerName: 'Traveler',
   fallbackLandmark: 'the Well',
   premise:
-    'Drought grips Zmeyovo: the serpent Lamia Zmeitsa has coiled around the village well and demands a sacrifice before she releases the water.',
+    'Drought grips Zmeyovo: the serpent Lamia has coiled around the village well and demands a sacrifice before she releases the water.',
   themeId: 'balkan-myth',
   storyLines: {
     openingBeats: [
