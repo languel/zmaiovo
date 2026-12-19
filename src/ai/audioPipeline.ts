@@ -15,13 +15,24 @@ export function getAudioDebugStats(): {
   };
 }
 
+function resumeContext(ctx: AudioContext) {
+  // Safari can report "interrupted" when the browser changes the mic/audio route.
+  const state: string = ctx.state;
+  if (state === 'suspended' || state === 'interrupted') void ctx.resume().catch(() => {});
+}
+
+/** Recover existing output after a capture interruption; never create a new context. */
+export function resumeExistingPlayback(): void {
+  if (audioPaused) return;
+  if (sharedAudioCtx) resumeContext(sharedAudioCtx);
+  for (const ctx of extraPlaybackContexts) if (ctx !== sharedAudioCtx) resumeContext(ctx);
+}
+
 export function getAudioContext(): AudioContext {
   if (!sharedAudioCtx) {
     sharedAudioCtx = new AudioContext();
   }
-  if (sharedAudioCtx.state === 'suspended' && !audioPaused) {
-    sharedAudioCtx.resume().catch(() => {});
-  }
+  if (!audioPaused) resumeContext(sharedAudioCtx);
   return sharedAudioCtx;
 }
 

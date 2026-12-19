@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, useLayoutEffect, type FormEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { ArrowDown, ArrowRight, ChevronDown, CircleHelp, Maximize2, MessageCircle, Mic, Minimize2, Minus, Settings2, Square, Volume2, VolumeX } from 'lucide-react';
-import { getAudioContext } from '../ai/audioPipeline';
+import { getAudioContext, resumeExistingPlayback } from '../ai/audioPipeline';
 import { brainRouter } from '../ai/brainRouter';
 import { setDip } from '../ai/mixer';
 import { phononEngine } from '../ai/phononEngine';
@@ -9,6 +9,7 @@ import { setPhononRoster } from '../ai/phononVoiceRecipe';
 import { createBrowserSimulation } from '../app/browserSimulation';
 import { startMusicEar } from '../app/musicEar';
 import { startSimulationDriver } from '../app/simulationDriver';
+import { createVisitorAudioHandoff, visitorBrowserAudioSession } from '../app/visitorAudioHandoff';
 import { appendDictation, createDictation, dictationConstructor, DRAFT_LIMIT, type DictationStage } from '../app/visitorDictation';
 import { visitorThread, WELL_SPEAKER } from '../app/visitorThread';
 import { VisitorChronicle, VISITOR_PROLOGUE, type ChronicleLine } from '../app/visitorChronicle';
@@ -69,10 +70,17 @@ export default function VisitorApp() {
   const [notice, setNotice] = useState('');
   const [micStage, setMicStage] = useState<DictationStage>('idle');
   const [micNote, setMicNote] = useState('');
+  const [audioHandoff] = useState(() => createVisitorAudioHandoff({
+    session: () => visitorBrowserAudioSession(navigator),
+    visible: () => !document.hidden,
+    resume: resumeExistingPlayback,
+  }));
   const [dictation] = useState(() => {
     const Speech = dictationConstructor(window as Window & Parameters<typeof dictationConstructor>[0]);
     return Speech ? createDictation(Speech, document.documentElement.lang, {
       stage: (stage) => {
+        if (stage === 'starting') audioHandoff.capture();
+        else if (stage === 'idle') audioHandoff.release();
         for (const bus of ['voices', 'narrator', 'guide', 'music'] as const) {
           setDip(bus, 'visitor-dictation', stage === 'idle' ? 1 : 0, stage === 'idle' ? .15 : 0);
         }
@@ -112,15 +120,19 @@ export default function VisitorApp() {
   useEffect(() => {
     if (!dictation) return;
     const cancel = () => dictation.cancel();
-    const onVisibility = () => { if (document.hidden) cancel(); };
+    const onVisibility = () => {
+      if (document.hidden) cancel();
+      else audioHandoff.foreground();
+    };
     window.addEventListener('pagehide', cancel);
     document.addEventListener('visibilitychange', onVisibility);
     return () => {
       window.removeEventListener('pagehide', cancel);
       document.removeEventListener('visibilitychange', onVisibility);
       cancel();
+      audioHandoff.dispose();
     };
-  }, [dictation]);
+  }, [dictation, audioHandoff]);
 
   useEffect(() => {
     if (!PRIVATE_ROUTES || !['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname)) return;
@@ -258,6 +270,7 @@ export default function VisitorApp() {
 
   function setPlayback(on: boolean, welcome = false) {
     const epoch = ++audioChoiceEpoch.current;
+    audioHandoff.playback(on);
     setSound(on);
     updateSettings({ enableOmniTts: on && phononEngine.isReady() });
     if (!on) {
