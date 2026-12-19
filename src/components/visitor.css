@@ -43,7 +43,16 @@
 .z-compose label { display: block; text-transform: uppercase; font: 700 .79rem/1.4 system-ui, sans-serif; letter-spacing: .06em; margin-bottom: .43rem; }
 .z-recipient { display: flex; align-items: center; gap: .45rem; margin-bottom: .35rem; }
 .z-recipient label { margin: 0; }
-.z-recipient select { max-width: 70%; padding: .3rem .25rem; color: var(--z-red); background: transparent; font: inherit; border: 0; }
+.z-speaker-picker { position: relative; min-width: 0; max-width: 100%; }
+.z-speaker-picker select {
+  appearance: none; display: block; min-height: 44px; width: 100%; cursor: pointer;
+  padding: .3rem 2rem .3rem .62rem; color: var(--z-ink); background: #fff9ec;
+  font: inherit; font-size: 16px; border: 1px solid var(--z-red); border-radius: 2px;
+}
+.z-speaker-picker svg {
+  position: absolute; inset-inline-end: .52rem; top: 50%; transform: translateY(-50%);
+  width: 1.05rem; height: 1.05rem; color: var(--z-red); stroke-width: 2.5; pointer-events: none;
+}
 .z-input { display: flex; align-items: stretch; min-height: 46px; border: 1px solid #9d7d61; background: #fff9ec; }
 .z-input input { min-width: 0; flex: 1; font: inherit; font-size: 16px; color: var(--z-ink); background: transparent; padding: .58rem .68rem; }
 .z-input input::placeholder { color: var(--z-muted); font-style: italic; }

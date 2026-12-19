@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { ArrowRight, CircleHelp, Volume2, VolumeX } from 'lucide-react';
+import { ArrowRight, ChevronDown, CircleHelp, Volume2, VolumeX } from 'lucide-react';
 import { getAudioContext } from '../ai/audioPipeline';
 import { brainRouter } from '../ai/brainRouter';
 import { phononEngine } from '../ai/phononEngine';
@@ -289,9 +289,12 @@ export default function VisitorApp() {
             <form className="z-compose" onSubmit={send}>
               <div className="z-recipient">
                 <label htmlFor="z-speaker">Talk to</label>
-                <select id="z-speaker" value={speakerId} onChange={(event) => setSpeakerId(event.target.value)}>
-                  {[...names].map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-                </select>
+                <div className="z-speaker-picker">
+                  <select id="z-speaker" value={speakerId} onChange={(event) => setSpeakerId(event.target.value)}>
+                    {[...names].map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+                  </select>
+                  <ChevronDown aria-hidden="true" />
+                </div>
               </div>
               <div className="z-input">
                 <input id="z-question" aria-label={`Say something to ${speakerName}`} placeholder={`Say something to ${speakerName}…`} value={draft}
