@@ -12,6 +12,7 @@ import modal
 omni = modal.App("zmaiovo-omni-pilot")
 image = (
     modal.Image.from_dockerfile(Path(__file__).resolve().parent.parent / "hosted-omni" / "Dockerfile", add_python="3.12")
+    .entrypoint([])  # Modal starts its Python runner; do not pass that command to llama-server.
     .pip_install("fastapi==0.125.0", "httpx==0.28.1")
 )
 
@@ -55,7 +56,7 @@ def sanitize(path, body):
 @omni.function(
     image=image, cpu=2.0, memory=8192, timeout=70, scaledown_window=30,
     min_containers=0, max_containers=1,
-    secrets=[modal.Secret.from_name("zmaiovo-omni-pilot")],
+    secrets=[modal.Secret.from_dict({"PILOT_CODE": os.environ.get("ZMAIOVO_MODAL_TEST_CODE", "")})],
 )
 @modal.asgi_app(label="zmaiovo-omni")
 def serve():
