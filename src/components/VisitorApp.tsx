@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useLayoutEffect, type FormEvent } from 'react';
 import { flushSync } from 'react-dom';
-import { ArrowDown, ArrowRight, Check, ChevronDown, CircleHelp, Maximize2, MessageCircle, Mic, Minimize2, Minus, RotateCcw, Settings2, Square, Volume2, VolumeX } from 'lucide-react';
+import { ArrowDown, ArrowRight, Check, ChevronDown, CircleHelp, Maximize2, MessageCircle, Mic, Minimize2, Minus, RotateCcw, Settings2, Square, UserRound, Volume2, VolumeX } from 'lucide-react';
 import { getAudioContext, resumeExistingPlayback } from '../ai/audioPipeline';
 import { brainRouter } from '../ai/brainRouter';
 import { chatWithExternalApi } from '../ai/localApiClient';
@@ -8,6 +8,7 @@ import { omniEngine } from '../ai/omniEngine';
 import { setDip } from '../ai/mixer';
 import { phononEngine } from '../ai/phononEngine';
 import { setPhononRoster } from '../ai/phononVoiceRecipe';
+import { figureLooksFor, figurePortrait, playerFigureBuild } from '../art/gameLook';
 import { createBrowserSimulation } from '../app/browserSimulation';
 import { startMusicEar } from '../app/musicEar';
 import { startSimulationDriver } from '../app/simulationDriver';
@@ -152,6 +153,21 @@ export default function VisitorApp() {
     [SCRIBE_ID, initial.narratorName], [EVERYONE_ID, 'Everyone'],
     ...cast.map(({ id, name }) => [id, name] as const),
   ]), [cast, initial.narratorName]);
+  const loomHeads = useMemo(() => {
+    const heads = new Map<string, string>();
+    if (!entered) return heads;
+    const look = AESTHETIC.worldLook === 'tiles' ? 'festive' : AESTHETIC.worldLook;
+    const addHead = (id: string, { build, kind, seed, traits }: ReturnType<typeof figureLooksFor>) => {
+      const head = figurePortrait(id, look, 24, build, 'head', 3, kind, { seed, traits });
+      if (head) heads.set(id, head.toDataURL());
+    };
+    for (const villager of cast) addHead(villager.id, figureLooksFor(villager));
+    const traveler = initial.playerFigure
+      ? figureLooksFor({ figure: initial.playerFigure, voice: initial.playerVoice })
+      : { build: playerFigureBuild(AESTHETIC.player.attire), kind: 'human' as const };
+    addHead(sim.player.id, traveler);
+    return heads;
+  }, [cast, entered, initial.playerFigure, initial.playerVoice, sim.player.id]);
   const castIds = useMemo(() => new Set(names.keys()), [names]);
   const speakerName = names.get(speakerId) ?? 'the village';
   const help = useRef<HTMLDialogElement>(null);
@@ -646,7 +662,11 @@ export default function VisitorApp() {
                 <ol className="z-thread">
                   {story.map((line) => (
                     <li key={line.key} className={line.kind === 'narration' ? 'z-narration' : undefined}>
-                      <span className="z-stitch" aria-hidden="true">✣</span>
+                      <span className="z-stitch" aria-hidden="true">
+                        {line.senderId === SCRIBE_ID ? '✣'
+                          : loomHeads.has(line.senderId) ? <img src={loomHeads.get(line.senderId)} width={24} height={24} alt="" />
+                          : <UserRound size={16} />}
+                      </span>
                       <div>
                         <strong>{line.senderId === sim.player.id ? `You${line.addresseeId && names.has(line.addresseeId) ? ` → ${names.get(line.addresseeId)}` : ''}` : line.senderName}:</strong>
                         {' '}<span className="z-utterance">{line.text}</span>

@@ -903,14 +903,14 @@ const portraitCache = new Map<string, HTMLCanvasElement>();
 
 /**
  * A character's portrait in a look, drawn from the same figure as in the world: head and
- * shoulders (`bust`) for lists, or the whole figure. Transparent ground; `sizePx` square.
+ * shoulders (`bust`), the head alone, or the whole figure. Transparent ground; `sizePx` square.
  */
 export function figurePortrait(
   id: string,
   look: PaletteName,
   sizePx: number,
   build: FigureBuild,
-  framing: 'bust' | 'full' = 'bust',
+  framing: 'head' | 'bust' | 'full' = 'bust',
   pixelRatio = 2,
   kind: FigureKind = 'human',
   person: { seed?: number; traits?: FigureTraits; expression?: Expression } = {},
@@ -922,17 +922,23 @@ export function figurePortrait(
   const hit = portraitCache.get(key);
   if (hit) return hit;
   const parts = figureParts(createSeededRng(seed), { height: FIGURE_UNITS, build, kind, quirks: true, traits: person.traits, expression: person.expression });
-  const shapes = [...parts.legLeft, ...parts.legRight, ...parts.skirt, ...parts.torso, ...parts.head, ...parts.armLeft, ...parts.armRight];
+  const headOnly = framing === 'head';
+  const shapes = headOnly ? parts.head
+    : [...parts.legLeft, ...parts.legRight, ...parts.skirt, ...parts.torso, ...parts.head, ...parts.armLeft, ...parts.armRight];
+  if (!shapes.length) return null;
   const box = bounds(shapes);
   const top = box.minY - 0.6;
   const bottom = framing === 'bust' ? parts.pivots.waist[1] + FIGURE_UNITS * 0.06 : box.maxY + 0.6;
-  const span = bottom - top;
+  const span = headOnly ? Math.max(bottom - top, box.maxX - box.minX + 1.2) : bottom - top;
   const unit = px / span;
+  const origin: Pt = headOnly
+    ? [px / 2 - (box.minX + box.maxX) * unit / 2, px / 2 - (box.minY + box.maxY) * unit / 2]
+    : [px / 2, -top * unit];
   const canvas = document.createElement('canvas');
   canvas.width = px;
   canvas.height = px;
   const ctx = canvas.getContext('2d')!;
-  const options: LookOptions = { unit, origin: [px / 2, -top * unit], palette: clothPalette(look), seed };
+  const options: LookOptions = { unit, origin, palette: clothPalette(look), seed };
   if (isThread(look)) renderEmbroidery(ctx, shapes, options);
   else renderLineArt(ctx, shapes, options);
   if (portraitCache.size > 120) portraitCache.clear();
