@@ -4,6 +4,7 @@ export const VISITOR_HELP = [
   { title: 'Talk', text: 'Tap a villager, or choose a name under Talk to. Choose The Scribe to ask about the village or the controls.' },
   { title: 'Listen', text: 'By default you hear the whole village, one conversation at a time. Hold a villager to follow; drag or pinch to stop.' },
   { title: 'Read', text: 'The Loom keeps the Scribe’s telling and every conversation from your visit.' },
+  { title: 'Spectate', text: 'Tap the corner glyph to give the map the whole screen. Tap it again to bring back the story.' },
 ] as const;
 
 /** The Scribe knows the actual visitor controls, also when no model is connected. */
