@@ -427,6 +427,7 @@ export class VillageSimulation {
 
   /** After a passage of the Scribe: leave the band its turn, as a sung story does. */
   private async leaveRoomForMusic(): Promise<void> {
+    if (this.foregroundTurns > 0) return;
     await this.waitWorld(this.musicPause?.('passage') ?? 0);
   }
 
@@ -435,6 +436,7 @@ export class VillageSimulation {
    * room the music asks for to answer the line.
    */
   private async breatheAfterLine(): Promise<void> {
+    if (this.foregroundTurns > 0) return;
     const d = this.density('talk');
     const beat = LINE_BEAT_MS * (d < 0.5 ? 2 - d * 2 : 1 - 0.4 * (d - 0.5) * 2) * this.paceStretch();
     await this.waitWorld(Math.max(beat, this.musicPause?.('line') ?? 0));

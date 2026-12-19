@@ -1,3 +1,4 @@
+import { LIQUID_FREE_MODEL } from './openRouterModels';
 import type { ChatMessage, ModelSettings, ReplyModelSettings, VisitorTextOverride } from '../engine/types';
 
 export type PrivateBrain = 'pratt' | 'ollama' | 'openrouter' | 'nim' | 'chatgpt';
@@ -35,7 +36,7 @@ export function replyBrainSettings(settings: ModelSettings, lane: BrainLane): Re
   };
   if (lane.id === 'openrouter-session') {
     if (!lane.textOverride) throw new Error('The temporary dialogue key is not connected.');
-    return { ...settings, inferenceMode: 'local-api', localApiEnabled: false, localApiKey: '', visitorTextOverride: lane.textOverride };
+    return { ...settings, inferenceMode: 'local-api', localApiEnabled: false, localApiKey: '', visitorTextOverride: lane.textOverride, compactVisitorPrompt: lane.model === LIQUID_FREE_MODEL };
   }
   if (!lane.model || !lane.baseUrl) throw new Error('The selected dialogue brain is not connected.');
   return {

@@ -99,6 +99,8 @@ class VillageMusic {
   private version = 0;
   private ear = new ScribeEar();
   private scorer: MusicScorer | null = null;
+  private visitorHolds = new Set<'dictation' | 'reply'>();
+  private visitorResume: ReturnType<typeof setTimeout> | undefined;
   private useScribe = true;
   private lastReading: SceneReading | null = null;
   private toneNow: BandTone = normalizeTone(readJson(TONE_PREF));
@@ -133,15 +135,34 @@ class VillageMusic {
     } catch {
       // private mode
     }
-    if (on) this.ensurePlayer().start();
-    else this.player?.stop();
+    if (on && !this.visitorHolds.size && !this.visitorResume) this.ensurePlayer().start();
+    if (!on) this.player?.stop();
     if (!on) this.player = null;
     this.changed();
   }
 
   /** Starts the music if it was left on, e.g. on the first click after the page loads. */
   resume() {
-    if (this.on && !this.player?.playing) this.ensurePlayer().start();
+    if (this.on && !this.visitorHolds.size && !this.visitorResume && !this.player?.playing) this.ensurePlayer().start();
+  }
+
+  /** A visitor takes the floor. Finish the fade without scheduling more notes. */
+  holdForVisitor(reason: 'dictation' | 'reply', hold: boolean) {
+    if (hold) {
+      clearTimeout(this.visitorResume);
+      this.visitorResume = undefined;
+      this.visitorHolds.add(reason);
+      this.player?.stop(0.25);
+      this.player = null;
+      return;
+    }
+    if (!this.visitorHolds.delete(reason) || this.visitorHolds.size) return;
+    // Natural mic completion can hand straight over to a reply. Leave that
+    // transition silent and let any fading notes finish before restarting.
+    this.visitorResume = setTimeout(() => {
+      this.visitorResume = undefined;
+      this.resume();
+    }, 380);
   }
 
   private ensurePlayer() {

@@ -1,12 +1,11 @@
 import type { VisitorTextOverride } from '../engine/types';
-import { isOpenRouterModelId } from './openRouterModels';
+import { isOpenRouterModelId, LIQUID_FREE_MODEL } from './openRouterModels';
 
 export const OPENROUTER_CHAT = 'https://openrouter.ai/api/v1/chat/completions';
 export const TEMPORARY_KEY_MS = 20 * 60_000;
 const MAX_MESSAGES = 24;
 const MAX_JSON = 48 * 1024;
 const MAX_REQUESTS = 12;
-const LIQUID_FREE_MODEL = 'liquid/lfm-3-1.7b:free';
 
 const PROBLEMS = {
   expired: 'Key expired. Add it again in Settings.',
@@ -21,7 +20,7 @@ const PROBLEMS = {
   provider: 'OpenRouter couldn’t serve this model. Try another.',
   rejected: 'OpenRouter rejected the request. Try another model.',
   empty: 'Model returned no text. Try another model.',
-  length: 'Model ran out of room before replying. Try another model.',
+  length: 'Model ran out of room before replying. Try Liquid 350M or Story Sim.',
   large: 'This exchange is too large for the test connection.',
   cancelled: 'OpenRouter request cancelled.',
 } as const;

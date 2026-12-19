@@ -478,7 +478,7 @@ export type VisitorTextOverride = (
   messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>,
   options: { maxTokens: number; temperature: number },
 ) => Promise<{ text: string; durationMs: number }>;
-export type ReplyModelSettings = ModelSettings & { visitorTextOverride?: VisitorTextOverride };
+export type ReplyModelSettings = ModelSettings & { visitorTextOverride?: VisitorTextOverride; compactVisitorPrompt?: boolean };
 
 export type ModelStatus = 'unloaded' | 'loading' | 'ready' | 'error';
 

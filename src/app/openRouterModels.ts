@@ -1,4 +1,5 @@
 export const OPENROUTER_MODELS = 'https://openrouter.ai/api/v1/models';
+export const LIQUID_FREE_MODEL = 'liquid/lfm-3-1.7b:free';
 const FAVORITES_KEY = 'zmaiovo:openrouter-favorites-v1';
 const FAVORITES_LIMIT = 24;
 

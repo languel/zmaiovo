@@ -552,14 +552,14 @@ class BrainRouter {
       .filter(Boolean)
       .join('\n');
 
-    if (settings.inferenceMode === 'strict-webgpu' && settings.textModelId === LIQUID_SMALL_MODEL) {
+    if (settings.compactVisitorPrompt || (settings.inferenceMode === 'strict-webgpu' && settings.textModelId === LIQUID_SMALL_MODEL)) {
       // A tiny model needs a focused prompt. The long full-model directions can get echoed
       // instead of answered (for example, repeating the word "Counter" from a cue).
       const compact = [
         { role: 'system' as const, content: [
           `You are ${villager.name}, speaking to a traveler in ${placeName(world)}.`,
-          world.premise,
-          villager.identity.replace(/#([A-Za-z]+)/g, '$1'),
+          world.premise?.slice(0, 240),
+          villager.identity.replace(/#([A-Za-z]+)/g, '$1').slice(0, 240),
           'Answer the traveler directly in one short sentence in your own voice. Only speak dialogue.',
         ].filter(Boolean).join(' ') },
         ...spokenHistory.slice(-3).map((turn) => ({
@@ -1082,10 +1082,24 @@ class BrainRouter {
       { role: 'user', content: params.prompt },
     ];
 
+    const compact = params.settings.compactVisitorPrompt
+      ? [
+        { role: 'system' as const, content: [
+          `You are ${narratorName} speaking to a traveler in ${placeName(params.world ?? GENERIC_WORLD_CONTEXT)}.`,
+          params.world?.premise?.slice(0, 240),
+          params.sceneContext.split('\n').find((line) => /^(?:The well has run dry|The well flows again)/.test(line)),
+          'Answer the traveler directly in one short spoken English sentence. Give only the reply.',
+        ].filter(Boolean).join(' ') },
+        ...params.history.filter((m) => m.scribeReply || (m.senderId !== 'narrator' && m.text.trim() !== params.prompt.trim())).slice(-2)
+          .map((m) => ({ role: m.scribeReply ? 'assistant' as const : 'user' as const, content: m.text.slice(0, 280) })),
+        { role: 'user' as const, content: params.prompt },
+      ]
+      : msgs;
+
     try {
-      const routed = await this.runTextBrain(msgs, params.settings, {
+      const routed = await this.runTextBrain(compact, params.settings, {
         maxTokens: 125,
-        temperature: 0.78,
+        temperature: params.settings.compactVisitorPrompt ? .35 : .78,
         onChunk: params.onChunk,
         logLabel: `DM (${narratorName})`,
         sanitizeName: narratorName,

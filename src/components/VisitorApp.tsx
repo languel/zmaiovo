@@ -87,7 +87,8 @@ export default function VisitorApp() {
       stage: (stage) => {
         if (stage === 'starting') audioHandoff.capture();
         else if (stage === 'idle') audioHandoff.release();
-        for (const bus of ['voices', 'narrator', 'guide', 'music'] as const) {
+        if (stage === 'starting' || stage === 'idle') villageMusic.holdForVisitor('dictation', stage !== 'idle');
+        for (const bus of ['voices', 'narrator', 'guide'] as const) {
           setDip(bus, 'visitor-dictation', stage === 'idle' ? 1 : 0, stage === 'idle' ? .15 : 0);
         }
         setMicStage(stage);
@@ -469,6 +470,7 @@ export default function VisitorApp() {
     if (toScribe) setSpeakerId(SCRIBE_ID);
     submitting.current = true;
     waitingForReply.current = true;
+    villageMusic.holdForVisitor('reply', true);
     // Let the visitor's turn have the floor instead of starting a new ambient narration.
     sim.holdStory = true;
     setDraft('');
@@ -503,6 +505,7 @@ export default function VisitorApp() {
       });
     } finally {
       waitingForReply.current = false;
+      villageMusic.holdForVisitor('reply', false);
       sim.holdStory = welcomePending.current;
       submitting.current = false;
       setWaiting(false);
