@@ -11,8 +11,8 @@ export function visitorThread(conversations: Conversation[], visitorId: string, 
       const villagerId = participantIds.find((id) => id !== visitorId && castIds.has(id));
       if (!villagerId) return [];
       return messages
-        .filter(({ senderId, text, kind }) =>
-          (senderId === visitorId || senderId === villagerId) && kind !== 'thought' && Boolean(text.trim()),
+        .filter(({ senderId, text, kind, composing }) =>
+          !composing && (senderId === visitorId || senderId === villagerId) && kind !== 'thought' && Boolean(text.trim()),
         )
         .map((line) => ({ ...line, villagerId }));
     })

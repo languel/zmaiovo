@@ -750,6 +750,15 @@ export class VillageSimulation {
     this.notify(true);
   }
 
+  /** Record an authored introduction once, without waiting for an optional voice to load. */
+  openWithAuthoredPrologue(text: string): void {
+    if (this.storySet || this.prologueRunning || !text.trim()) return;
+    this.storySet = true;
+    const conv = this.getOrCreateHumanConversation('narrator');
+    void this.emitNarrationTurn(conv, text, false);
+    for (const rt of this.runtimes.values()) this.appendWorldEvent(rt, `The story begins: ${text.slice(0, 160)}`);
+  }
+
   /**
    * Once a voice is ready (the story is no longer held), the Scribe opens the story: a few
    * sentences that set the scene. Until then characters only greet each other. Without a
@@ -2773,6 +2782,7 @@ export class VillageSimulation {
       text: '',
       timestamp: this.now(),
       kind: 'speech',
+      composing: true,
       source: 'story-sim',
     };
     const historySnapshot = conv.messages.slice();
@@ -2814,6 +2824,7 @@ export class VillageSimulation {
         conv.messages.push(streamingMsg);
       }
       streamingMsg.text = spokenLine;
+      streamingMsg.composing = false;
       this.noticeWellWater(spokenLine);
       streamingMsg.reasoning = reasoning;
       streamingMsg.timestamp = nowSp;
@@ -3055,6 +3066,7 @@ export class VillageSimulation {
       text: '',
       timestamp: this.now(),
       kind: 'narration',
+      composing: true,
       source: 'story-sim',
     };
     this.pushConversationMessage(conv, streamingMsg);
@@ -3079,6 +3091,7 @@ export class VillageSimulation {
 
     const parsedNar = parseDialogueAndNarration(res.text, narratorName);
     streamingMsg.text = parsedNar.display;
+    streamingMsg.composing = false;
     this.noticeWellWater(parsedNar.display);
     streamingMsg.reasoning = parsedNar.reasoning.join('\n\n') || undefined;
     streamingMsg.source = res.source;

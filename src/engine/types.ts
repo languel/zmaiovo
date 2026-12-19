@@ -307,6 +307,8 @@ export interface ChatMessage {
   text: string;
   timestamp: number;
   kind?: 'speech' | 'narration' | 'thought';
+  /** Preview text while a turn is being written; not spoken or narrated yet. */
+  composing?: boolean;
   /** Raw LLM <think>...</think> reasoning trace, separated from story text */
   reasoning?: string;
   source:

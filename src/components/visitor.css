@@ -68,7 +68,7 @@
 @media (max-width: 620px) {
   .z-header { padding-inline: .08rem; gap: .3rem; }
   .z-header nav { gap: 0; }
-  .z-map { height: clamp(345px, 60svh, 620px); }
+  .z-map { height: clamp(385px, 60svh, 620px); }
   .z-foot { grid-template-columns: minmax(0,1fr); gap: .5rem; }
   .z-compose, .z-recent { padding: .65rem; }
   .z-recent:has(.z-recent-empty) { display: none; }
@@ -92,3 +92,10 @@
   padding: .28rem .5rem; color: var(--z-red); background: var(--z-paper, #fff4dd);
   border: 1px dashed currentColor; font: 600 .72rem/1.3 system-ui, sans-serif;
 }
+
+.z-entry-paper .z-entry-voice { margin-top: .75rem; color: var(--z-red); font: 700 .72rem/1.4 system-ui, sans-serif; letter-spacing: .1em; text-transform: uppercase; }
+.z-entry-paper .z-prologue { white-space: pre-line; text-align: left; margin-top: .36rem; font-size: clamp(.83rem, 3.4vw, .98rem); line-height: 1.35; }
+.z-entry { overflow: auto; }
+.z-entry-paper { margin-block: auto; }
+.z-utterance { white-space: pre-line; }
+.z-narration .z-utterance { color: var(--z-muted); font-style: italic; }

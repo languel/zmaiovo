@@ -8,6 +8,7 @@ import { createBrowserSimulation } from '../app/browserSimulation';
 import { startMusicEar } from '../app/musicEar';
 import { startSimulationDriver } from '../app/simulationDriver';
 import { visitorThread, WELL_SPEAKER, type VisitorLine } from '../app/visitorThread';
+import { VisitorChronicle, VISITOR_PROLOGUE, type ChronicleLine } from '../app/visitorChronicle';
 import { DEFAULT_MODEL_SETTINGS } from '../data/defaultData';
 import type { ModelSettings } from '../engine/types';
 import { villageMusic } from '../music/villageMusic';
@@ -39,7 +40,6 @@ function newVisit() {
   };
   const sim = createBrowserSimulation(pack.map, cast, [], settings, pack.context, { timers: 'sim' });
   sim.holdStory = true;
-  if (pack.story.focalCharacterId) sim.setFocalWorldline(pack.story.focalCharacterId);
   return { sim, cast, settings };
 }
 
@@ -70,6 +70,9 @@ export default function VisitorApp() {
   const [speakerId, setSpeakerId] = useState(WELL_SPEAKER);
   const [pendingSpeaker, setPendingSpeaker] = useState('');
   const [lines, setLines] = useState<VisitorLine[]>([]);
+  const [chronicle] = useState(() => new VisitorChronicle());
+  const [story, setStory] = useState<ChronicleLine[]>([]);
+  const welcomeSpoken = useRef(false);
   const names = useMemo(() => new Map(cast.map(({ id, name }) => [id, name])), [cast]);
   const castIds = useMemo(() => new Set(names.keys()), [names]);
   const speakerName = names.get(speakerId) ?? 'the village';
@@ -101,6 +104,7 @@ export default function VisitorApp() {
     const stopDriver = startSimulationDriver(() => sim);
     const stopEar = startMusicEar(() => sim, { autoStart: false });
     const stopThread = sim.subscribe(() => {
+      setStory(chronicle.capture(sim.conversations, sim.player.id));
       const next = visitorThread(sim.conversations, sim.player.id, castIds);
       const mark = JSON.stringify(next.map(({ id, text, villagerId }) => [id, text, villagerId]));
       if (mark !== fingerprint.current) {
@@ -109,7 +113,7 @@ export default function VisitorApp() {
       }
     });
     return () => { stopThread(); stopEar(); stopDriver(); };
-  }, [sim, castIds]);
+  }, [sim, castIds, chronicle]);
 
   const updateSettings = (patch: Partial<ModelSettings>) => {
     const next = { ...sim.modelSettings, ...patch };
@@ -137,14 +141,16 @@ export default function VisitorApp() {
     void phononEngine.load().then(async () => {
       if (audioChoiceEpoch.current !== epoch) return;
       updateSettings({ enableOmniTts: true });
-      if (!welcome || submitting.current || visitorThread(sim.conversations, sim.player.id, castIds).length > 0) return;
+      if (!welcome || welcomeSpoken.current) return;
+      welcomeSpoken.current = true;
       welcomePending.current = true;
       sim.holdStory = true;
       try {
-        await brainRouter.speakNarration(
-          'Welcome to Zmeyovo. The well has run dry. Ask Stoyan about the water.',
-          sim.modelSettings,
-        );
+        // Separate stitched paragraphs give the local voice natural breaths.
+        for (const paragraph of VISITOR_PROLOGUE.split('\n\n')) {
+          if (audioChoiceEpoch.current !== epoch) break;
+          await brainRouter.speakNarration(paragraph, sim.modelSettings);
+        }
       } finally {
         welcomePending.current = false;
         sim.holdStory = waitingForReply.current;
@@ -157,6 +163,7 @@ export default function VisitorApp() {
 
   function enter(on: boolean) {
     setEntered(true);
+    sim.openWithAuthoredPrologue(VISITOR_PROLOGUE);
     sim.holdStory = false;
     setPlayback(on, true);
   }
@@ -219,7 +226,7 @@ export default function VisitorApp() {
           <nav aria-label="The village and its story">
             <button type="button" aria-current={view === 'village' ? 'page' : undefined} onClick={() => setView('village')}>Village</button>
             <button type="button" aria-current={view === 'loom' ? 'page' : undefined} onClick={() => setView('loom')}>Loom</button>
-            <button type="button" className="z-audio" aria-label={sound ? 'Turn sound off' : 'Turn sound on'} aria-pressed={sound} onClick={() => entered ? setPlayback(!sound) : enter(true)}>
+            <button type="button" className="z-audio" aria-label={sound ? 'Turn sound off' : 'Turn sound on'} aria-pressed={sound} onClick={() => entered ? setPlayback(!sound, !welcomeSpoken.current) : enter(true)}>
               {sound ? <Volume2 aria-hidden="true" /> : <VolumeX aria-hidden="true" />}
             </button>
           </nav>
@@ -234,7 +241,8 @@ export default function VisitorApp() {
                 <div className="z-entry-paper">
                   <span className="z-flower" aria-hidden="true">✣</span>
                   <h2>The well has run dry.</h2>
-                  <p>The village is waiting for rain. Stoyan is waiting for an answer.</p>
+                  <p className="z-entry-voice">The Scribe</p>
+                  <p className="z-prologue">{VISITOR_PROLOGUE}</p>
                   <button type="button" className="z-primary" onClick={() => enter(true)}><Volume2 aria-hidden="true" /> Enter with sound</button>
                   <button type="button" className="z-quiet" onClick={() => enter(false)}>Enter quietly</button>
                 </div>
@@ -246,11 +254,21 @@ export default function VisitorApp() {
               <div className="z-loom-head">
                 <span className="z-flower" aria-hidden="true">✣</span>
                 <h2>The Loom</h2>
-                <p>What you and the villagers said, in order.</p>
+                <p>The Scribe, the villagers, and you. Every conversation in order.</p>
               </div>
-              {lines.length ? <Thread lines={lines} visitorId={sim.player.id} names={names} /> : (
-                <p className="z-empty">No stitches yet. Choose a villager and ask a question.</p>
-              )}
+              {story.length ? (
+                <ol className="z-thread">
+                  {story.map((line) => (
+                    <li key={line.key} className={line.kind === 'narration' ? 'z-narration' : undefined}>
+                      <span className="z-stitch" aria-hidden="true">✣</span>
+                      <div>
+                        <strong>{line.senderId === sim.player.id ? `You${line.addresseeId && names.has(line.addresseeId) ? ` → ${names.get(line.addresseeId)}` : ''}` : line.senderName}:</strong>
+                        {' '}<span className="z-utterance">{line.text}</span>
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+              ) : <p className="z-empty">The story begins when you enter the village.</p>}
               <button type="button" className="z-return" onClick={() => setView('village')}>Return to the village <ArrowRight aria-hidden="true" /></button>
             </section>
           ) : null}

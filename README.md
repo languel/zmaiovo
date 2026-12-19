@@ -11,7 +11,7 @@ pnpm install --frozen-lockfile
 pnpm dev --host 127.0.0.1 --port 5184
 ```
 
-The public preview has no sign-in or credentials. It uses local story simulation, the on-device Light Voice (downloaded on first use with sound), and the procedural village band. The Loom shows the actual exchange from the current visit. Visits start fresh and don't import or overwrite the studio's saved worlds.
+The public preview has no sign-in or credentials. It uses local story simulation, the on-device Light Voice (downloaded on first use with sound), and the procedural village band. The Loom preserves the Scribe’s opening, the village conversations, and your exchanges in story order for the current visit. Following a villager moves both the camera and your listening position. Visits start fresh and don't import or overwrite the studio's saved worlds.
 
 A separate [private OpenAI pilot](docs/OPENAI-LIVE-DEMO.md) uses GPT-Live 1.2 for voice and Luna for village turns. It needs an authorized server-side key, is off by default, and has not been tested against the paid upstream service. The demo has not been deployed.
 

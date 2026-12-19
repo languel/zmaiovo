@@ -546,6 +546,11 @@ export const VillageView: React.FC<VillageViewProps> = ({
     if (visitorView && followedId && followedId !== selectedId) setFollowedId(null);
   }, [visitorView, followedId, selectedId]);
   const setFollowSelected = (on: boolean, id = selectedId) => setFollowedId(on ? id : null);
+  // In the visitor view, following someone takes your ears along with the camera.
+  useEffect(() => {
+    if (!visitorView) return;
+    sim.setFocalWorldline(followSelected ? selectedId : 'traveler');
+  }, [sim, visitorView, followSelected, selectedId]);
   const [confirmReset, setConfirmReset] = useState(false);
   // Story mode: the director camera follows the story until the viewer takes over.
   const [storyMode, setStoryModeState] = useState(() => {
@@ -2577,7 +2582,7 @@ export const VillageView: React.FC<VillageViewProps> = ({
         />
         {visitorView ? (
           <div className="z-map-guide" role="status">
-            {followSelected ? `Following ${selectedCfg?.name ?? 'villager'} · drag to stop` : 'Tap to talk · hold to follow'}
+            {followSelected ? `Following ${selectedCfg?.name ?? 'villager'} · drag to stop` : 'Tap to talk · hold to follow & listen'}
           </div>
         ) : null}
 
