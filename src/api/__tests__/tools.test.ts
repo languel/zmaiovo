@@ -119,15 +119,20 @@ describe('Agent tools', () => {
           if (l.trim()) out.push(JSON.parse(l));
         }
         if (out.length >= 3) {
+          clearTimeout(deadline);
           child.kill();
           resolve(out);
         }
       });
-      child.on('error', reject);
-      setTimeout(() => {
+      child.on('error', (error) => {
+        clearTimeout(deadline);
+        reject(error);
+      });
+      // A cold vite-node subprocess can take longer than four seconds on a CI runner.
+      const deadline = setTimeout(() => {
         child.kill();
         reject(new Error(`MCP server timeout, got ${out.length} responses`));
-      }, 4000);
+      }, 12_000);
 
       child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} }) + '\n');
       child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} }) + '\n');
@@ -148,7 +153,7 @@ describe('Agent tools', () => {
     const callPayload = JSON.parse(mcpResponses[2].result.content[0].text);
     expect(callPayload.ok).toBe(true);
     expect(callPayload.world.map.name).toBe('MCP Fortress');
-  });
+  }, 16_000);
 
   it('supports all seloai tools including tapestry tab, stamps, ASCII pattern composition, and headless MCP parity', async () => {
     let map = createBlankWorldMap('Tool Test', 24, 18);
@@ -256,15 +261,20 @@ describe('Agent tools', () => {
           if (l.trim()) out.push(JSON.parse(l));
         }
         if (out.length >= 4) {
+          clearTimeout(deadline);
           child.kill();
           resolve(out);
         }
       });
-      child.on('error', reject);
-      setTimeout(() => {
+      child.on('error', (error) => {
+        clearTimeout(deadline);
+        reject(error);
+      });
+      // A cold vite-node subprocess can take longer than four seconds on a CI runner.
+      const deadline = setTimeout(() => {
         child.kill();
         reject(new Error(`MCP headless parity timeout, got ${out.length} responses`));
-      }, 4000);
+      }, 12_000);
 
       child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }) + '\n');
       child.stdin.write(
@@ -311,5 +321,5 @@ describe('Agent tools', () => {
     const mcpCompose = JSON.parse(mcpResponses[3].result.content[0].text);
     expect(mcpCompose.ok).toBe(true);
     expect(mcpCompose.placedAt).toEqual({ x: 2, y: 3 });
-  });
+  }, 16_000);
 });
