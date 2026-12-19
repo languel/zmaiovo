@@ -1,0 +1,48 @@
+{
+  "_comment": "seloai VillageMap minimal 8x6 template. Grids are column-major [x][y]: bgTiles[layer][x][y]. -1 means transparent/empty.",
+  "name": "Selo Meadow Starter",
+  "tileDim": 32,
+  "width": 8,
+  "height": 6,
+  "tileSetUrl": "/assets/balkan-myth-tileset.png",
+  "tileSetDimX": 512,
+  "tileSetDimY": 512,
+  "bgTiles": [
+    [
+      [0, 0, 0, 0, 0, 0],
+      [0, 0, 0, 0, 0, 0],
+      [0, 0, 962, 962, 0, 0],
+      [0, 0, 962, 962, 0, 0],
+      [0, 0, 962, 962, 0, 0],
+      [0, 0, 962, 962, 0, 0],
+      [0, 0, 0, 0, 0, 0],
+      [0, 0, 0, 0, 0, 0]
+    ]
+  ],
+  "objectTiles": [
+    [
+      [-1, -1, -1, -1, -1, -1],
+      [-1, -1, -1, -1, -1, -1],
+      [-1, -1, -1, -1, -1, -1],
+      [-1, -1, -1, -1, -1, -1],
+      [-1, -1, -1, -1, -1, -1],
+      [-1, -1, -1, -1, -1, -1],
+      [-1, -1, -1, -1, -1, -1],
+      [-1, -1, -1, -1, -1, -1]
+    ]
+  ],
+  "collisionGrid": [
+    [false, false, false, false, false, false],
+    [false, false, false, false, false, false],
+    [false, false, false, false, false, false],
+    [false, false, false, false, false, false],
+    [false, false, false, false, false, false],
+    [false, false, false, false, false, false],
+    [false, false, false, false, false, false],
+    [false, false, false, false, false, false]
+  ],
+  "animatedSprites": [],
+  "spawnPoints": [
+    { "id": "spawn-center", "label": "Village Square", "x": 3, "y": 3 }
+  ]
+}

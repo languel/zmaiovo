@@ -1,0 +1,14 @@
+node_modules
+dist
+public/models
+.DS_Store
+*.log
+*.tsbuildinfo
+
+# Exported performances and other local exports
+exports/
+
+# Server secrets (the local OpenAI pilot never reads a VITE_ key)
+.env
+.env.*
+!.env.example

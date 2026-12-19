@@ -1,0 +1,45 @@
+{
+  "name": "zmaiovo",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview",
+    "mcp": "node mcp/seloai-mcp-server.mjs",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "assets:balkan": "node --experimental-strip-types scripts/generateBalkanMythAssets.mjs",
+    "sim:headless": "vite-node scripts/headless-run.ts",
+    "export:showcase": "vite-node scripts/export-showcase.ts --"
+  },
+  "dependencies": {
+    "@huggingface/transformers": "^4.3.2",
+    "kokoro-js": "1.2.1",
+    "lucide-react": "^0.460.0",
+    "phonon-webgpu": "github:blixt/phonon#36e7e5eff820733be38e9df19ccf58ae891bd45c",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "yaml": "2.8.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.4",
+    "autoprefixer": "^10.4.20",
+    "eslint": "^9.39.5",
+    "eslint-plugin-react-hooks": "^5.2.0",
+    "globals": "^17.14.0",
+    "postcss": "^8.4.49",
+    "tailwindcss": "^3.4.15",
+    "typescript": "^5.6.3",
+    "typescript-eslint": "^8.72.2",
+    "vite": "^6.0.1",
+    "vite-node": "^2.1.9",
+    "vitest": "^2.1.5"
+  }
+}

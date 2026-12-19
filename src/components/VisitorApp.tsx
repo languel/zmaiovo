@@ -1,0 +1,210 @@
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { ArrowRight, Volume2, VolumeX } from 'lucide-react';
+import { getAudioContext, speakWebSpeechFallback } from '../ai/audioPipeline';
+import { brainRouter } from '../ai/brainRouter';
+import { createBrowserSimulation } from '../app/browserSimulation';
+import { startMusicEar } from '../app/musicEar';
+import { startSimulationDriver } from '../app/simulationDriver';
+import { visitorThread, WELL_SPEAKER } from '../app/visitorThread';
+import { DEFAULT_MODEL_SETTINGS } from '../data/defaultData';
+import type { ChatMessage, ModelSettings } from '../engine/types';
+import { villageMusic } from '../music/villageMusic';
+import { DEFAULT_AESTHETIC_SETTINGS } from '../utils/aestheticThemes';
+import { DEFAULT_WORLD_PACK_ID, findWorldPack } from '../world/packs';
+import { OpenAILiveDemo } from './OpenAILiveDemo';
+import { VillageView } from './VillageView';
+import './visitor.css';
+
+const AESTHETIC = { ...DEFAULT_AESTHETIC_SETTINGS, showDecorations: false };
+
+/** Always begin from the authored world, never the research studio's saved world or API settings. */
+function newVisit() {
+  const pack = findWorldPack(DEFAULT_WORLD_PACK_ID)!.build();
+  const cast = pack.cast ?? [];
+  const settings: ModelSettings = {
+    ...DEFAULT_MODEL_SETTINGS,
+    inferenceMode: 'story-sim',
+    localApiEnabled: false,
+    autoLoadCachedModel: false,
+    voiceEngine: 'browser',
+    enableOmniTts: false,
+    interludeSeconds: 10,
+  };
+  const sim = createBrowserSimulation(pack.map, cast, [], settings, pack.context, { timers: 'sim' });
+  sim.holdStory = true;
+  if (pack.story.focalCharacterId) sim.setFocalWorldline(pack.story.focalCharacterId);
+  return { sim, cast, settings };
+}
+
+function Thread({ lines, visitorId }: { lines: ChatMessage[]; visitorId: string }) {
+  return (
+    <ol className="z-thread">
+      {lines.map((line) => (
+        <li key={line.id}>
+          <span className="z-stitch" aria-hidden="true">✣</span>
+          <p><strong>{line.senderId === visitorId ? 'You' : 'Stoyan'}:</strong> {line.text}</p>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+export default function VisitorApp() {
+  const [{ sim, cast, settings: initial }] = useState(newVisit);
+  const [settings, setSettings] = useState(initial);
+  const [entered, setEntered] = useState(false);
+  const [sound, setSound] = useState(false);
+  const [view, setView] = useState<'village' | 'loom'>('village');
+  const [draft, setDraft] = useState('');
+  const [waiting, setWaiting] = useState(false);
+  const [notice, setNotice] = useState('');
+  const [lines, setLines] = useState<ChatMessage[]>([]);
+  const fingerprint = useRef('');
+  const submitting = useRef(false);
+  const welcomePending = useRef(false);
+  const waitingForReply = useRef(false);
+
+  useEffect(() => {
+    const stopDriver = startSimulationDriver(() => sim);
+    const stopEar = startMusicEar(() => sim, { autoStart: false });
+    const stopThread = sim.subscribe(() => {
+      const next = visitorThread(sim.conversations, sim.player.id);
+      const mark = JSON.stringify(next.map(({ id, text }) => [id, text]));
+      if (mark !== fingerprint.current) {
+        fingerprint.current = mark;
+        setLines(next.map((line) => ({ ...line })));
+      }
+    });
+    return () => { stopThread(); stopEar(); stopDriver(); };
+  }, [sim]);
+
+  const updateSettings = (patch: Partial<ModelSettings>) => {
+    const next = { ...sim.modelSettings, ...patch };
+    sim.updateSettings(next);
+    setSettings(next);
+  };
+
+  function setPlayback(on: boolean) {
+    setSound(on);
+    updateSettings({ enableOmniTts: on });
+    if (!on) {
+      brainRouter.flushAudioQueue();
+      villageMusic.setEnabled(false, { remember: false });
+      return;
+    }
+    try {
+      getAudioContext();
+      villageMusic.setEnabled(true, { remember: false });
+    } catch {
+      setNotice('Music is unavailable in this browser.');
+    }
+  }
+
+  function enter(on: boolean) {
+    setEntered(true);
+    setPlayback(on);
+    if (!on) {
+      sim.holdStory = false;
+      return;
+    }
+    welcomePending.current = true;
+    speakWebSpeechFallback('Welcome to Zmeyovo. The village well has run dry. Ask Stoyan what they should do with the water that is left.', 1, undefined, () => {
+      welcomePending.current = false;
+      sim.holdStory = waitingForReply.current;
+    }, { bus: 'narrator' });
+  }
+
+  async function send(event: FormEvent) {
+    event.preventDefault();
+    const line = draft.trim();
+    if (!entered || !line || submitting.current) return;
+    submitting.current = true;
+    waitingForReply.current = true;
+    // Let the visitor's turn have the floor instead of starting a new ambient narration.
+    sim.holdStory = true;
+    setDraft('');
+    setNotice('');
+    setWaiting(true);
+    try {
+      await sim.sendUserTextToVillager(WELL_SPEAKER, line, sound, false);
+    } catch {
+      setNotice('Stoyan couldn’t answer. You can try again.');
+    } finally {
+      waitingForReply.current = false;
+      sim.holdStory = welcomePending.current;
+      submitting.current = false;
+      setWaiting(false);
+    }
+  }
+
+  return (
+    <div className="zmaiovo">
+      <div className="z-cloth">
+        <header className="z-header">
+          <div>
+            <h1>Zmaiovo</h1>
+            <p>A village in drought.</p>
+          </div>
+          <nav aria-label="The village and its story">
+            <button type="button" aria-current={view === 'village' ? 'page' : undefined} onClick={() => setView('village')}>Village</button>
+            <button type="button" aria-current={view === 'loom' ? 'page' : undefined} onClick={() => setView('loom')}>Loom</button>
+            <button type="button" className="z-audio" aria-label={sound ? 'Turn sound off' : 'Turn sound on'} aria-pressed={sound} onClick={() => entered ? setPlayback(!sound) : enter(true)}>
+              {sound ? <Volume2 aria-hidden="true" /> : <VolumeX aria-hidden="true" />}
+            </button>
+          </nav>
+        </header>
+        <main className="z-world" aria-label={view === 'village' ? 'Zmeyovo village' : 'The Loom'}>
+          <div className="z-map" hidden={view !== 'village'}>
+            <VillageView sim={sim} villagers={cast} settings={settings} aestheticSettings={AESTHETIC}
+              sidebarOpen={false} visitorView initialSpeakerId={WELL_SPEAKER}
+              onUpdateSettings={updateSettings} onOpenMonitor={() => undefined} />
+            {!entered ? (
+              <div className="z-entry">
+                <div className="z-entry-paper">
+                  <span className="z-flower" aria-hidden="true">✣</span>
+                  <h2>The well has run dry.</h2>
+                  <p>The village is waiting for rain. Stoyan is waiting for an answer.</p>
+                  <button type="button" className="z-primary" onClick={() => enter(true)}><Volume2 aria-hidden="true" /> Enter with sound</button>
+                  <button type="button" className="z-quiet" onClick={() => enter(false)}>Enter quietly</button>
+                </div>
+              </div>
+            ) : null}
+          </div>
+          {view === 'loom' ? (
+            <section className="z-loom">
+              <div className="z-loom-head">
+                <span className="z-flower" aria-hidden="true">✣</span>
+                <h2>The Loom</h2>
+                <p>What you and Stoyan said, in order.</p>
+              </div>
+              {lines.length ? <Thread lines={lines} visitorId={sim.player.id} /> : (
+                <p className="z-empty">No stitches yet. Visit the well and ask Stoyan a question.</p>
+              )}
+              <button type="button" className="z-return" onClick={() => setView('village')}>Return to the village <ArrowRight aria-hidden="true" /></button>
+            </section>
+          ) : null}
+        </main>
+        {entered ? (
+          <div className={view === 'loom' ? 'z-foot z-foot-single' : 'z-foot'}>
+            <form className="z-compose" onSubmit={send}>
+              <label htmlFor="z-question">Stoyan <span>·</span> at the well</label>
+              <div className="z-input">
+                <input id="z-question" placeholder="Ask Stoyan about the water…" value={draft}
+                  maxLength={280} onChange={(event) => setDraft(event.target.value)} enterKeyHint="send" />
+                <button type="submit" aria-label="Send to Stoyan" disabled={waiting || !draft.trim()}>
+                  <ArrowRight aria-hidden="true" />
+                </button>
+              </div>
+              {waiting || notice ? <p className="z-notice" role="status">{notice || 'Stoyan is listening…'}</p> : null}
+            </form>
+            {view === 'village' ? <aside className="z-recent" aria-label="Latest exchange" aria-live="polite">
+              {lines.length ? <Thread lines={lines.slice(-2)} visitorId={sim.player.id} /> :
+                <p className="z-recent-empty">Your first exchange will leave a stitch in the <button type="button" onClick={() => setView('loom')}>Loom</button>.</p>}
+            </aside> : null}
+          </div>
+        ) : null}
+        {entered ? <OpenAILiveDemo sim={sim} onBrainSettings={updateSettings} /> : null}
+      </div>
+    </div>
+  );
+}

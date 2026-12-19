@@ -1,0 +1,419 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  /* Light: neutral cool-gray surfaces, strategic desaturated accents */
+  --linen-light: #f0f0f2;
+  --surface-light: #e5e5e8;
+  --card-light: #f8f8f9;
+  --ink-light: #18181b;
+  --muted-light: #62626a;
+  --border-light: #d0d0d6;
+  --crimson-light: #a33a3a;
+  --indigo-light: #355880;
+  --ochre-light: #9a6d24;
+  --sage-light: #346b4b;
+
+  /* Dark: neutral charcoal/zinc backdrops, strategic desaturated accents */
+  --linen-dark: #111113;
+  --surface-dark: #18181b;
+  --card-dark: #1f1f23;
+  --ink-dark: #e4e4e7;
+  --muted-dark: #8c8c94;
+  --border-dark: #2e2e34;
+  --crimson-dark: #c95b5b;
+  --indigo-dark: #6c93bf;
+  --ochre-dark: #c79646;
+  --sage-dark: #54a375;
+
+  /* Default fallback tokens */
+  --bg-linen: var(--linen-light);
+  --bg-surface: var(--surface-light);
+  --bg-card: var(--card-light);
+  --text-ink: var(--ink-light);
+  --text-muted: var(--muted-light);
+  --border-folk: var(--border-light);
+  --accent-crimson: var(--crimson-light);
+  --accent-indigo: var(--indigo-light);
+  --accent-ochre: var(--ochre-light);
+  --accent-sage: var(--sage-light);
+
+  color-scheme: light dark;
+  accent-color: var(--accent-crimson);
+  scrollbar-color: var(--border-folk) transparent;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --bg-linen: var(--linen-dark);
+    --bg-surface: var(--surface-dark);
+    --bg-card: var(--card-dark);
+    --text-ink: var(--ink-dark);
+    --text-muted: var(--muted-dark);
+    --border-folk: var(--border-dark);
+    --accent-crimson: var(--crimson-dark);
+    --accent-indigo: var(--indigo-dark);
+    --accent-ochre: var(--ochre-dark);
+    --accent-sage: var(--sage-dark);
+  }
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg-linen: var(--linen-dark);
+  --bg-surface: var(--surface-dark);
+  --bg-card: var(--card-dark);
+  --text-ink: var(--ink-dark);
+  --text-muted: var(--muted-dark);
+  --border-folk: var(--border-dark);
+  --accent-crimson: var(--crimson-dark);
+  --accent-indigo: var(--indigo-dark);
+  --accent-ochre: var(--ochre-dark);
+  --accent-sage: var(--sage-dark);
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
+@supports (color: light-dark(white, black)) {
+  :root {
+    --bg-linen: light-dark(var(--linen-light), var(--linen-dark));
+    --bg-surface: light-dark(var(--surface-light), var(--surface-dark));
+    --bg-card: light-dark(var(--card-light), var(--card-dark));
+    --text-ink: light-dark(var(--ink-light), var(--ink-dark));
+    --text-muted: light-dark(var(--muted-light), var(--muted-dark));
+    --border-folk: light-dark(var(--border-light), var(--border-dark));
+    --accent-crimson: light-dark(var(--crimson-light), var(--crimson-dark));
+    --accent-indigo: light-dark(var(--indigo-light), var(--indigo-dark));
+    --accent-ochre: light-dark(var(--ochre-light), var(--ochre-dark));
+    --accent-sage: light-dark(var(--sage-light), var(--sage-dark));
+  }
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  background-color: var(--bg-linen);
+  color: var(--text-ink);
+  font-family: Inter, system-ui, -apple-system, sans-serif;
+}
+
+.rushnyk-card {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-folk);
+}
+
+/* In the art looks, cards are cloth patches with a running-stitch edge. */
+.look-art .rushnyk-card {
+  position: relative;
+  border-color: transparent;
+  background-color: color-mix(in srgb, var(--bg-card) 82%, transparent);
+}
+.look-art .rushnyk-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border: 10px solid transparent;
+  border-image: var(--stitch-frame) 20 / 10px round;
+  opacity: 0.7;
+}
+.look-art header {
+  border-bottom-color: transparent !important;
+  background-image: var(--stitch-knot);
+  background-repeat: repeat-x;
+  background-position: left bottom;
+  background-size: 9px 6px;
+}
+
+.pixel-canvas {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+:where(button, a, input, select, textarea):focus-visible {
+  outline: 2px solid var(--accent-crimson);
+  outline-offset: 2px;
+}
+
+.swatch-radio:focus-visible + .swatch-chip {
+  outline: 2px solid var(--accent-crimson);
+  outline-offset: 2px;
+}
+
+/* Mandatory dialog scroll containment from modern-web-guidance */
+dialog:modal {
+  overscroll-behavior: contain;
+  background-color: var(--bg-card);
+  color: var(--text-ink);
+  border: 2px solid var(--border-folk);
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: rgb(15 18 24 / 0.58);
+  backdrop-filter: blur(3px);
+}
+
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+.thin-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-folk) transparent;
+}
+
+/* Glyph buttons: stitched icons with patch-style hover tips (see src/components/Glyph.tsx). */
+.glyph-button {
+  border: 1px dashed transparent;
+}
+.glyph-button:hover:not(:disabled) {
+  border-color: color-mix(in srgb, currentColor 35%, transparent);
+}
+.glyph-button.stitch-select:focus-within {
+  border-color: color-mix(in srgb, currentColor 35%, transparent);
+}
+.glyph-button.glyph-on {
+  border-color: color-mix(in srgb, var(--text-ink) 55%, transparent);
+  background: color-mix(in srgb, var(--text-ink) 7%, transparent);
+}
+.glyph-button.glyph-off img {
+  opacity: 0.42;
+  filter: saturate(0.4);
+}
+.glyph-button.glyph-off:hover img {
+  opacity: 0.75;
+}
+.glyph-tip {
+  color: var(--text-ink);
+  background: color-mix(in srgb, var(--bg-card) 92%, transparent);
+  border: 1px dashed color-mix(in srgb, var(--text-ink) 45%, transparent);
+  border-radius: 2px;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.12);
+}
+
+/* ---------------------------------------------------------------------------------------
+ * Stitch primitives. A StitchScope (src/components/Stitch.tsx) sets the --stitch-* custom
+ * properties from the active look's stitch kit (src/art/uiChrome.ts): running-stitch frames,
+ * knot dividers, a stitched slider track and a knot thumb. Outside a scope these classes
+ * fall back to plain dashed outlines.
+ * ------------------------------------------------------------------------------------- */
+.stitch-scope {
+  display: contents;
+}
+.stitch-panel {
+  position: relative;
+  color: var(--stitch-ink, var(--text-ink));
+  background: var(--stitch-patch, color-mix(in srgb, var(--bg-card) 85%, transparent));
+  border-radius: 8px;
+  backdrop-filter: blur(6px) saturate(1.05);
+  -webkit-backdrop-filter: blur(6px) saturate(1.05);
+}
+.stitch-panel::before,
+.stitch-scope .glyph-tip::before,
+.stitch-scope .glyph-button.glyph-on::after,
+.stitch-scope .glyph-button:hover:not(:disabled)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border: 10px solid transparent;
+  border-image: var(--stitch-frame) 20 / 10px round;
+}
+.stitch-panel.stitch-panel-active::before {
+  border-image-source: var(--stitch-frame-active);
+}
+.stitch-muted {
+  color: var(--stitch-muted, var(--text-muted));
+}
+.stitch-thread {
+  color: var(--stitch-thread, var(--accent-crimson));
+}
+.layer-active {
+  /* The layer being worked on: a thread bar at its side and a wash of that thread. */
+  border-left-color: var(--stitch-thread, var(--accent-crimson)) !important;
+  background: color-mix(in srgb, var(--stitch-thread, var(--accent-crimson)) 16%, transparent);
+}
+.stitch-divider-v {
+  flex: none;
+  width: 8px;
+  height: 18px;
+  background: var(--stitch-knot) center / 8px 6px repeat-y;
+  opacity: 0.75;
+}
+.stitch-divider-h {
+  height: 8px;
+  background: var(--stitch-knot) center / 6px 8px repeat-x;
+  opacity: 0.75;
+}
+
+/* Glyph buttons and tips inside a scope: stitched outlines instead of dashed borders. */
+.stitch-scope .glyph-button,
+.stitch-scope .glyph-button:hover:not(:disabled),
+.stitch-scope .glyph-button.glyph-on {
+  border-color: transparent;
+}
+.stitch-scope .glyph-button:hover:not(:disabled)::after,
+.stitch-scope .glyph-button.stitch-select:focus-within::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-style: solid;
+  border-color: transparent;
+  border-image: var(--stitch-frame) 20 / 8px round;
+  border-width: 8px;
+  border-image-width: 8px;
+  opacity: 0.45;
+}
+.stitch-scope .glyph-button.glyph-on::after {
+  border-width: 8px;
+  border-image-width: 8px;
+  border-image-source: var(--stitch-frame-active);
+  opacity: 1;
+}
+.stitch-scope .glyph-button.glyph-on {
+  background: color-mix(in srgb, var(--stitch-thread) 7%, transparent);
+}
+.stitch-scope .glyph-tip {
+  color: var(--stitch-ink);
+  background: var(--stitch-patch-strong);
+  border: none;
+  border-radius: 6px;
+  padding: 4px 9px;
+  box-shadow: 0 1px 3px rgb(40 26 12 / 0.18);
+}
+.stitch-scope .glyph-tip::before {
+  border-width: 8px;
+  border-image-width: 8px;
+}
+
+/* A slider whose track is running stitch and whose thumb is a knot. */
+.stitch-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 16px;
+  background: transparent;
+  cursor: pointer;
+}
+.stitch-range::-webkit-slider-runnable-track {
+  height: 8px;
+  background: var(--stitch-track, linear-gradient(currentColor, currentColor) center / 100% 1px no-repeat) left center / 7px 8px repeat-x;
+}
+.stitch-range::-moz-range-track {
+  height: 8px;
+  background: var(--stitch-track) left center / 7px 8px repeat-x;
+}
+.stitch-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 15px;
+  height: 15px;
+  margin-top: -3.5px;
+  border: none;
+  background: var(--stitch-thumb) center / contain no-repeat;
+}
+.stitch-range::-moz-range-thumb {
+  width: 15px;
+  height: 15px;
+  border: none;
+  background: var(--stitch-thumb) center / contain no-repeat;
+}
+.stitch-range:focus-visible {
+  outline: 1px dashed var(--stitch-thread, currentColor);
+  outline-offset: 2px;
+}
+
+/* Pi at work: a running stitch being sewn, dash after dash. */
+.pi-stitch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.pi-stitch i {
+  display: block;
+  width: 6px;
+  height: 1.8px;
+  border-radius: 1px;
+  background: currentColor;
+  opacity: 0.15;
+  animation: pi-sew 1.6s ease-in-out infinite;
+}
+.pi-stitch i:nth-child(2) {
+  animation-delay: 0.2s;
+}
+.pi-stitch i:nth-child(3) {
+  animation-delay: 0.4s;
+}
+.pi-stitch i:nth-child(4) {
+  animation-delay: 0.6s;
+}
+@keyframes pi-sew {
+  0%,
+  100% {
+    opacity: 0.15;
+  }
+  35%,
+  65% {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pi-stitch i {
+    animation: none;
+    opacity: 0.6;
+  }
+}
+
+/* An agent's drawings are sewn on as you watch; its labels fade in. */
+@keyframes agent-sew {
+  from {
+    stroke-dashoffset: 48;
+    opacity: 0;
+  }
+  to {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+@keyframes agent-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+/* The virtual pointer's hover: the tip shows, as under a real pointer. */
+.agent-hover .glyph-tip,
+.agent-hover > .glyph-tip {
+  opacity: 1 !important;
+}
+.stitch-scope .glyph-button.agent-hover::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border: 8px solid transparent;
+  border-image: var(--stitch-frame) 20 / 8px round;
+  opacity: 0.45;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-agent-overlay] * {
+    animation: none !important;
+  }
+}
