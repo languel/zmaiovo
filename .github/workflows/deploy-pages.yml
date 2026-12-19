@@ -29,6 +29,8 @@ jobs:
       - name: Build public static preview
         env:
           VITE_BASE_PATH: /zmaiovo/
+          VITE_HOSTED_OMNI_URL: ${{ vars.ZMAIOVO_HOSTED_OMNI_URL }}
+          VITE_HOSTED_OMNI_EXPIRES_AT: ${{ vars.ZMAIOVO_HOSTED_OMNI_EXPIRES_AT }}
         run: pnpm build
       - name: Check only static visitor files are uploaded
         run: |

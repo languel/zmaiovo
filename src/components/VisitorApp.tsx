@@ -31,6 +31,8 @@ import './visitor.css';
 
 const HOSTED_OMNI = (() => {
   try {
+    const expiresAt = Number(import.meta.env.VITE_HOSTED_OMNI_EXPIRES_AT || 0);
+    if (expiresAt && Date.now() >= expiresAt * 1000) return '';
     const url = new URL(import.meta.env.VITE_HOSTED_OMNI_URL || '');
     if (url.protocol === 'https:' && ['.workers.dev', '.modal.run', '.modal.direct'].some((suffix) => url.hostname.endsWith(suffix)) && !url.port &&
         url.pathname === '/' && !url.username && !url.password && !url.hash && !url.search) return url.origin + '/v1';

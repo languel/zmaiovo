@@ -56,7 +56,10 @@ def sanitize(path, body):
 @omni.function(
     image=image, cpu=2.0, memory=8192, timeout=70, scaledown_window=30,
     min_containers=0, max_containers=1,
-    secrets=[modal.Secret.from_dict({"PILOT_CODE": os.environ.get("ZMAIOVO_MODAL_TEST_CODE", "")})],
+    secrets=[modal.Secret.from_dict({
+        "PILOT_CODE": os.environ.get("ZMAIOVO_MODAL_TEST_CODE", ""),
+        "PILOT_EXPIRES_AT": os.environ.get("ZMAIOVO_MODAL_EXPIRES_AT", "0"),
+    })],
 )
 @modal.asgi_app(label="zmaiovo-omni")
 def serve():
@@ -82,7 +85,7 @@ def serve():
                 "--threads", "2", "--threads-batch", "2", "--ctx-size", "2048",
                 "--parallel", "1", "--reasoning", "off", "--no-reasoning-preserve",
             ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-               env={k: v for k, v in os.environ.items() if k != "PILOT_CODE"})
+               env={k: v for k, v in os.environ.items() if k not in ("PILOT_CODE", "PILOT_EXPIRES_AT")})
         for _ in range(50):
             try:
                 if (await client.get(LLAMA + "/health", timeout=.8)).is_success:
@@ -102,6 +105,12 @@ def serve():
         if request.method == "OPTIONS":
             return Response(status_code=204, headers={**CORS, "Access-Control-Allow-Methods": "POST, OPTIONS",
                             "Access-Control-Allow-Headers": "authorization, content-type"})
+        try:
+            expires = int(os.environ.get("PILOT_EXPIRES_AT", "0"))
+        except ValueError:
+            expires = 0
+        if expires <= time.time():
+            return response(410, "The hosted Omni test window has closed. Switch back to Story Sim.")
         code = os.environ.get("PILOT_CODE", "")
         supplied = request.headers.get("authorization", "")
         if len(code) < 24 or len(supplied) > 160 or not hmac.compare_digest(supplied.encode(), ("Bearer " + code).encode()):
