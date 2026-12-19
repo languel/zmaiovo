@@ -85,6 +85,11 @@ html:has(.zmaiovo), body:has(.zmaiovo), #root:has(> .zmaiovo) { overflow: hidden
 .z-input input { min-width: 0; flex: 1; font: inherit; font-size: 16px; color: var(--z-ink); background: transparent; padding: .4rem .55rem; }
 .z-input input::placeholder { color: var(--z-muted); font-style: italic; }
 .z-input button { display: grid; place-items: center; flex: 0 0 44px; background: var(--z-red); color: #fff9ec; }
+.z-input .z-mic { background: var(--z-linen); color: var(--z-red); border-inline-start: 1px solid #9d7d61; }
+.z-input .z-mic[aria-pressed="true"] { background: #f0d6ca; }
+@media (max-width: 700px) {
+  .zmaiovo[data-keyboard] .z-compose .z-recipient { display: none; }
+}
 .z-input button[disabled] { opacity: .57; }
 .z-notice, .z-empty { color: var(--z-muted); line-height: 1.42; font-size: .87rem; }
 .z-notice { margin-top: .27rem; }

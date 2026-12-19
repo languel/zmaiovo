@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useRef, useState, useLayoutEffect, type FormEvent } from 'react';
 import { flushSync } from 'react-dom';
-import { ArrowDown, ArrowRight, ChevronDown, CircleHelp, Maximize2, MessageCircle, Minimize2, Minus, Settings2, Volume2, VolumeX } from 'lucide-react';
+import { ArrowDown, ArrowRight, ChevronDown, CircleHelp, Maximize2, MessageCircle, Mic, Minimize2, Minus, Settings2, Square, Volume2, VolumeX } from 'lucide-react';
 import { getAudioContext } from '../ai/audioPipeline';
 import { brainRouter } from '../ai/brainRouter';
+import { setDip } from '../ai/mixer';
 import { phononEngine } from '../ai/phononEngine';
 import { setPhononRoster } from '../ai/phononVoiceRecipe';
 import { createBrowserSimulation } from '../app/browserSimulation';
 import { startMusicEar } from '../app/musicEar';
 import { startSimulationDriver } from '../app/simulationDriver';
+import { appendDictation, createDictation, dictationConstructor, DRAFT_LIMIT, type DictationStage } from '../app/visitorDictation';
 import { visitorThread, WELL_SPEAKER } from '../app/visitorThread';
 import { VisitorChronicle, VISITOR_PROLOGUE, type ChronicleLine } from '../app/visitorChronicle';
 import { answerVisitorScribe, routeVisitorQuestion, SCRIBE_ID, VISITOR_HELP } from '../app/visitorScribe';
@@ -65,6 +67,22 @@ export default function VisitorApp() {
   const composerVisible = entered && !spectating && composerOpen;
   const [waiting, setWaiting] = useState(false);
   const [notice, setNotice] = useState('');
+  const [micStage, setMicStage] = useState<DictationStage>('idle');
+  const [micNote, setMicNote] = useState('');
+  const [dictation] = useState(() => {
+    const Speech = dictationConstructor(window as Window & Parameters<typeof dictationConstructor>[0]);
+    return Speech ? createDictation(Speech, document.documentElement.lang, {
+      stage: (stage) => {
+        for (const bus of ['voices', 'narrator', 'guide', 'music'] as const) {
+          setDip(bus, 'visitor-dictation', stage === 'idle' ? 1 : 0, stage === 'idle' ? .15 : 0);
+        }
+        setMicStage(stage);
+      },
+      text: (text) => setDraft((previous) => appendDictation(previous, text)),
+      note: setMicNote,
+    }) : null;
+  });
+  const micActive = micStage !== 'idle';
   const [dialogue, setDialogue] = useState<PrivateDialogue | null>(null);
   const [speakerId, setSpeakerId] = useState(WELL_SPEAKER);
   const [pendingSpeaker, setPendingSpeaker] = useState('');
@@ -90,6 +108,19 @@ export default function VisitorApp() {
   const welcomePending = useRef(false);
   const audioChoiceEpoch = useRef(0);
   const waitingForReply = useRef(false);
+
+  useEffect(() => {
+    if (!dictation) return;
+    const cancel = () => dictation.cancel();
+    const onVisibility = () => { if (document.hidden) cancel(); };
+    window.addEventListener('pagehide', cancel);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('pagehide', cancel);
+      document.removeEventListener('visibilitychange', onVisibility);
+      cancel();
+    };
+  }, [dictation]);
 
   useEffect(() => {
     if (!PRIVATE_ROUTES || !['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname)) return;
@@ -123,11 +154,17 @@ export default function VisitorApp() {
     const viewport = window.visualViewport;
     const frame = appFrame.current;
     if (!viewport || !frame) return;
+    let restingHeight = viewport.height;
+    let restingWidth = viewport.width;
     const fit = () => {
+      if (document.activeElement !== inputRef.current || Math.abs(viewport.width - restingWidth) > 32) {
+        restingHeight = viewport.height;
+        restingWidth = viewport.width;
+      }
       if (viewport.scale === 1) {
         frame.style.setProperty('--z-view-height', `${viewport.height}px`);
         frame.style.setProperty('--z-view-top', `${Math.max(0, viewport.offsetTop)}px`);
-        frame.toggleAttribute('data-keyboard', window.innerHeight - viewport.height > 120);
+        frame.toggleAttribute('data-keyboard', document.activeElement === inputRef.current && Math.max(restingHeight, window.innerHeight) - viewport.height > 110);
       } else {
         frame.style.removeProperty('--z-view-height');
         frame.style.removeProperty('--z-view-top');
@@ -137,9 +174,14 @@ export default function VisitorApp() {
     fit();
     viewport.addEventListener('resize', fit);
     viewport.addEventListener('scroll', fit);
+    const onBlur = () => frame.removeAttribute('data-keyboard');
+    // Input is mounted after entry; capture blur at the frame instead.
+    const onFocusOut = (event: FocusEvent) => { if (event.target === inputRef.current) onBlur(); };
+    frame.addEventListener('focusout', onFocusOut);
     return () => {
       viewport.removeEventListener('resize', fit);
       viewport.removeEventListener('scroll', fit);
+      frame.removeEventListener('focusout', onFocusOut);
     };
   }, []);
 
@@ -197,10 +239,12 @@ export default function VisitorApp() {
 
   const openComposer = () => {
     flushSync(() => { setSpectating(false); setComposerOpen(true); });
-    inputRef.current?.focus({ preventScroll: true });
+    if (!window.matchMedia('(pointer: coarse)').matches) inputRef.current?.focus({ preventScroll: true });
   };
 
   const closeComposer = () => {
+    dictation?.cancel();
+    setMicNote('');
     inputRef.current?.blur();
     flushSync(() => setComposerOpen(false));
     openComposerButton.current?.focus({ preventScroll: true });
@@ -264,7 +308,9 @@ export default function VisitorApp() {
   async function send(event: FormEvent) {
     event.preventDefault();
     const { targetId, question: line } = routeVisitorQuestion(speakerId, draft.trim());
-    if (!entered || !line || submitting.current) return;
+    if (!entered || !line || submitting.current || micActive) return;
+    if (window.matchMedia('(pointer: coarse)').matches) inputRef.current?.blur();
+    setMicNote('');
     const toScribe = targetId === SCRIBE_ID;
     const targetName = names.get(targetId) ?? speakerName;
     if (toScribe) setSpeakerId(SCRIBE_ID);
@@ -324,7 +370,7 @@ export default function VisitorApp() {
         <header className="z-header">
           {entered ? (
             <button type="button" className="z-spectate" aria-label={spectating ? 'Show conversation' : 'Spectate'} aria-pressed={spectating} title={spectating ? 'Show conversation' : 'Spectate'} onClick={() => {
-              if (!spectating) inputRef.current?.blur();
+              if (!spectating) { dictation?.cancel(); setMicNote(''); inputRef.current?.blur(); }
               setSpectating(!spectating);
             }}>
               {spectating ? <Minimize2 aria-hidden="true" /> : <><Maximize2 aria-hidden="true" /><span aria-hidden="true">✣</span></>}
@@ -416,11 +462,21 @@ export default function VisitorApp() {
               </div>
               <div className="z-input">
                 <input ref={inputRef} id="z-question" aria-label={`Say something to ${speakerName}`} placeholder={`Say something to ${speakerName}…`} value={draft}
-                  maxLength={280} onChange={(event) => setDraft(event.target.value)} enterKeyHint="send" />
-                <button type="submit" aria-label={`Send to ${speakerName}`} disabled={waiting || !draft.trim()}>
+                  maxLength={DRAFT_LIMIT} onFocus={() => { dictation?.cancel(); setMicNote(''); }} onChange={(event) => setDraft(event.target.value)} enterKeyHint="send" />
+                {dictation ? <button type="button" className="z-mic" aria-label={micActive ? 'Stop dictation' : 'Dictate message'}
+                  title={micActive ? 'Stop dictation' : 'Dictate with your browser’s speech service'} aria-pressed={micActive}
+                  disabled={micStage === 'finishing' || waiting || (!micActive && draft.length >= DRAFT_LIMIT)}
+                  onClick={() => {
+                    if (micActive) dictation.stop();
+                    else { inputRef.current?.blur(); dictation.start(); }
+                  }}>
+                  {micActive ? <Square aria-hidden="true" /> : <Mic aria-hidden="true" />}
+                </button> : null}
+                <button type="submit" aria-label={`Send to ${speakerName}`} disabled={micActive || waiting || !draft.trim()}>
                   <ArrowRight aria-hidden="true" />
                 </button>
               </div>
+              {micActive || micNote ? <p className="z-notice" role="status">{micStage === 'starting' ? 'Opening browser dictation…' : micStage === 'listening' ? 'Listening… tap again to finish.' : micStage === 'finishing' ? 'Finishing dictation…' : micNote}</p> : null}
               {dialogue ? <p className="z-notice">Private text test · {dialogue.label}{dialogue.id === 'pratt' ? ' receives this exchange.' : ' runs on this Mac.'}</p> : null}
               {waiting || notice ? <p className="z-notice" role="status">{notice || (pendingSpeaker ? `${pendingSpeaker} is listening…` : 'Waiting for a pause…')}</p> : null}
               {sound && lightVoiceStatus === 'loading' ? (

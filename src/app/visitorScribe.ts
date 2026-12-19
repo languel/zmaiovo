@@ -1,7 +1,7 @@
 export const SCRIBE_ID = 'narrator';
 
 export const VISITOR_HELP = [
-  { title: 'Talk', text: 'Tap a villager to pick who to talk to, then tap the speech bubble to write. You can also choose a name under Talk to. Choose The Scribe to ask about the village or the controls.' },
+  { title: 'Talk', text: 'Tap a villager to pick who to talk to, then tap the speech bubble to write. Tap the mic to dictate a draft where your browser supports it, or tap the field to type. Choose The Scribe to ask about the village or the controls.' },
   { title: 'Listen', text: 'By default you hear the whole village, one conversation at a time. Hold a villager to follow; drag or pinch to stop.' },
   { title: 'Read', text: 'Tap the stitched cross to show or hide the Loom. It keeps the Scribe’s telling and every conversation from your visit.' },
   { title: 'Spectate', text: 'Tap the corner glyph to give the map the whole screen. Tap it again to bring back the story.' },
@@ -12,6 +12,9 @@ export function answerVisitorScribe(question: string, wholeVillage = true): stri
   const text = question.toLowerCase().replace(/[’']/g, '');
   if (/\b(?:loom|transcript|conversation history|read (?:it|the story|our conversation))\b/.test(text)) {
     return 'Open the Loom with the stitched cross at the top, Traveler. I weave what the villagers say, what you ask, and what I tell, in the order it happens. The cloth is for this visit.';
+  }
+  if (/\b(?:dictat(?:e|ion)|microphone|mic|voice input)\b/.test(text)) {
+    return 'Open the speech bubble and tap the little microphone, if your browser offers one. I’ll wait while you speak. Check the words before you send them, or tap the field to write.';
   }
   if (/\b(?:sound|audio|volume|mute|unmute|light voice|voices?|silent|cant hear|cannot hear)\b/.test(text)) {
     return 'See the speaker at the top? Touch it to let the village sound through or quiet it again. On your first visit, the voices can take a moment to arrive.';
