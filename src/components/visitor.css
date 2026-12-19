@@ -25,8 +25,8 @@
 .z-header nav { display: flex; align-items: center; gap: clamp(.3rem, 1.45vw, 1.35rem); font-size: clamp(.95rem, 1.75vw, 1.18rem); }
 .z-header button { min-height: 44px; padding: 0 .32rem; }
 .z-header button[aria-current] { text-decoration: underline; text-decoration-color: var(--z-red); text-underline-offset: .36em; }
-.z-header .z-audio { color: var(--z-red); min-width: 38px; display: grid; place-items: center; }
-.z-audio svg, .z-primary svg, .z-input svg, .z-return svg { width: 1.14rem; height: 1.14rem; }
+.z-header .z-audio, .z-header .z-help-toggle { color: var(--z-red); width: 44px; display: grid; place-items: center; }
+.z-audio svg, .z-help-toggle svg, .z-primary svg, .z-input svg, .z-return svg { width: 1.14rem; height: 1.14rem; }
 .z-world { position: relative; border-block: 3px double var(--z-red); }
 .z-map { position: relative; height: clamp(310px, calc(100svh - 275px), 790px); }
 .z-map[hidden] { display: none; }
@@ -74,8 +74,10 @@
   .z-recent:has(.z-recent-empty) { display: none; }
 }
 @media (max-width: 340px) {
-  .z-header h1 { font-size: 1.72rem; }
-  .z-header nav { font-size: .85rem; }
+  .z-header { gap: .14rem; padding-inline: 0; }
+  .z-header h1 { font-size: 1.53rem; }
+  .z-header nav { font-size: .83rem; }
+  .z-header nav button { padding-inline: .2rem; }
 }
 
 /* The map owns gestures that start on its drawing, not swipes on the rest of the cloth. */
@@ -87,15 +89,18 @@
   user-select: none;
 }
 
-.z-map-guide {
-  position: absolute; right: .55rem; bottom: .55rem; pointer-events: none;
-  padding: .28rem .5rem; color: var(--z-red); background: var(--z-paper, #fff4dd);
-  border: 1px dashed currentColor; font: 600 .72rem/1.3 system-ui, sans-serif;
-}
-
 .z-entry-paper .z-entry-voice { margin-top: .75rem; color: var(--z-red); font: 700 .72rem/1.4 system-ui, sans-serif; letter-spacing: .1em; text-transform: uppercase; }
 .z-entry-paper .z-prologue { white-space: pre-line; text-align: left; margin-top: .36rem; font-size: clamp(.83rem, 3.4vw, .98rem); line-height: 1.35; }
 .z-entry { overflow: auto; }
 .z-entry-paper { margin-block: auto; }
 .z-utterance { white-space: pre-line; }
 .z-narration .z-utterance { color: var(--z-muted); font-style: italic; }
+
+.z-help { margin: auto; width: min(26rem, calc(100% - 1.75rem)); max-height: 85svh; background: #f4e9d6; color: var(--z-ink); border: 4px double var(--z-red); }
+.z-help::backdrop { background: #402b24a6; }
+.z-help-paper { padding: clamp(1rem, 6vw, 1.65rem); }
+.z-help h2 { font-size: clamp(1.55rem, 6vw, 2rem); font-weight: 700; line-height: 1.1; }
+.z-help dl { margin-top: .9rem; }
+.z-help dl > div { margin-top: .7rem; }
+.z-help dt { color: var(--z-red); font-weight: 700; }
+.z-help dd { line-height: 1.35; }

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { ArrowRight, Volume2, VolumeX } from 'lucide-react';
+import { ArrowRight, CircleHelp, Volume2, VolumeX } from 'lucide-react';
 import { getAudioContext } from '../ai/audioPipeline';
 import { brainRouter } from '../ai/brainRouter';
 import { phononEngine } from '../ai/phononEngine';
@@ -77,6 +77,7 @@ export default function VisitorApp() {
   const castIds = useMemo(() => new Set(names.keys()), [names]);
   const speakerName = names.get(speakerId) ?? 'the village';
   const fingerprint = useRef('');
+  const help = useRef<HTMLDialogElement>(null);
   const submitting = useRef(false);
   const welcomePending = useRef(false);
   const audioChoiceEpoch = useRef(0);
@@ -229,6 +230,9 @@ export default function VisitorApp() {
             <button type="button" className="z-audio" aria-label={sound ? 'Turn sound off' : 'Turn sound on'} aria-pressed={sound} onClick={() => entered ? setPlayback(!sound, !welcomeSpoken.current) : enter(true)}>
               {sound ? <Volume2 aria-hidden="true" /> : <VolumeX aria-hidden="true" />}
             </button>
+            <button type="button" className="z-help-toggle" aria-label="Help" aria-haspopup="dialog" onClick={() => help.current?.showModal()}>
+              <CircleHelp aria-hidden="true" />
+            </button>
           </nav>
         </header>
         <main className="z-world" aria-label={view === 'village' ? 'Zmeyovo village' : 'The Loom'}>
@@ -254,7 +258,7 @@ export default function VisitorApp() {
               <div className="z-loom-head">
                 <span className="z-flower" aria-hidden="true">✣</span>
                 <h2>The Loom</h2>
-                <p>The Scribe, the villagers, and you. Every conversation in order.</p>
+                <p>The Scribe, the villagers, and you.</p>
               </div>
               {story.length ? (
                 <ol className="z-thread">
@@ -304,6 +308,20 @@ export default function VisitorApp() {
             </aside> : null}
           </div>
         ) : null}
+        <dialog ref={help} className="z-help" aria-labelledby="z-help-title" onClick={(event) => {
+          if (event.target === event.currentTarget) event.currentTarget.close();
+        }}>
+          <section className="z-help-paper">
+            <span className="z-flower" aria-hidden="true">✣</span>
+            <h2 id="z-help-title">Visiting Zmaiovo</h2>
+            <dl>
+              <div><dt>Talk</dt><dd>Tap a villager, or choose a name under Talk to.</dd></div>
+              <div><dt>Listen</dt><dd>Press and hold a villager to follow and overhear them. Drag or pinch to take the camera back.</dd></div>
+              <div><dt>Read</dt><dd>The Loom keeps the Scribe’s telling and every conversation from your visit.</dd></div>
+            </dl>
+            <form method="dialog"><button autoFocus className="z-primary" type="submit">Close</button></form>
+          </section>
+        </dialog>
         {import.meta.env.DEV && entered ? <OpenAILiveDemo sim={sim} onBrainSettings={updateSettings} /> : null}
       </div>
     </div>

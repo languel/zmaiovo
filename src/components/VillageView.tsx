@@ -2580,11 +2580,6 @@ export const VillageView: React.FC<VillageViewProps> = ({
           onWheel={handleWheel}
           className="pixel-canvas h-full w-full cursor-grab active:cursor-grabbing touch-none"
         />
-        {visitorView ? (
-          <div className="z-map-guide" role="status">
-            {followSelected ? `Following ${selectedCfg?.name ?? 'villager'} · drag to stop` : 'Tap to talk · hold to follow & listen'}
-          </div>
-        ) : null}
 
         {quickSay
           ? createPortal(
