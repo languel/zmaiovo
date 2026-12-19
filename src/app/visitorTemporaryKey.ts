@@ -6,6 +6,47 @@ export const TEMPORARY_KEY_MS = 20 * 60_000;
 const MAX_MESSAGES = 24;
 const MAX_JSON = 48 * 1024;
 const MAX_REQUESTS = 12;
+const LIQUID_FREE_MODEL = 'liquid/lfm-3-1.7b:free';
+
+const PROBLEMS = {
+  expired: 'Key expired. Add it again in Settings.',
+  invalid: 'OpenRouter rejected the key. Check it and try again.',
+  credits: 'OpenRouter reports a credit or key limit.',
+  blocked: 'OpenRouter blocked this request. Check key and account settings.',
+  missing: 'Model unavailable. Choose another model.',
+  rate: 'Rate limited. Wait or try a different free model.',
+  busy: 'An OpenRouter request is already running.',
+  timeout: 'OpenRouter timed out. Try again or switch models.',
+  network: 'Couldn’t reach OpenRouter from this browser.',
+  provider: 'OpenRouter couldn’t serve this model. Try another.',
+  rejected: 'OpenRouter rejected the request. Try another model.',
+  empty: 'Model returned no text. Try another model.',
+  length: 'Model ran out of room before replying. Try another model.',
+  large: 'This exchange is too large for the test connection.',
+  cancelled: 'OpenRouter request cancelled.',
+} as const;
+
+class OpenRouterProblem extends Error {
+  constructor(public readonly code: keyof typeof PROBLEMS) { super(PROBLEMS[code]); }
+}
+
+export const openRouterProblemMessage = (error: unknown): string | undefined =>
+  error instanceof OpenRouterProblem ? error.message : undefined;
+
+function statusProblem(status: unknown) {
+  switch (status) {
+    case 401: return new OpenRouterProblem('invalid');
+    case 402: return new OpenRouterProblem('credits');
+    case 403: return new OpenRouterProblem('blocked');
+    case 404: return new OpenRouterProblem('missing');
+    case 429: return new OpenRouterProblem('rate');
+    case 408: return new OpenRouterProblem('timeout');
+    case 502:
+    case 503:
+    case 504: return new OpenRouterProblem('provider');
+    default: return new OpenRouterProblem('rejected');
+  }
+}
 
 export function canAcceptTemporaryKey(page: Window, browser: Navigator) {
   try {
@@ -21,7 +62,7 @@ export function createTemporaryKeySession(
   allowed: () => boolean,
   fetchText: typeof fetch = (...args) => fetch(...args),
 ) {
-  let active: { key: string; model: string; expires: number; used: number; stop: AbortController } | undefined;
+  let active: { key: string; model: string; expires: number; used: number; busy: boolean; stop: AbortController } | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const clear = () => {
     clearTimeout(timer);
@@ -36,22 +77,30 @@ export function createTemporaryKeySession(
     const session = active;
     if (!allowed() || !session || session.expires <= Date.now() || session.used >= MAX_REQUESTS) {
       clear();
-      throw new Error('The temporary OpenRouter key is no longer active.');
+      throw new OpenRouterProblem('expired');
     }
+    if (session.busy) throw new OpenRouterProblem('busy');
     const body = JSON.stringify({
       model: session.model,
       messages: messages.slice(-MAX_MESSAGES),
-      max_tokens: Math.max(32, Math.min(256, options.maxTokens)),
+      // This free Liquid route counts thinking toward the same cap and rejects
+      // disabling reasoning. Leave room for the spoken reply; do not raise the
+      // ceiling on manually selected (potentially paid) models.
+      max_tokens: session.model === LIQUID_FREE_MODEL
+        ? 1024
+        : Math.max(32, Math.min(256, options.maxTokens)),
       temperature: options.temperature,
       stream: false,
     });
-    if (body.length > MAX_JSON) throw new Error('The exchange is too large.');
+    if (body.length > MAX_JSON) throw new OpenRouterProblem('large');
     session.used += 1;
+    session.busy = true;
     const started = performance.now();
     const timeout = new AbortController();
     const onClear = () => timeout.abort();
     session.stop.signal.addEventListener('abort', onClear, { once: true });
-    const deadline = setTimeout(onClear, 30_000);
+    let timedOut = false;
+    const deadline = setTimeout(() => { timedOut = true; onClear(); }, 30_000);
     try {
       const response = await fetchText(OPENROUTER_CHAT, {
         method: 'POST',
@@ -66,17 +115,26 @@ export function createTemporaryKeySession(
       if (!response.ok) {
         void response.body?.cancel().catch(() => {});
         if (response.status === 401) clear();
-        throw new Error('OpenRouter rejected the exchange.');
+        throw statusProblem(response.status);
       }
       const payload = await response.json();
-      const text: unknown = payload?.choices?.[0]?.message?.content;
-      if (active !== session || timeout.signal.aborted || typeof text !== 'string' || !text.trim()) throw new Error('No usable OpenRouter reply.');
+      if (active !== session || timeout.signal.aborted) throw new OpenRouterProblem('cancelled');
+      const choice = payload?.choices?.[0];
+      if (payload?.error || choice?.error) throw statusProblem(payload?.error?.code ?? choice?.error?.code);
+      const text: unknown = choice?.message?.content;
+      if (typeof text !== 'string' || !text.trim()) {
+        throw new OpenRouterProblem(choice?.finish_reason === 'length' ? 'length' : 'empty');
+      }
       return { text: text.trim().slice(0, 12000), durationMs: Math.round(performance.now() - started) };
-    } catch {
-      // Never surface an upstream body, header, exception, or credential to the app log.
-      throw new Error('Temporary OpenRouter reply was unavailable.');
+    } catch (error) {
+      // Only our predefined messages leave this boundary. Never expose a response body,
+      // headers, exception detail, or any user-supplied credentials.
+      if (timedOut) throw new OpenRouterProblem('timeout');
+      if (error instanceof OpenRouterProblem) throw error;
+      throw new OpenRouterProblem(timeout.signal.aborted ? 'cancelled' : 'network');
     } finally {
       clearTimeout(deadline);
+      session.busy = false;
       session.stop.signal.removeEventListener('abort', onClear);
       if (active === session && session.used >= MAX_REQUESTS) clear();
     }
@@ -85,18 +143,20 @@ export function createTemporaryKeySession(
     use(key: string, model: string) {
       if (!allowed() || !/^sk-or-v1-[A-Za-z0-9_-]{20,160}$/.test(key) || !isOpenRouterModelId(model)) return false;
       clear();
-      active = { key, model, expires: Date.now() + TEMPORARY_KEY_MS, used: 0, stop: new AbortController() };
+      active = { key, model, expires: Date.now() + TEMPORARY_KEY_MS, used: 0, busy: false, stop: new AbortController() };
       timer = setTimeout(clear, TEMPORARY_KEY_MS);
       show(model);
       return true;
     },
     selectModel(model: string) {
-      if (!active || !allowed() || active.expires <= Date.now() || active.used >= MAX_REQUESTS ||
+      if (!active || active.busy || !allowed() || active.expires <= Date.now() || active.used >= MAX_REQUESTS ||
           !isOpenRouterModelId(model)) return false;
       active.model = model;
       show(model);
       return true;
     },
+    test: () => settings([{ role: 'user', content: 'This is a connection check. Reply in English with just this word: Ready.' }],
+      { maxTokens: 125, temperature: 0.3 }),
     clear,
     settings,
   };

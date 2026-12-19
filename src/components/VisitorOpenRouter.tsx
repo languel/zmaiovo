@@ -1,7 +1,7 @@
 import { useEffect, useState, type RefObject } from 'react';
 import { ChevronDown, Star } from 'lucide-react';
 import { fetchFreeTextModels, isOpenRouterModelId, readOpenRouterFavorites, saveOpenRouterFavorites, toggleOpenRouterFavorite, type OpenRouterModel } from '../app/openRouterModels';
-import type { createTemporaryKeySession } from '../app/visitorTemporaryKey';
+import { openRouterProblemMessage, type createTemporaryKeySession } from '../app/visitorTemporaryKey';
 
 const MANUAL = '__manual__';
 
@@ -21,6 +21,7 @@ export default function VisitorOpenRouter({ model, allowed, waiting, input, sess
   const [favorites, setFavorites] = useState(readOpenRouterFavorites);
   const [manual, setManual] = useState(false);
   const [note, setNote] = useState('');
+  const [testing, setTesting] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -51,11 +52,25 @@ export default function VisitorOpenRouter({ model, allowed, waiting, input, sess
     setNote(ok ? '' : model ? 'Select a model ID.' : 'Enter an OpenRouter key and choose a model.');
   }
 
+  async function testModel() {
+    if (!model || selected.trim() !== model || testing || waiting) return;
+    setTesting(true);
+    setNote('');
+    try {
+      const result = await session.test();
+      setNote(`Test passed · ${(result.durationMs / 1000).toFixed(1)}s`);
+    } catch (error) {
+      setNote(openRouterProblemMessage(error) ?? 'Test failed. Try again.');
+    } finally {
+      setTesting(false);
+    }
+  }
+
   return <>
     <label className="z-temp-field" htmlFor="z-router-model">Model</label>
     <div className="z-router-row">
       <div className="z-speaker-picker">
-        <select id="z-router-model" value={choosingManually ? MANUAL : selected} disabled={waiting} onChange={(event) => {
+        <select id="z-router-model" value={choosingManually ? MANUAL : selected} disabled={waiting || testing} onChange={(event) => {
           const value = event.target.value;
           setManual(value === MANUAL);
           choose(value === MANUAL ? '' : value);
@@ -83,21 +98,22 @@ export default function VisitorOpenRouter({ model, allowed, waiting, input, sess
     </div>
     {choosingManually ? <label className="z-temp-field" htmlFor="z-temporary-model">
       Model ID
-      <input id="z-temporary-model" type="text" value={selected} placeholder="provider/model" autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={165} disabled={waiting} onChange={(event) => choose(event.target.value)} />
+      <input id="z-temporary-model" type="text" value={selected} placeholder="provider/model" autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={165} disabled={waiting || testing} onChange={(event) => choose(event.target.value)} />
     </label> : null}
     {failed ? <p className="z-notice" role="status">Free list unavailable. <button type="button" className="underline" onClick={() => setRefresh((previous) => previous + 1)}>Retry</button></p> : null}
     {!failed && !loading && !catalog.length ? <p className="z-notice" role="status">No free text models listed.</p> : null}
     {valid && !isListed ? <p className="z-notice">Not on the current free list. Check pricing before use.</p> : null}
     {!allowed ? <p className="z-notice" role="status">Use a normal browser tab to enter a key.</p> :
       model ? <div className="z-router-active">
-        <p className="z-notice">Active: {model}</p>
-        {selected.trim() !== model ? <button type="button" className="z-brain-action" disabled={!valid || waiting} onClick={apply}>Use model</button> : null}
-        <button type="button" className="z-brain-action" onClick={() => { session.clear(); setNote('Key cleared.'); }}>Forget key</button>
+        <p className="z-notice">Selected: {model}</p>
+        {selected.trim() !== model ? <button type="button" className="z-brain-action" disabled={!valid || waiting || testing} onClick={apply}>Use model</button> :
+          <button type="button" className="z-brain-action" disabled={waiting || testing} title="Send one test request, without story text" onClick={testModel}>{testing ? 'Testing…' : 'Test'}</button>}
+        <button type="button" className="z-brain-action" disabled={testing} onClick={() => { session.clear(); setNote('Key cleared.'); }}>Forget key</button>
       </div> : <>
         <label className="z-temp-field" htmlFor="z-temporary-key">API key · this tab only
           <input id="z-temporary-key" ref={input} type="password" autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={170} />
         </label>
-        <button type="button" className="z-brain-action" disabled={!valid || waiting} onClick={apply}>Use key for this visit</button>
+        <button type="button" className="z-brain-action" disabled={!valid || waiting || testing} onClick={apply}>Use key for this visit</button>
       </>}
     {note ? <p className="z-notice" role="status">{note}</p> : null}
   </>;

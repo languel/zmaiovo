@@ -11,7 +11,7 @@ import { createBrowserSimulation } from '../app/browserSimulation';
 import { startMusicEar } from '../app/musicEar';
 import { startSimulationDriver } from '../app/simulationDriver';
 import { createVisitorAudioHandoff, visitorBrowserAudioSession } from '../app/visitorAudioHandoff';
-import { canAcceptTemporaryKey, createTemporaryKeySession } from '../app/visitorTemporaryKey';
+import { canAcceptTemporaryKey, createTemporaryKeySession, openRouterProblemMessage } from '../app/visitorTemporaryKey';
 import { useVisitorLocalBrains } from '../app/useVisitorLocalBrains';
 import { appleMobile, BRAIN_LABELS, LIQUID_SMALL_MODEL, observedBrain, OMNI_MODEL, replyBrainSettings, type BrainLane, type VisitorBrain } from '../app/visitorBrain';
 import { appendDictation, createDictation, dictationConstructor, DRAFT_LIMIT, type DictationStage } from '../app/visitorDictation';
@@ -496,8 +496,8 @@ export default function VisitorApp() {
           const name = source === 'openrouter-session' && lane.model ? lane.model : source ? BRAIN_LABELS[source] : 'Unverified source';
           const elapsed = Math.max(0, Math.round((performance.now() - started) / 100) / 10);
           setLastReply(`Last reply: ${name} · ${elapsed}s${sound ? ' with audio' : ''}`);
-        } catch {
-          setNotice('No reply. Try again or change brains in Settings.');
+        } catch (error) {
+          setNotice(openRouterProblemMessage(error) ?? 'No reply. Try again or change brains in Settings.');
           setDraft((current) => current || originalDraft);
         }
       });
@@ -756,7 +756,7 @@ export default function VisitorApp() {
               {brain === 'liquid-small' ? <p>About 300 MB. Runs on this device.</p> : null}
               {brain === 'ollama' ? <p>Replies stay on this Mac.</p> : null}
               {brain === 'chatgpt' ? <p>OpenAI receives text only, not microphone audio.</p> : null}
-              {brain === 'openrouter-session' ? <p>OpenRouter receives your exchange. Use a spend-limited key. Only favorites are saved; the key expires when you leave, after 20 minutes, or after 12 requests.</p> : null}
+              {brain === 'openrouter-session' ? <p>Test sends one sample request, not your story. Use a spend-limited key. Only favorites are saved; the key expires when you leave, after 20 minutes, or after 12 requests.</p> : null}
             </details> : null}
           </section>
         </dialog>

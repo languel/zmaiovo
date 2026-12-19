@@ -22,7 +22,7 @@ describe('temporary OpenRouter key', () => {
     expect(init?.body).not.toContain(testKey);
     expect(JSON.parse(String(init?.body))).toMatchObject({ messages, model: 'author/explicit-model' });
     lease.clear();
-    await expect(lease.settings(messages, request)).rejects.toThrow(/no longer active/);
+    await expect(lease.settings(messages, request)).rejects.toThrow(/Key expired/);
     expect(upstream).toHaveBeenCalledOnce();
     expect(show).toHaveBeenLastCalledWith(null);
   });
@@ -40,7 +40,7 @@ describe('temporary OpenRouter key', () => {
     expect(show).toHaveBeenLastCalledWith(null);
     expect(lease.use(testKey, 'author/model')).toBe(true);
     allowed.mockReturnValue(false);
-    await expect(lease.settings(messages, request)).rejects.toThrow(/no longer active/);
+    await expect(lease.settings(messages, request)).rejects.toThrow(/Key expired/);
     expect(show).toHaveBeenLastCalledWith(null);
     expect(network).not.toHaveBeenCalled();
   });
@@ -70,12 +70,53 @@ describe('temporary OpenRouter key', () => {
     const show = vi.fn();
     const lease = createTemporaryKeySession(show, () => true, upstream);
     expect(lease.use(testKey, 'author/model')).toBe(true);
-    await expect(lease.settings(messages, request)).rejects.toThrow('Temporary OpenRouter reply was unavailable.');
+    await expect(lease.settings(messages, request)).rejects.toThrow('OpenRouter rejected the key. Check it and try again.');
     expect(show).toHaveBeenLastCalledWith(null);
     expect(lease.use(testKey, 'author/model')).toBe(true);
     const inFlight = lease.settings(messages, request);
     lease.clear();
-    await expect(inFlight).rejects.toThrow('Temporary OpenRouter reply was unavailable.');
+    await expect(inFlight).rejects.toThrow('OpenRouter request cancelled.');
     expect(show).toHaveBeenLastCalledWith(null);
+  });
+
+  it('tests the chosen model without forwarding story text or logging the upstream body', async () => {
+    const network = vi.fn<typeof fetch>().mockResolvedValueOnce(reply())
+      .mockResolvedValueOnce(new Response(testKey, { status: 429 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ choices: [{ finish_reason: 'length', message: { content: '', reasoning: testKey } }] })))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ error: { code: 503, message: testKey } })));
+    const lease = createTemporaryKeySession(vi.fn(), () => true, network);
+    expect(lease.use(testKey, 'a/free:free')).toBe(true);
+    expect((await lease.test()).text).toBe('A banner.');
+    expect(JSON.parse(String(network.mock.calls[0][1]?.body))).toMatchObject({
+      model: 'a/free:free', messages: [{ role: 'user', content: expect.stringContaining('connection check') }],
+    });
+    expect(network.mock.calls[0][1]?.body).not.toContain(testKey);
+    expect(network.mock.calls[0][1]?.body).not.toContain(messages[0].content);
+    await expect(lease.test()).rejects.toThrow(/^Rate limited/);
+    await expect(lease.test()).rejects.toThrow(/^Model ran out of room/);
+    await expect(lease.test()).rejects.toThrow(/^OpenRouter couldn’t serve/);
+  });
+
+  it('does not start a parallel completion during a test', async () => {
+    let resolve!: (r: Response) => void;
+    const network = vi.fn<typeof fetch>().mockImplementation(() => new Promise((done) => { resolve = done; }));
+    const lease = createTemporaryKeySession(vi.fn(), () => true, network);
+    expect(lease.use(testKey, 'a/free:free')).toBe(true);
+    const testing = lease.test();
+    await expect(lease.settings(messages, request)).rejects.toThrow(/already running/);
+    expect(network).toHaveBeenCalledOnce();
+    resolve(reply());
+    await testing;
+  });
+
+  it('allows measured reasoning headroom for the tested free Liquid model only', async () => {
+    const network = vi.fn<typeof fetch>().mockImplementation(async () => reply());
+    const lease = createTemporaryKeySession(vi.fn(), () => true, network);
+    expect(lease.use(testKey, 'liquid/lfm-3-1.7b:free')).toBe(true);
+    await lease.settings(messages, request);
+    expect(JSON.parse(String(network.mock.calls[0][1]?.body)).max_tokens).toBe(1024);
+    expect(lease.selectModel('liquid/lfm-3-1.7b')).toBe(true);
+    await lease.settings(messages, { ...request, maxTokens: 900 });
+    expect(JSON.parse(String(network.mock.calls[1][1]?.body)).max_tokens).toBe(256);
   });
 });
