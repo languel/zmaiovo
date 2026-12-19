@@ -613,6 +613,7 @@ class BrainRouter {
             });
             const rawCleanText = parseDialogueAndNarration(res.text, villager.name).display;
             const repeated = isTextTooSimilar(rawCleanText, avoidLines, 0.58);
+            const source = repeated ? 'story-sim' as const : 'lfm3-omni' as const;
             const cleanText = repeated
               ? synthesizeStorySimReply(villager, partnerName, history, avoidLines, world, greetings)
               : rawCleanText;
@@ -624,7 +625,7 @@ class BrainRouter {
             this.log({
               channel: 'lfm3-omni',
               level: 'success',
-              title: `${villager.name} → ${partnerName} (Omni Brain${wantVoice ? '+Voice' : ''})`,
+              title: `${villager.name} → ${partnerName} (${repeated ? 'Story Sim repeat fallback' : wantVoice ? 'Omni Brain+Voice' : 'Omni Brain'})`,
               detail: cleanText,
               durationMs: res.durationMs,
               tokensPerSec: res.tokensPerSec,
@@ -633,7 +634,7 @@ class BrainRouter {
             // Commit/render final text into the conversation log BEFORE starting voice playback.
             await params.onBeforeSpeak?.({
               text: cleanText,
-              source: 'lfm3-omni',
+              source,
               durationMs: res.durationMs,
             });
 
@@ -698,7 +699,7 @@ class BrainRouter {
 
             return {
               text: cleanText,
-              source: 'lfm3-omni' as const,
+              source,
               durationMs: res.durationMs,
               audioHandled: playedBuffered,
             };
