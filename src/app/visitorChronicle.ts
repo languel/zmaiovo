@@ -4,7 +4,7 @@ import type { ChatMessage, Conversation } from '../engine/types';
 export const VISITOR_PROLOGUE = [
   'Traveler, welcome to Zmaiovo. The well has run dry.',
   'A lamia lies coiled around the stones. She’ll let no water rise until the village brings her a sacrifice. No one here agrees on what to give.',
-  'Ask someone what they’ve heard, or follow a villager and listen for yourself. I’m the Scribe. Choose my name under Talk to if you lose your way.',
+  'Ask someone what they’ve heard, or follow a villager and listen for yourself. I’m the Scribe. Talk to me if you lose your way.',
 ].join('\n\n');
 
 export interface ChronicleLine {

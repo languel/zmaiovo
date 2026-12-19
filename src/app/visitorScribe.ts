@@ -31,7 +31,7 @@ export function answerVisitorScribe(question: string, wholeVillage = true): stri
     return 'Tap a villager or choose a name under Talk to, then write what you want to say. Choose The Scribe to send your words to me. You can also begin a message with @scribe.';
   }
   if (/\b(?:who are you|what are you|whats your name|introduce yourself)\b/.test(text)) {
-    return 'I’m the Scribe. I keep the story of this village, stitch by stitch. Choose my name under Talk to whenever you need me.';
+    return 'I’m the Scribe. I keep the story of this village, stitch by stitch. Talk to me whenever you need me.';
   }
   return undefined;
 }
