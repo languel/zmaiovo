@@ -111,6 +111,8 @@ interface VillageViewProps {
   onUpdateAesthetic?: (next: AestheticSettings) => void;
   sidebarOpen?: boolean;
   initialSpeakerId?: string;
+  visitorSpeakerId?: string;
+  onVisitorSpeakerChange?: (id: string) => void;
   /** Presentation mode leaves just the stitched world and speech, without studio controls. */
   visitorView?: boolean;
   /**
@@ -469,6 +471,8 @@ export const VillageView: React.FC<VillageViewProps> = ({
   onUpdateAesthetic,
   sidebarOpen: sidebarOpenProp,
   initialSpeakerId,
+  visitorSpeakerId,
+  onVisitorSpeakerChange,
   visitorView = false,
   sidebarSwap,
   onAskSpinner,
@@ -495,7 +499,12 @@ export const VillageView: React.FC<VillageViewProps> = ({
   );
   const composerRef = useRef<HTMLDivElement | null>(null);
   const lastRangeRef = useRef<Range | null>(null);
-  const [selectedId, setSelectedId] = useState<string>(() => villagers.find((v) => v.id === initialSpeakerId)?.id ?? villagers[0]?.id ?? 'narrator');
+  const [studioSelectedId, setStudioSelectedId] = useState<string>(() => villagers.find((v) => v.id === initialSpeakerId)?.id ?? villagers[0]?.id ?? 'narrator');
+  const selectedId = visitorSpeakerId ?? studioSelectedId;
+  const setSelectedId = useCallback((id: string) => {
+    if (onVisitorSpeakerChange) onVisitorSpeakerChange(id);
+    else setStudioSelectedId(id);
+  }, [onVisitorSpeakerChange]);
   const [tick, setTick] = useState(0);
   const [showPaths, setShowPaths] = useState(false);
   const [showLabels, setShowLabels] = useState(false);
@@ -531,7 +540,12 @@ export const VillageView: React.FC<VillageViewProps> = ({
   const [rosterCollapsed, setRosterCollapsed] = useState(false);
   const [detailCollapsed, setDetailCollapsed] = useState(false);
   const [scriptCollapsed, setScriptCollapsed] = useState(false);
-  const [followSelected, setFollowSelected] = useState(false);
+  const [followedId, setFollowedId] = useState<string | null>(null);
+  const followSelected = visitorView ? followedId === selectedId : followedId !== null;
+  useEffect(() => {
+    if (visitorView && followedId && followedId !== selectedId) setFollowedId(null);
+  }, [visitorView, followedId, selectedId]);
+  const setFollowSelected = (on: boolean, id = selectedId) => setFollowedId(on ? id : null);
   const [confirmReset, setConfirmReset] = useState(false);
   // Story mode: the director camera follows the story until the viewer takes over.
   const [storyMode, setStoryModeState] = useState(() => {
@@ -647,7 +661,7 @@ export const VillageView: React.FC<VillageViewProps> = ({
     if (selectedId !== 'narrator' && !villagers.some((v) => v.id === selectedId) && villagers[0]) {
       setSelectedId(villagers[0].id);
     }
-  }, [villagers, selectedId]);
+  }, [villagers, selectedId, setSelectedId]);
 
   useEffect(() => {
     const unsub = sim.subscribe(() => setTick((t) => t + 1));
@@ -1364,8 +1378,39 @@ export const VillageView: React.FC<VillageViewProps> = ({
     return { wx, wy };
   };
 
+  const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pressedVillager = useRef<string | null>(null);
+  const clearHold = () => {
+    if (holdTimer.current !== null) clearTimeout(holdTimer.current);
+    holdTimer.current = null;
+  };
+  useEffect(() => () => {
+    if (holdTimer.current !== null) clearTimeout(holdTimer.current);
+  }, []);
+  const villagerAt = (x: number, y: number) => {
+    const { wx, wy } = screenToWorld(x, y);
+    let best = 1.1;
+    let hit: VillagerRuntime | null = null;
+    for (const rt of sim.runtimes.values()) {
+      const d = Math.hypot(rt.x + 0.5 - wx / sim.map.tileDim, rt.y + 0.5 - wy / sim.map.tileDim);
+      if (d < best) { best = d; hit = rt; }
+    }
+    return hit;
+  };
   const beginMapDrag = (x: number, y: number) => {
+    clearHold();
     dragRef.current = { active: true, moved: false, lastX: x, lastY: y };
+    pressedVillager.current = visitorView ? villagerAt(x, y)?.id ?? null : null;
+    const id = pressedVillager.current;
+    if (id) {
+      holdTimer.current = setTimeout(() => {
+        holdTimer.current = null;
+        // Consume the gesture, so release cannot also send the traveler to the ground.
+        dragRef.current.active = false;
+        if (selectedId === id && followSelected) setFollowSelected(false);
+        else focusCharacter(id);
+      }, 500);
+    }
   };
 
   const moveMapDrag = (x: number, y: number) => {
@@ -1378,6 +1423,7 @@ export const VillageView: React.FC<VillageViewProps> = ({
       // short steps still crosses the threshold without turning into a character tap.
       if (Math.hypot(dx, dy) < 4) return;
       drag.moved = true;
+      clearHold();
       setFollowSelected(false);
       takeOver();
     }
@@ -1390,6 +1436,7 @@ export const VillageView: React.FC<VillageViewProps> = ({
   };
 
   const cancelMapDrag = () => {
+    clearHold();
     dragRef.current.active = false;
   };
 
@@ -1404,22 +1451,13 @@ export const VillageView: React.FC<VillageViewProps> = ({
     const tileX = wx / sim.map.tileDim;
     const tileY = wy / sim.map.tileDim;
 
-    // Hit-test villagers first
-    let clickedVillager: VillagerRuntime | null = null;
-    let bestDist = 1.1;
-    for (const rt of sim.runtimes.values()) {
-      const d = Math.hypot(rt.x + 0.5 - tileX, rt.y + 0.5 - tileY);
-      if (d < bestDist) {
-        bestDist = d;
-        clickedVillager = rt;
-      }
-    }
-
-    if (clickedVillager) {
-      setSelectedId(clickedVillager.id);
+    const clickedId = pressedVillager.current ?? villagerAt(x, y)?.id;
+    if (clickedId) {
+      if (visitorView && selectedId !== clickedId) setFollowSelected(false);
+      setSelectedId(clickedId);
       // In story mode, picking someone makes their thread the plotline the camera follows.
       if (storyRef.current) {
-        sim.setFocalWorldline(clickedVillager.id);
+        sim.setFocalWorldline(clickedId);
         setTick((t) => t + 1);
       }
     } else {
@@ -1580,7 +1618,7 @@ export const VillageView: React.FC<VillageViewProps> = ({
     const cam = cameraRef.current;
     takeOver();
     setSelectedId(id);
-    setFollowSelected(true);
+    setFollowSelected(true, id);
     cam.anchor = null;
     cam.glide = null;
     cam.targetZoom = Math.max(cam.targetZoom, 2.1);
@@ -1621,7 +1659,7 @@ export const VillageView: React.FC<VillageViewProps> = ({
       const zoom = cmd.zoom === 'whole' ? minZoom() : typeof cmd.zoom === 'number' ? Math.max(minZoom(), Math.min(3.5, cmd.zoom)) : undefined;
       if (cmd.follow) {
         setSelectedId(cmd.follow);
-        setFollowSelected(true);
+        setFollowSelected(true, cmd.follow);
         cam.glide = null;
         const rt = sim.runtimes.get(cmd.follow);
         if (rt && cmd.move === 'cut') {
@@ -2395,7 +2433,7 @@ export const VillageView: React.FC<VillageViewProps> = ({
               dimOff
               onClick={() => {
                 takeOver();
-                setFollowSelected((f) => !f);
+                setFollowSelected(!followSelected);
                 centerOnSelected();
               }}
             />
@@ -2532,10 +2570,16 @@ export const VillageView: React.FC<VillageViewProps> = ({
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerCancel}
           onLostPointerCapture={handlePointerCancel}
-          onDoubleClick={handleDoubleClick}
+          onDoubleClick={visitorView ? undefined : handleDoubleClick}
+          onContextMenu={visitorView ? (e) => e.preventDefault() : undefined}
           onWheel={handleWheel}
           className="pixel-canvas h-full w-full cursor-grab active:cursor-grabbing touch-none"
         />
+        {visitorView ? (
+          <div className="z-map-guide" role="status">
+            {followSelected ? `Following ${selectedCfg?.name ?? 'villager'} · drag to stop` : 'Tap to talk · hold to follow'}
+          </div>
+        ) : null}
 
         {quickSay
           ? createPortal(

@@ -41,7 +41,9 @@
 .z-foot-single { grid-template-columns: minmax(0, 1fr); }
 .z-compose, .z-recent { min-width: 0; padding: .76rem .85rem; border: 1px dashed var(--z-red); }
 .z-compose label { display: block; text-transform: uppercase; font: 700 .79rem/1.4 system-ui, sans-serif; letter-spacing: .06em; margin-bottom: .43rem; }
-.z-compose label span { color: var(--z-red); }
+.z-recipient { display: flex; align-items: center; gap: .45rem; margin-bottom: .35rem; }
+.z-recipient label { margin: 0; }
+.z-recipient select { max-width: 70%; padding: .3rem .25rem; color: var(--z-red); background: transparent; font: inherit; border: 0; }
 .z-input { display: flex; align-items: stretch; min-height: 46px; border: 1px solid #9d7d61; background: #fff9ec; }
 .z-input input { min-width: 0; flex: 1; font: inherit; font-size: 16px; color: var(--z-ink); background: transparent; padding: .58rem .68rem; }
 .z-input input::placeholder { color: var(--z-muted); font-style: italic; }
@@ -62,7 +64,7 @@
 .z-loom .z-thread li + li { margin-top: .85rem; }
 .z-empty { text-align: center; color: var(--z-muted); }
 .z-return { display: flex; align-items: center; gap: .45rem; min-height: 44px; margin: 1.2rem auto 0; color: var(--z-red); text-decoration: underline; text-underline-offset: .22em; }
-.zmaiovo button:focus-visible, .zmaiovo input:focus-visible { outline: 2px solid var(--z-red); outline-offset: 3px; }
+.zmaiovo button:focus-visible, .zmaiovo input:focus-visible, .zmaiovo select:focus-visible { outline: 2px solid var(--z-red); outline-offset: 3px; }
 @media (max-width: 620px) {
   .z-header { padding-inline: .08rem; gap: .3rem; }
   .z-header nav { gap: 0; }
@@ -83,4 +85,10 @@
   -webkit-touch-callout: none;
   -webkit-user-select: none;
   user-select: none;
+}
+
+.z-map-guide {
+  position: absolute; right: .55rem; bottom: .55rem; pointer-events: none;
+  padding: .28rem .5rem; color: var(--z-red); background: var(--z-paper, #fff4dd);
+  border: 1px dashed currentColor; font: 600 .72rem/1.3 system-ui, sans-serif;
 }

@@ -1,13 +1,20 @@
 import type { ChatMessage, Conversation } from '../engine/types';
 
 export const WELL_SPEAKER = 'stoyan';
+export type VisitorLine = ChatMessage & { villagerId: string };
 
-/** A visitor's actual lines and replies, never ambient dialogue or the Scribe's paraphrase. */
-export function visitorThread(conversations: Conversation[], visitorId: string): ChatMessage[] {
+/** Exact one-to-one exchanges with the cast, without ambient lines or the Scribe. */
+export function visitorThread(conversations: Conversation[], visitorId: string, castIds: ReadonlySet<string>): VisitorLine[] {
   return conversations
-    .filter(({ participantIds }) => participantIds.includes(visitorId) && participantIds.includes(WELL_SPEAKER))
-    .flatMap(({ messages }) => messages.filter(({ senderId, text, kind }) =>
-      (senderId === visitorId || senderId === WELL_SPEAKER) && kind !== 'thought' && Boolean(text.trim()),
-    ))
+    .flatMap(({ participantIds, messages }) => {
+      if (participantIds.length !== 2 || !participantIds.includes(visitorId)) return [];
+      const villagerId = participantIds.find((id) => id !== visitorId && castIds.has(id));
+      if (!villagerId) return [];
+      return messages
+        .filter(({ senderId, text, kind }) =>
+          (senderId === visitorId || senderId === villagerId) && kind !== 'thought' && Boolean(text.trim()),
+        )
+        .map((line) => ({ ...line, villagerId }));
+    })
     .sort((a, b) => a.timestamp - b.timestamp);
 }

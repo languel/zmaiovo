@@ -21,7 +21,23 @@ describe('the visitor Loom', () => {
         msg('thinking', 'stoyan', 27, 'I wonder', 'thought'), msg('empty', 'stoyan', 28, ' '),
       ]),
     ];
-    expect(visitorThread(input, 'traveler')).toEqual([question, reply]);
-    expect(visitorThread(input, 'another visitor')).toEqual([]);
+    const names = new Set(['stoyan', 'lamia']);
+    expect(visitorThread(input, 'traveler', names)).toEqual([
+      { ...question, villagerId: 'stoyan' }, { ...reply, villagerId: 'stoyan' },
+    ]);
+    expect(visitorThread(input, 'another visitor', names)).toEqual([]);
+  });
+  it('keeps replies and their addressees in order across different villagers', () => {
+    const a = msg('a', 'traveler', 10, 'Is the well dry?');
+    const b = msg('b', 'lamia', 20, 'Come see.');
+    const c = msg('c', 'traveler', 30, 'Did you hear?');
+    const input = [
+      conversation(['traveler', 'stoyan'], [c]),
+      conversation(['traveler', 'narrator'], [msg('n', 'narrator', 15, 'A tale.')]),
+      conversation(['traveler', 'lamia'], [a, b]),
+    ];
+    expect(visitorThread(input, 'traveler', new Set(['stoyan', 'lamia']))).toEqual([
+      { ...a, villagerId: 'lamia' }, { ...b, villagerId: 'lamia' }, { ...c, villagerId: 'stoyan' },
+    ]);
   });
 });

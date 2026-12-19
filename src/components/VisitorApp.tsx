@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { ArrowRight, Volume2, VolumeX } from 'lucide-react';
 import { getAudioContext } from '../ai/audioPipeline';
 import { brainRouter } from '../ai/brainRouter';
@@ -7,9 +7,9 @@ import { setPhononRoster } from '../ai/phononVoiceRecipe';
 import { createBrowserSimulation } from '../app/browserSimulation';
 import { startMusicEar } from '../app/musicEar';
 import { startSimulationDriver } from '../app/simulationDriver';
-import { visitorThread, WELL_SPEAKER } from '../app/visitorThread';
+import { visitorThread, WELL_SPEAKER, type VisitorLine } from '../app/visitorThread';
 import { DEFAULT_MODEL_SETTINGS } from '../data/defaultData';
-import type { ChatMessage, ModelSettings } from '../engine/types';
+import type { ModelSettings } from '../engine/types';
 import { villageMusic } from '../music/villageMusic';
 import { DEFAULT_AESTHETIC_SETTINGS } from '../utils/aestheticThemes';
 import { DEFAULT_WORLD_PACK_ID, findWorldPack } from '../world/packs';
@@ -43,13 +43,13 @@ function newVisit() {
   return { sim, cast, settings };
 }
 
-function Thread({ lines, visitorId }: { lines: ChatMessage[]; visitorId: string }) {
+function Thread({ lines, visitorId, names }: { lines: VisitorLine[]; visitorId: string; names: ReadonlyMap<string, string> }) {
   return (
     <ol className="z-thread">
       {lines.map((line) => (
-        <li key={line.id}>
+        <li key={`${line.villagerId}:${line.id}`}>
           <span className="z-stitch" aria-hidden="true">✣</span>
-          <p><strong>{line.senderId === visitorId ? 'You' : 'Stoyan'}:</strong> {line.text}</p>
+          <p><strong>{line.senderId === visitorId ? `You → ${names.get(line.villagerId) ?? 'villager'}` : line.senderName}:</strong> {line.text}</p>
         </li>
       ))}
     </ol>
@@ -67,7 +67,12 @@ export default function VisitorApp() {
   const [waiting, setWaiting] = useState(false);
   const [notice, setNotice] = useState('');
   const [dialogue, setDialogue] = useState<PrivateDialogue | null>(null);
-  const [lines, setLines] = useState<ChatMessage[]>([]);
+  const [speakerId, setSpeakerId] = useState(WELL_SPEAKER);
+  const [pendingSpeaker, setPendingSpeaker] = useState('');
+  const [lines, setLines] = useState<VisitorLine[]>([]);
+  const names = useMemo(() => new Map(cast.map(({ id, name }) => [id, name])), [cast]);
+  const castIds = useMemo(() => new Set(names.keys()), [names]);
+  const speakerName = names.get(speakerId) ?? 'the village';
   const fingerprint = useRef('');
   const submitting = useRef(false);
   const welcomePending = useRef(false);
@@ -96,15 +101,15 @@ export default function VisitorApp() {
     const stopDriver = startSimulationDriver(() => sim);
     const stopEar = startMusicEar(() => sim, { autoStart: false });
     const stopThread = sim.subscribe(() => {
-      const next = visitorThread(sim.conversations, sim.player.id);
-      const mark = JSON.stringify(next.map(({ id, text }) => [id, text]));
+      const next = visitorThread(sim.conversations, sim.player.id, castIds);
+      const mark = JSON.stringify(next.map(({ id, text, villagerId }) => [id, text, villagerId]));
       if (mark !== fingerprint.current) {
         fingerprint.current = mark;
-        setLines(next.map((line) => ({ ...line })));
+        setLines(next);
       }
     });
     return () => { stopThread(); stopEar(); stopDriver(); };
-  }, [sim]);
+  }, [sim, castIds]);
 
   const updateSettings = (patch: Partial<ModelSettings>) => {
     const next = { ...sim.modelSettings, ...patch };
@@ -132,7 +137,7 @@ export default function VisitorApp() {
     void phononEngine.load().then(async () => {
       if (audioChoiceEpoch.current !== epoch) return;
       updateSettings({ enableOmniTts: true });
-      if (!welcome || submitting.current || visitorThread(sim.conversations, sim.player.id).length > 0) return;
+      if (!welcome || submitting.current || visitorThread(sim.conversations, sim.player.id, castIds).length > 0) return;
       welcomePending.current = true;
       sim.holdStory = true;
       try {
@@ -167,7 +172,8 @@ export default function VisitorApp() {
     setDraft('');
     setNotice('');
     setWaiting(true);
-    const previousReplies = new Set(visitorThread(sim.conversations, sim.player.id).filter(({ senderId }) => senderId === WELL_SPEAKER).map(({ id }) => id));
+    setPendingSpeaker(speakerName);
+    const previousReplies = new Set(visitorThread(sim.conversations, sim.player.id, castIds).filter(({ senderId }) => senderId === speakerId).map(({ id }) => id));
     // Only this deliberate visitor turn uses the configured private provider.
     // The opening, band and ambient village stay on the local story path.
     const previous = sim.modelSettings;
@@ -182,11 +188,11 @@ export default function VisitorApp() {
       localApiKey: '',
     });
     try {
-      await sim.sendUserTextToVillager(WELL_SPEAKER, line, sound, false);
-      const reply = visitorThread(sim.conversations, sim.player.id).find(({ id, senderId }) => senderId === WELL_SPEAKER && !previousReplies.has(id));
+      await sim.sendUserTextToVillager(speakerId, line, sound, false);
+      const reply = visitorThread(sim.conversations, sim.player.id, castIds).find(({ id, senderId }) => senderId === speakerId && !previousReplies.has(id));
       if (!reply) setNotice(usePrivateDialogue ? `${dialogue.label} returned no spoken reply. You can try again.` : 'No reply yet. You can try again.');
     } catch {
-      setNotice(usePrivateDialogue ? `${dialogue.label} couldn’t answer. You can try again.` : 'Stoyan couldn’t answer. You can try again.');
+      setNotice(usePrivateDialogue ? `${dialogue.label} couldn’t answer. You can try again.` : `${speakerName} couldn’t answer. You can try again.`);
     } finally {
       if (usePrivateDialogue && sim.modelSettings.localApiUrl.endsWith(`${PRIVATE_ROUTES}/dialogue`)) {
         sim.updateSettings({ ...sim.modelSettings,
@@ -221,7 +227,7 @@ export default function VisitorApp() {
         <main className="z-world" aria-label={view === 'village' ? 'Zmeyovo village' : 'The Loom'}>
           <div className="z-map" hidden={view !== 'village'}>
             <VillageView sim={sim} villagers={cast} settings={settings} aestheticSettings={AESTHETIC}
-              sidebarOpen={false} visitorView initialSpeakerId={WELL_SPEAKER}
+              sidebarOpen={false} visitorView visitorSpeakerId={speakerId} onVisitorSpeakerChange={setSpeakerId}
               onUpdateSettings={updateSettings} onOpenMonitor={() => undefined} />
             {!entered ? (
               <div className="z-entry">
@@ -240,10 +246,10 @@ export default function VisitorApp() {
               <div className="z-loom-head">
                 <span className="z-flower" aria-hidden="true">✣</span>
                 <h2>The Loom</h2>
-                <p>What you and Stoyan said, in order.</p>
+                <p>What you and the villagers said, in order.</p>
               </div>
-              {lines.length ? <Thread lines={lines} visitorId={sim.player.id} /> : (
-                <p className="z-empty">No stitches yet. Visit the well and ask Stoyan a question.</p>
+              {lines.length ? <Thread lines={lines} visitorId={sim.player.id} names={names} /> : (
+                <p className="z-empty">No stitches yet. Choose a villager and ask a question.</p>
               )}
               <button type="button" className="z-return" onClick={() => setView('village')}>Return to the village <ArrowRight aria-hidden="true" /></button>
             </section>
@@ -252,16 +258,21 @@ export default function VisitorApp() {
         {entered ? (
           <div className={view === 'loom' ? 'z-foot z-foot-single' : 'z-foot'}>
             <form className="z-compose" onSubmit={send}>
-              <label htmlFor="z-question">Stoyan <span>·</span> at the well</label>
+              <div className="z-recipient">
+                <label htmlFor="z-speaker">Talk to</label>
+                <select id="z-speaker" value={speakerId} onChange={(event) => setSpeakerId(event.target.value)}>
+                  {cast.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+                </select>
+              </div>
               <div className="z-input">
-                <input id="z-question" placeholder="Ask Stoyan about the water…" value={draft}
+                <input id="z-question" aria-label={`Say something to ${speakerName}`} placeholder={`Say something to ${speakerName}…`} value={draft}
                   maxLength={280} onChange={(event) => setDraft(event.target.value)} enterKeyHint="send" />
-                <button type="submit" aria-label="Send to Stoyan" disabled={waiting || !draft.trim()}>
+                <button type="submit" aria-label={`Send to ${speakerName}`} disabled={waiting || !draft.trim()}>
                   <ArrowRight aria-hidden="true" />
                 </button>
               </div>
               {dialogue ? <p className="z-notice">Private text test · {dialogue.label}{dialogue.id === 'pratt' ? ' receives this exchange.' : ' runs on this Mac.'}</p> : null}
-              {waiting || notice ? <p className="z-notice" role="status">{notice || 'Stoyan is listening…'}</p> : null}
+              {waiting || notice ? <p className="z-notice" role="status">{notice || `${pendingSpeaker} is listening…`}</p> : null}
               {sound && lightVoiceStatus === 'loading' ? (
                 <p className="z-notice" role="status">Preparing Light Voice…</p>
               ) : null}
@@ -270,7 +281,7 @@ export default function VisitorApp() {
               ) : null}
             </form>
             {view === 'village' ? <aside className="z-recent" aria-label="Latest exchange" aria-live="polite">
-              {lines.length ? <Thread lines={lines.slice(-2)} visitorId={sim.player.id} /> :
+              {lines.length ? <Thread lines={lines.slice(-2)} visitorId={sim.player.id} names={names} /> :
                 <p className="z-recent-empty">Your first exchange will leave a stitch in the <button type="button" onClick={() => setView('loom')}>Loom</button>.</p>}
             </aside> : null}
           </div>
