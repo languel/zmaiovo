@@ -273,7 +273,7 @@ export async function chatWithExternalApi(params: {
     throw new Error(`${provider.toUpperCase()} API HTTP ${res.status}: ${errText.slice(0, 160)}`);
   }
 
-  if (canStream && res.body) {
+  if (canStream && res.body && !res.headers.get('content-type')?.includes('application/json')) {
     const reader = res.body.getReader();
     const decoder = new TextDecoder();
     let buffer = '';

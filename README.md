@@ -21,7 +21,11 @@ A separate [private OpenAI pilot](docs/OPENAI-LIVE-DEMO.md) uses GPT-Live 1.2 fo
 
 `pnpm build` produces a static build. `pnpm test --maxWorkers=2 --minWorkers=1` runs the regression suite.
 
-### Private dialogue backends
+### Dialogue brain comparisons
+
+See [setup and a comparison checklist](docs/BRAIN-COMPARISON.md) for Story Sim, Liquid Omni and the private text providers.
+
+### Legacy private dialogue routes
 
 Start only one backend at a time on the Mac. The published static build ignores these settings.
 

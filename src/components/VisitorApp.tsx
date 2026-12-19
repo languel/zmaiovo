@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom';
 import { ArrowDown, ArrowRight, ChevronDown, CircleHelp, Maximize2, MessageCircle, Mic, Minimize2, Minus, Settings2, Square, Volume2, VolumeX } from 'lucide-react';
 import { getAudioContext, resumeExistingPlayback } from '../ai/audioPipeline';
 import { brainRouter } from '../ai/brainRouter';
+import { omniEngine } from '../ai/omniEngine';
 import { setDip } from '../ai/mixer';
 import { phononEngine } from '../ai/phononEngine';
 import { setPhononRoster } from '../ai/phononVoiceRecipe';
@@ -10,6 +11,8 @@ import { createBrowserSimulation } from '../app/browserSimulation';
 import { startMusicEar } from '../app/musicEar';
 import { startSimulationDriver } from '../app/simulationDriver';
 import { createVisitorAudioHandoff, visitorBrowserAudioSession } from '../app/visitorAudioHandoff';
+import { useVisitorLocalBrains } from '../app/useVisitorLocalBrains';
+import { BRAIN_LABELS, observedBrain, OMNI_MODEL, replyBrainSettings, type BrainLane, type VisitorBrain } from '../app/visitorBrain';
 import { appendDictation, createDictation, dictationConstructor, DRAFT_LIMIT, type DictationStage } from '../app/visitorDictation';
 import { visitorThread, WELL_SPEAKER } from '../app/visitorThread';
 import { VisitorChronicle, VISITOR_PROLOGUE, type ChronicleLine } from '../app/visitorChronicle';
@@ -23,10 +26,6 @@ import { DEFAULT_WORLD_PACK_ID, findWorldPack } from '../world/packs';
 import { OpenAILiveDemo } from './OpenAILiveDemo';
 import { VillageView } from './VillageView';
 import './visitor.css';
-
-type PrivateDialogue = { id: 'pratt' | 'ollama'; label: string; model: string };
-
-const PRIVATE_ROUTES = import.meta.env.DEV ? '/__seloai_openai' : null;
 
 const AESTHETIC = { ...DEFAULT_AESTHETIC_SETTINGS, showDecorations: false };
 
@@ -91,7 +90,16 @@ export default function VisitorApp() {
     }) : null;
   });
   const micActive = micStage !== 'idle';
-  const [dialogue, setDialogue] = useState<PrivateDialogue | null>(null);
+  const privateBrains = useVisitorLocalBrains();
+  const [brain, setBrain] = useState<VisitorBrain>('story');
+  const [omniProgress, setOmniProgress] = useState(() => omniEngine.progress);
+  const [omniStarting, setOmniStarting] = useState(false);
+  const [lastReply, setLastReply] = useState('');
+  const omniLoading = omniStarting || omniProgress.status === 'loading';
+  const selectedLane: BrainLane | undefined =
+    brain === 'story' ? { id: 'story' } :
+    brain === 'omni' ? (omniProgress.status === 'ready' ? { id: 'omni' } : undefined) :
+    privateBrains.lane(brain);
   const [speakerId, setSpeakerId] = useState(WELL_SPEAKER);
   const [pendingSpeaker, setPendingSpeaker] = useState('');
   const [chronicle] = useState(() => new VisitorChronicle());
@@ -134,18 +142,20 @@ export default function VisitorApp() {
     };
   }, [dictation, audioHandoff]);
 
-  useEffect(() => {
-    if (!PRIVATE_ROUTES || !['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname)) return;
-    const controller = new AbortController();
-    void fetch(`${PRIVATE_ROUTES}/status`, { signal: controller.signal, cache: 'no-store' })
-      .then((response) => response.ok && response.headers.get('content-type')?.includes('application/json') ? response.json() : null)
-      .then((value) => {
-        const choice = value?.dialogue;
-        if (!controller.signal.aborted && (choice?.id === 'pratt' || choice?.id === 'ollama')) setDialogue(choice);
-      })
-      .catch(() => {});
-    return () => controller.abort();
-  }, []);
+  useEffect(() => omniEngine.subscribe(setOmniProgress), []);
+
+  async function loadOmni() {
+    if (omniLoading || omniEngine.isReady()) return;
+    setOmniStarting(true);
+    try { await omniEngine.load(OMNI_MODEL, undefined, { remember: false }); }
+    catch { /* the loader emits its error to Settings */ }
+    finally { setOmniStarting(false); }
+  }
+
+  function changeBrain(id: VisitorBrain) {
+    setBrain(id);
+    setNotice('');
+  }
 
   useEffect(() => {
     setPhononRoster(cast);
@@ -320,12 +330,19 @@ export default function VisitorApp() {
 
   async function send(event: FormEvent) {
     event.preventDefault();
-    const { targetId, question: line } = routeVisitorQuestion(speakerId, draft.trim());
+    const originalDraft = draft;
+    const { targetId, question: line } = routeVisitorQuestion(speakerId, originalDraft.trim());
     if (!entered || !line || submitting.current || micActive) return;
     if (window.matchMedia('(pointer: coarse)').matches) inputRef.current?.blur();
     setMicNote('');
     const toScribe = targetId === SCRIBE_ID;
     const targetName = names.get(targetId) ?? speakerName;
+    const authoredAnswer = toScribe ? answerVisitorScribe(line, isWholeMapEavesdrop(sim.modelSettings.proximityRadiusTiles)) : undefined;
+    const lane = authoredAnswer ? { id: 'story' as const } : selectedLane;
+    if (!lane) {
+      setNotice(`Set up ${BRAIN_LABELS[brain]} in Settings, or switch to Story Sim. Your draft is still here.`);
+      return;
+    }
     if (toScribe) setSpeakerId(SCRIBE_ID);
     submitting.current = true;
     waitingForReply.current = true;
@@ -339,34 +356,27 @@ export default function VisitorApp() {
       await sim.withVisitorSpeechFloor(async () => {
         setPendingSpeaker(targetName);
         const previousReplies = new Set(visitorThread(sim.conversations, sim.player.id, castIds).filter(({ senderId }) => senderId === targetId).map(({ id }) => id));
-        // Only this deliberate visitor turn uses the configured private provider.
-        // The opening, band and ambient village stay on the local story path.
-        const previous = sim.modelSettings;
-        const usePrivateDialogue = !toScribe && PRIVATE_ROUTES && dialogue && !previous.localApiEnabled;
-        if (usePrivateDialogue) sim.updateSettings({
-          ...previous,
-          inferenceMode: 'local-api',
-          localApiEnabled: true,
-          localApiProvider: dialogue.id === 'ollama' ? 'ollama' : 'custom',
-          localApiUrl: `${location.origin}${PRIVATE_ROUTES}/dialogue`,
-          localApiModel: dialogue.model,
-          localApiKey: '',
-        });
+        // Pass the comparison brain only to this reply. Ambient turns and the public
+        // story state never inherit a paid provider or treat a model's prose as an action.
+        const replySettings = replyBrainSettings(sim.modelSettings, lane);
+        const started = performance.now();
         try {
-          if (toScribe) await sim.sendUserTextToScribe(line, sound, answerVisitorScribe(line, isWholeMapEavesdrop(sim.modelSettings.proximityRadiusTiles)));
-          else await sim.sendUserTextToVillager(targetId, line, sound, false);
-          const reply = visitorThread(sim.conversations, sim.player.id, castIds).find(({ id, senderId }) => senderId === targetId && !previousReplies.has(id));
-          if (!reply) setNotice(usePrivateDialogue ? `${dialogue.label} returned no spoken reply. You can try again.` : 'No reply yet. You can try again.');
-        } catch {
-          setNotice(usePrivateDialogue ? `${dialogue.label} couldn’t answer. You can try again.` : `${targetName} couldn’t answer. You can try again.`);
-        } finally {
-          if (usePrivateDialogue && sim.modelSettings.localApiUrl.endsWith(`${PRIVATE_ROUTES}/dialogue`)) {
-            sim.updateSettings({ ...sim.modelSettings,
-              inferenceMode: previous.inferenceMode, localApiEnabled: previous.localApiEnabled,
-              localApiProvider: previous.localApiProvider, localApiUrl: previous.localApiUrl,
-              localApiModel: previous.localApiModel, localApiKey: previous.localApiKey,
-            });
+          if (toScribe) await sim.sendUserTextToScribe(line, sound, authoredAnswer, replySettings);
+          else await sim.sendUserTextToVillager(targetId, line, sound, false, replySettings);
+          const reply = visitorThread(sim.conversations, sim.player.id, castIds).find(({ senderId, id }) => senderId === targetId && !previousReplies.has(id));
+          if (!reply) {
+            setNotice(`${BRAIN_LABELS[lane.id]} returned no spoken reply. You can retry or switch brains.`);
+            setDraft((current) => current || originalDraft);
+            return;
           }
+          const source = observedBrain(lane.id, reply.source);
+          const name = source ? BRAIN_LABELS[source] : 'Unverified source';
+          const elapsed = Math.max(0, Math.round((performance.now() - started) / 100) / 10);
+          setLastReply(`Last reply: ${name} · ${elapsed}s${sound ? ' with audio' : ''}`);
+          if (source !== lane.id) setNotice(`Reply source: ${name} (selected: ${BRAIN_LABELS[lane.id]}).`);
+        } catch {
+          setNotice(`${BRAIN_LABELS[lane.id]} couldn’t answer. Retry, or switch to Story Sim.`);
+          setDraft((current) => current || originalDraft);
         }
       });
     } finally {
@@ -490,7 +500,7 @@ export default function VisitorApp() {
                 </button>
               </div>
               {micActive || micNote ? <p className="z-notice" role="status">{micStage === 'starting' ? 'Opening browser dictation…' : micStage === 'listening' ? 'Listening… tap again to finish.' : micStage === 'finishing' ? 'Finishing dictation…' : micNote}</p> : null}
-              {dialogue ? <p className="z-notice">Private text test · {dialogue.label}{dialogue.id === 'pratt' ? ' receives this exchange.' : ' runs on this Mac.'}</p> : null}
+              {brain !== 'story' ? <p className="z-notice">{BRAIN_LABELS[brain]}{!selectedLane ? ' · set up in Settings' : brain === 'omni' || brain === 'ollama' ? ' · on this device' : ' · receives this exchange'}</p> : null}
               {waiting || notice ? <p className="z-notice" role="status">{notice || (pendingSpeaker ? `${pendingSpeaker} is listening…` : 'Waiting for a pause…')}</p> : null}
               {sound && lightVoiceStatus === 'loading' ? (
                 <p className="z-notice" role="status">Preparing Light Voice…</p>
@@ -507,6 +517,39 @@ export default function VisitorApp() {
         }}>
           <section className="z-help-paper">
             <h2 id="z-settings-title">Settings</h2>
+            <div className="z-brain-settings">
+              <div className="z-setting">
+                <label htmlFor="z-brain">Dialogue brain</label>
+                <select id="z-brain" value={brain} disabled={waiting} onChange={(event) => changeBrain(event.target.value as VisitorBrain)}>
+                  <option value="story">{BRAIN_LABELS.story}</option>
+                  <option value="omni">{BRAIN_LABELS.omni}</option>
+                  {privateBrains.choices.map(({ id, label, available }) => <option key={id} value={id}>{label}{available ? '' : ' · Setup'}</option>)}
+                </select>
+              </div>
+              <p className="z-notice">For replies to you. Overheard conversations stay on Story Sim.</p>
+              {brain === 'omni' ? <>
+                <p className="z-notice">Runs on this device. First download is about 1.6 GB; use Wi-Fi.</p>
+                {omniProgress.status !== 'ready' ? <button type="button" className="z-brain-action" disabled={omniLoading} onClick={loadOmni}>
+                  {omniLoading ? 'Loading Liquid Omni…' : omniProgress.status === 'error' ? 'Retry Liquid Omni' : 'Load Liquid Omni'}
+                </button> : <p className="z-notice" role="status">Ready for text replies. Voices still use Light Voice.</p>}
+                {omniLoading ? <div className="z-brain-progress" role="status">
+                  <progress max={1} value={Math.max(.01, omniProgress.fraction)} aria-label="Liquid Omni load"/>
+                  <span>{Math.round(Math.max(.01, omniProgress.fraction) * 100)}%</span>
+                </div> : null}
+                {omniProgress.status === 'error' ? <p className="z-notice" role="status">{omniProgress.error || 'This device could not load the model.'} You can switch back to Story Sim.</p> : null}
+              </> : null}
+              {privateBrains.local && brain === 'chatgpt' ? <>
+                <p className="z-notice">The current exchange goes to OpenAI for a text reply. No microphone audio is sent to this brain.</p>
+                {(privateBrains.siwc.connected || privateBrains.siwc.signedIn) ? <button type="button" className="z-brain-action" onClick={privateBrains.disconnect} disabled={waiting}>Disconnect ChatGPT</button> :
+                 privateBrains.siwc.enabled ? <button type="button" className="z-brain-action" onClick={privateBrains.connect} disabled={privateBrains.polling}>Sign in with ChatGPT</button> :
+                   <p className="z-notice">Enable the private sign-in pilot and open the Mac loopback URL in the handoff.</p>}
+                {privateBrains.signInNote ? <p className="z-notice" role="status">{privateBrains.signInNote}</p> : null}
+              </> : null}
+              {privateBrains.local && brain !== 'story' && brain !== 'omni' && brain !== 'chatgpt' ? (
+                <p className="z-notice">{!selectedLane ? 'Configure this provider in the local setup, then restart the dev server.' : brain === 'ollama' ? 'Replies stay on this Mac.' : `The current exchange goes to ${BRAIN_LABELS[brain]}.`}</p>
+              ) : null}
+              {lastReply ? <p className="z-notice" role="status">{lastReply}</p> : null}
+            </div>
             <div className="z-setting">
               <label htmlFor="z-listening">Listening range</label>
               <select id="z-listening" value={settings.proximityRadiusTiles} onChange={(event) => updateSettings({ proximityRadiusTiles: Number(event.target.value) })}>

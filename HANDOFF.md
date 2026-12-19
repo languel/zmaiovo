@@ -15,6 +15,10 @@ Zmaiovo is the visitor-facing piece. Keep the public build small and immediately
 - `src/app/visitorDictation.ts`: one-utterance browser dictation. Just a draft, no automatic send; the mic is independent of sound output and only starts on a tap. The browser may use its own speech service. Zmaiovo doesn't save or transmit microphone recordings itself. Browser support, permissions and Siri/Dictation settings can vary; a webview can expose the API but still decline recognition. Type or open in Safari if dictation fails. `visitorAudioHandoff.ts` gives Safari back its playback audio mode when capture ends and resumes an interrupted Web Audio context; it leaves capture mode to the browser. Test two microphone cycles with both the phone speaker and headphones, and confirm sound returns after a successful draft, cancel, or denial. The simulated browser test cannot prove physical routing or headphone noise cancellation.
 - `server/` and [private Live notes](docs/OPENAI-LIVE-DEMO.md): local Ollama or authorized PrattLLM for visitor dialogue; private GPT-Live 1.2 WebRTC pilot needs a server-side key and an actual mic/audio run. Keep all of these off public Pages. The public dictation button is not that pilot.
 
+## Dialogue comparison
+
+See [provider setup and comparison procedure](docs/BRAIN-COMPARISON.md). Keep browser Omni opt-in; do not expose private provider routes in the public build. The selected brain receives only an explicit visitor turn, not autonomous village traffic.
+
 ## Build, verify, and go next
 
 1. `pnpm install --frozen-lockfile`; `pnpm dev --host 127.0.0.1 --port 5184`. Before push: `pnpm test --maxWorkers=2 --minWorkers=1` and `pnpm build`. Main deploys `dist` via GitHub Actions under `/zmaiovo/`; verify the new bundle and test the public URL.

@@ -37,7 +37,7 @@ jobs:
           test ! -e dist/server
           test ! -e dist/models
           test -z "$(find dist -type f \( -name '.env*' -o -name '*.map' \) -print -quit)"
-          if grep -RlE 'PRATT_LLM_API_KEY|OPENAI_API_KEY|/__seloai_openai/' dist --include='*.js' --include='*.html'; then
+          if grep -RlE 'PRATT_LLM_API_KEY|OPENAI_API_KEY|OPENROUTER_API_KEY|NVIDIA_NIM_API_KEY|/__seloai_openai/|/__zmaiovo_(brain|siwc)' dist --include='*.js' --include='*.html'; then
             echo "Private backend wiring found in the compiled preview."
             exit 1
           fi

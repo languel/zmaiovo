@@ -2804,6 +2804,7 @@ export class VillageSimulation {
     resolver: () => SpatialMix;
     speakDisplayFallback?: boolean;
     onBeforeVoice?: (spokenLine: string) => void;
+    replySettings?: ModelSettings;
     /**
      * The line before this one, still being spoken. The reply is written meanwhile, but shown
      * and voiced only once that settles, so a conversation flows without long silences.
@@ -2826,6 +2827,7 @@ export class VillageSimulation {
       resolver,
       speakDisplayFallback = false,
       onBeforeVoice,
+      replySettings,
       after,
       pipelined = false,
     } = opts;
@@ -2880,7 +2882,7 @@ export class VillageSimulation {
       }
       streamingMsg.text = spokenLine;
       streamingMsg.composing = false;
-      this.noticeWellWater(spokenLine);
+      if (!replySettings) this.noticeWellWater(spokenLine);
       streamingMsg.reasoning = reasoning;
       streamingMsg.timestamp = nowSp;
       streamingMsg.kind = 'speech';
@@ -2899,7 +2901,7 @@ export class VillageSimulation {
         // Before the story is set, only greetings, unless the player is in it: then they answer as the story.
         phase: this.storySet || conv.participantIds.includes(this.player.id) ? 'story' : 'greetings',
         history: historySnapshot,
-        settings: this.modelSettings,
+        settings: replySettings ?? this.modelSettings,
         speakSpatialResolver: hearSpeech ? resolver : undefined,
         onChunk: (chunk) => {
           rawStream += chunk;
@@ -2971,7 +2973,7 @@ export class VillageSimulation {
         }
       }
 
-      if (parsed.narration.length > 0 && this.modelSettings.narratorEnabled && this.density('scribe') > 0) {
+      if (!replySettings && parsed.narration.length > 0 && this.modelSettings.narratorEnabled && this.density('scribe') > 0) {
         for (const beat of parsed.narration) {
           const actionText = `${speakerCfg.name} ${beat.charAt(0).toLowerCase()}${beat.slice(1)}`;
           await this.emitNarrationTurn(
@@ -3027,7 +3029,7 @@ export class VillageSimulation {
       if (!pipelined) await voiced;
       return { spokenLine, voiced };
     } catch (err) {
-      if (!streamingMsg.text.trim()) {
+      if (streamingMsg.composing || !streamingMsg.text.trim()) {
         const idx = conv.messages.indexOf(streamingMsg);
         if (idx !== -1) {
           conv.messages.splice(idx, 1);
@@ -3044,6 +3046,7 @@ export class VillageSimulation {
     rt: VillagerRuntime,
     userText: string,
     speakReply: boolean,
+    replySettings?: ModelSettings,
   ): Promise<void> {
     const hadPathBeforeTurn = rt.path.length > 0;
     if (!hadPathBeforeTurn) {
@@ -3086,6 +3089,7 @@ export class VillageSimulation {
         restingState: 'idle',
         resolver,
         speakDisplayFallback: true,
+        replySettings,
         onBeforeVoice: (finalSpoken) => {
           const summary = `${this.player.name} said: "${userText.slice(0, 50)}". I replied: "${finalSpoken.slice(0, 55)}"`;
           this.pushVillagerMemory(rt, {
@@ -3112,6 +3116,7 @@ export class VillageSimulation {
     conv: Conversation,
     userText: string,
     speakReply: boolean,
+    replySettings?: ModelSettings,
   ): Promise<void> {
     const narratorName = this.modelSettings.narratorName.trim() || 'Scribe';
     const streamingMsg: ChatMessage = {
@@ -3129,26 +3134,34 @@ export class VillageSimulation {
     this.notify(true);
 
     let rawNarStream = '';
-    const res = await this.mind.generateNarratorReply({
-        world: this.world,
-        cast: this.castPronouns(),
-      prompt: userText,
-      sceneContext: this.buildSceneContext(),
-      history: conv.messages.slice(0, -1),
-      settings: this.modelSettings,
-      onChunk: (chunk) => {
-        rawNarStream += chunk;
-        const liveParsed = parseDialogueAndNarration(rawNarStream, narratorName);
-        streamingMsg.text = liveParsed.display;
-        streamingMsg.reasoning = liveParsed.reasoning.join('\n\n') || undefined;
-        this.notify();
-      },
-    });
+    const res = await (async () => {
+      try {
+        return await this.mind.generateNarratorReply({
+          world: this.world,
+          cast: this.castPronouns(),
+          prompt: userText,
+          sceneContext: this.buildSceneContext(),
+          history: conv.messages.slice(0, -1),
+          settings: replySettings ?? this.modelSettings,
+          onChunk: (chunk) => {
+            rawNarStream += chunk;
+            const liveParsed = parseDialogueAndNarration(rawNarStream, narratorName);
+            streamingMsg.text = liveParsed.display;
+            streamingMsg.reasoning = liveParsed.reasoning.join('\n\n') || undefined;
+            this.notify();
+          },
+        });
+      } catch (error) {
+        conv.messages = conv.messages.filter((message) => message !== streamingMsg);
+        this.notify(true);
+        throw error;
+      }
+    })();
 
     const parsedNar = parseDialogueAndNarration(res.text, narratorName);
     streamingMsg.text = parsedNar.display;
     streamingMsg.composing = false;
-    this.noticeWellWater(parsedNar.display);
+    if (!replySettings) this.noticeWellWater(parsedNar.display);
     streamingMsg.reasoning = parsedNar.reasoning.join('\n\n') || undefined;
     streamingMsg.source = res.source;
     conv.updatedAt = this.now();
@@ -3178,7 +3191,7 @@ export class VillageSimulation {
     await this.mind.speakLine(text, traveler, this.modelSettings);
   }
 
-  async sendUserTextToScribe(text: string, speakReply: boolean, authoredAnswer?: string): Promise<void> {
+  async sendUserTextToScribe(text: string, speakReply: boolean, authoredAnswer?: string, replySettings?: ModelSettings): Promise<void> {
     const conv = this.getOrCreateHumanConversation('narrator');
     this.pushConversationMessage(conv, {
       id: `msg-u-${this.now()}`, senderId: this.player.id, senderName: this.player.name,
@@ -3188,7 +3201,7 @@ export class VillageSimulation {
     if (authoredAnswer) {
       await this.emitNarrationTurn(conv, authoredAnswer, speakReply, undefined, 'story-sim', true);
     } else {
-      await this.executeNarratorReplyTurn(conv, text, speakReply);
+      await this.executeNarratorReplyTurn(conv, text, speakReply, replySettings);
     }
   }
 
@@ -3197,6 +3210,7 @@ export class VillageSimulation {
     text: string,
     speakReply = true,
     voiceOwnLine = true,
+    replySettings?: ModelSettings,
   ): Promise<void> {
     const cfg = this.configs.get(villagerId);
     const rt = this.runtimes.get(villagerId);
@@ -3214,7 +3228,7 @@ export class VillageSimulation {
     });
     conv.updatedAt = this.now();
     this.applyWorldDirection(cfg, rt, text);
-    await this.executeVillagerReplyTurn(conv, cfg, rt, text, speakReply);
+    await this.executeVillagerReplyTurn(conv, cfg, rt, text, speakReply, replySettings);
   }
 
   /**

@@ -1,8 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { defineConfig, type Plugin } from 'vite';
+import { defineConfig, loadEnv, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { openaiDemoPlugin } from './server/openaiDemo';
+import { zmaiovoPrivateBrainsPlugin } from './server/zmaiovoPrivateBrains';
+import { zmaiovoSiwcPlugin } from './server/zmaiovoSiwc';
 
 /**
  * Prevent Vite's SPA fallback from returning index.html (200 OK) for missing
@@ -128,16 +130,20 @@ function seloBridgePlugin(): Plugin {
   };
 }
 
-export default defineConfig({
-  base: process.env.VITE_BASE_PATH || '/',
-  plugins: [react(), strictPublicStaticPlugin(), seloBridgePlugin(), openaiDemoPlugin()],
-  build: {
-    target: 'esnext',
-  },
-  worker: {
-    format: 'es',
-  },
-  optimizeDeps: {
-    exclude: ['@huggingface/transformers'],
-  },
+export default defineConfig(({ mode }) => {
+  // Server-only variables; never use a VITE_ prefix for these credentials.
+  const privateEnv = loadEnv(mode, process.cwd(), [
+    'PRATT_LLM_API_KEY', 'OPENROUTER_API_KEY', 'NVIDIA_', 'ZMAIOVO_',
+  ]);
+  return {
+    base: process.env.VITE_BASE_PATH || '/',
+    plugins: [
+      react(), strictPublicStaticPlugin(), seloBridgePlugin(), openaiDemoPlugin(),
+      zmaiovoPrivateBrainsPlugin(privateEnv),
+      zmaiovoSiwcPlugin({ enabled: () => privateEnv.ZMAIOVO_SIWC === '1' }),
+    ],
+    build: { target: 'esnext' },
+    worker: { format: 'es' },
+    optimizeDeps: { exclude: ['@huggingface/transformers'] },
+  };
 });

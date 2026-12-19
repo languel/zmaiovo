@@ -1,0 +1,30 @@
+# Comparing dialogue brains
+
+Use **Settings → Dialogue brain**. Story Sim is the default on every fresh visit. Compare the same question on a fresh visit (for example, ask Lamia, “Will you accept my honey as an offering?”). The Settings panel reports the actual reply source and elapsed time; with sound on the time includes playback. If a generated answer is too repetitive and Story Sim substitutes a line, the UI reports Story Sim. A failed request keeps an editable draft and never silently sends it to a different provider.
+
+The selected brain handles only a visitor’s deliberate conversation, including lore questions to the Scribe. Authored help, the opening, ambient conversations, music, and Light Voice output remain unchanged. Comparison prose cannot itself refill the well. Cloud brain choices can receive the current dialogue context but never raw microphone audio; dictation is separate.
+
+## Public browser test: Liquid Omni (WebGPU)
+
+Open the [public preview](https://languel.github.io/zmaiovo/) in Safari, choose **Liquid Omni · WebGPU**, then **Load Liquid Omni**. The opt-in download uses about **1.6 GB** (the [LiquidAI Q4_K_M weights and Q8_0 projector](https://huggingface.co/LiquidAI/LFM3-Omni-2B-GGUF/tree/main)), in addition to memory needed to run the model. No weights ship with the site. WebGPU support is necessary, not sufficient, and private-mode/browser storage limitations can make the download recur. Use Wi-Fi, start in Quiet mode for the first comparison, and report whether you reach Ready and get a reply. The simulation remains available by switching back to Story Sim.
+
+## Private Mac comparison
+
+From this checkout on the Mac:
+
+```sh
+# Only if you don't already have a .env.local:
+cp -n .env.example .env.local
+pnpm install --frozen-lockfile
+pnpm dev --host 127.0.0.1 --port 5224 --strictPort
+```
+
+Open [http://127.0.0.1:5224/](http://127.0.0.1:5224/), not the GitHub Pages URL. Settings only shows the private choices on loopback. Never expose the dev server or a proxy to other devices. Credentials live in ignored `.env.local` or the launch shell, never in chat, client storage, `VITE_` variables, or GitHub.
+
+- **PrattLLM** uses `PRATT_LLM_API_KEY` and `pratt-qwen`. Use the institutional service only as authorized.
+- **OpenRouter** needs `OPENROUTER_API_KEY` plus an explicitly selected model ID in `ZMAIOVO_OPENROUTER_MODEL`. It will not choose a paid model for you. [OpenRouter developer docs](https://openrouter.ai/developers).
+- **NVIDIA NIM** needs `NVIDIA_NIM_API_KEY` (or `NVIDIA_API_KEY`) and the compatible model ID in `ZMAIOVO_NIM_MODEL`. [NVIDIA hosted NIM APIs](https://docs.api.nvidia.com/nim/reference/llm-apis).
+- **Liquid on Ollama** uses `ZMAIOVO_ENABLE_OLLAMA=1` and the locally installed `lfm3-1.7b-pi:latest`. This is separate from the browser Omni test.
+- **Sign in with ChatGPT** needs `ZMAIOVO_SIWC=1` and the exact 127.0.0.1 URL. In Settings choose ChatGPT, then use the official browser sign-in. Only text Responses API inference is used. The localhost pilot needs a ChatGPT account with an eligible entitlement, documented as Plus or Pro; a workplace plan alone is not proof of access. The user must complete the consent. Session tokens stay in the local server’s memory, and restarting it signs out. The static preview does not contain this pilot; a hosted version requires a separate eligibility review. [OpenAI local sign-in guide](https://developers.openai.com/siwc/token-sharing-open-source/sign-in) · [OpenAI cookbook usage policy](https://developers.openai.com/cookbook/articles/sign-in-with-chatgpt#usage-policy-and-terms).
+
+OpenAI Live is a different private experiment and is not used by any comparison switch. No voice is uploaded by the text-brain routes.

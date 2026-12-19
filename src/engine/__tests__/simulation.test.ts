@@ -680,6 +680,23 @@ describe('Pause', () => {
     expect(first.memories).toHaveLength(1);
   });
 
+  it('keeps comparison inference scoped to the visitor and does not treat its reply as a world action', async () => {
+    const base = { ...DEFAULT_MODEL_SETTINGS, inferenceMode: 'story-sim' as const, enableWebSpeechFallback: false };
+    const sim = createBrowserSimulation(createDefaultMap(), DEFAULT_VILLAGERS, [], base);
+    sim.setWellWater('dry');
+    const comparison = { ...base, inferenceMode: 'strict-webgpu' as const, brainEngine: 'lfm3-omni' as const };
+    const reply = vi.spyOn(brainRouter, 'generateVillagerReply').mockResolvedValue({
+      text: 'The water flows again.', source: 'lfm3-omni', durationMs: 12,
+    });
+    try {
+      await sim.sendUserTextToVillager(DEFAULT_VILLAGERS[0].id, 'What happened at the well?', false, false, comparison);
+      expect(reply.mock.calls[0][0].settings).toBe(comparison);
+      expect(sim.modelSettings.inferenceMode).toBe('story-sim');
+      expect(sim.wellWater).toBe('dry');
+      expect(sim.conversations[0].messages.some((line) => line.source === 'lfm3-omni')).toBe(true);
+    } finally { reply.mockRestore(); }
+  });
+
   it('lets the story make the well flow, tells everyone, and forgets it on a reset', async () => {
     const map = createDefaultMap();
     const sim = createBrowserSimulation(map, DEFAULT_VILLAGERS, [], { ...DEFAULT_MODEL_SETTINGS, inferenceMode: 'story-sim', enableWebSpeechFallback: false });

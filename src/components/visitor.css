@@ -129,3 +129,11 @@ html:has(.zmaiovo), body:has(.zmaiovo), #root:has(> .zmaiovo) { overflow: hidden
 .z-header .z-spectate { position: relative; justify-self: start; width: 44px; display: grid; place-items: center; color: var(--z-red); }
 .z-spectate svg { width: 1.25rem; height: 1.25rem; stroke-width: 1.5; }
 .z-spectate span { position: absolute; inset: 0; display: grid; place-items: center; font-size: .65rem; }
+
+.z-brain-settings { margin-top: .55rem; padding-bottom: .55rem; border-bottom: 1px dashed #9d7d61; }
+.z-brain-settings .z-setting { border: 0; }
+.z-brain-settings select { max-width: min(66%, 16rem); }
+.z-brain-action { margin-top: .35rem; min-height: 40px; padding: .2rem .6rem; border: 1px solid var(--z-red); color: var(--z-red); }
+.z-brain-action:disabled { opacity: .65; }
+.z-brain-progress { display: flex; align-items: center; gap: .5rem; margin-top: .28rem; color: var(--z-muted); font: .75rem system-ui, sans-serif; }
+.z-brain-progress progress { width: 8rem; max-width: 75%; accent-color: var(--z-red); }

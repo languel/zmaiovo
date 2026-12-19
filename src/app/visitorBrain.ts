@@ -1,0 +1,44 @@
+import type { ChatMessage, ModelSettings } from '../engine/types';
+
+export type PrivateBrain = 'pratt' | 'ollama' | 'openrouter' | 'nim' | 'chatgpt';
+export type VisitorBrain = 'story' | 'omni' | PrivateBrain;
+export type BrainProfile = { id: PrivateBrain; label: string; model: string; available: boolean };
+
+export const OMNI_MODEL = 'LiquidAI/LFM3-Omni-2B-GGUF';
+export const BRAIN_LABELS: Record<VisitorBrain, string> = {
+  story: 'Story Sim',
+  omni: 'Liquid Omni · WebGPU',
+  pratt: 'PrattLLM',
+  ollama: 'Liquid · Ollama',
+  openrouter: 'OpenRouter',
+  nim: 'NVIDIA NIM',
+  chatgpt: 'ChatGPT · Sign in',
+};
+
+export type BrainLane = { id: VisitorBrain; model?: string; baseUrl?: string };
+
+export function replyBrainSettings(settings: ModelSettings, lane: BrainLane): ModelSettings | undefined {
+  if (lane.id === 'story') return;
+  if (lane.id === 'omni') return {
+    ...settings, inferenceMode: 'strict-webgpu', brainEngine: 'lfm3-omni', localApiEnabled: false,
+    enableWebSpeechFallback: false, voiceEngine: 'light',
+  };
+  if (!lane.model || !lane.baseUrl) throw new Error('The selected dialogue brain is not connected.');
+  return {
+    ...settings, inferenceMode: 'local-api', localApiEnabled: true,
+    localApiProvider: lane.id === 'ollama' ? 'ollama' : lane.id === 'chatgpt' ? 'openai' : 'custom',
+    localApiModel: lane.model, localApiUrl: lane.baseUrl, localApiKey: '',
+    enableWebSpeechFallback: false, voiceEngine: 'light',
+  };
+}
+
+export function observedBrain(lane: VisitorBrain, source: ChatMessage['source']): VisitorBrain | null {
+  switch (source) {
+    case 'story-sim': return 'story';
+    case 'lfm3-omni': return 'omni';
+    case 'ollama': return lane === 'ollama' ? 'ollama' : null;
+    case 'openai': return lane === 'chatgpt' ? 'chatgpt' : null;
+    case 'custom-api': return ['pratt', 'openrouter', 'nim'].includes(lane) ? lane : null;
+    default: return null;
+  }
+}

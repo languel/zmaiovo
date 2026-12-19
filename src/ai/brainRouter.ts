@@ -765,7 +765,7 @@ class BrainRouter {
         } else {
           const fresh = synthesizeStorySimReply(villager, partnerName, history, avoidLines, world, greetings);
           runtime.recentUtterances = pushRing(runtime.recentUtterances, fresh);
-          return { ...routed, text: fresh };
+          return { ...routed, source: 'story-sim', text: fresh };
         }
       }
       runtime.recentUtterances = pushRing(runtime.recentUtterances, routed.text);
@@ -803,6 +803,7 @@ class BrainRouter {
     if (settings.inferenceMode === 'story-sim') return null;
 
     if (
+      settings.inferenceMode !== 'local-api' &&
       opts.allowOmniFallback !== false &&
       (settings.inferenceMode === 'lfm3-omni-brain' ||
         settings.brainEngine === 'lfm3-omni' ||

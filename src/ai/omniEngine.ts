@@ -127,7 +127,7 @@ class OmniEngine {
     return { ok: true };
   }
 
-  async load(modelId: string, mmproj?: string): Promise<void> {
+  async load(modelId: string, mmproj?: string, { remember = true } = {}): Promise<void> {
     if (this.model && this.loadedModelId === modelId && this.loadedMmproj === (mmproj ?? '')) {
       return;
     }
@@ -198,7 +198,7 @@ class OmniEngine {
 
       this.loadedModelId = modelId;
       this.loadedMmproj = mmproj ?? '';
-      saveLastLoadedModel({
+      if (remember) saveLastLoadedModel({
         brainEngine: 'lfm3-omni',
         modelId,
         textDtype: 'q4f16',
