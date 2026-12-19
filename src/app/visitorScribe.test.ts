@@ -3,7 +3,7 @@ import { answerVisitorScribe, routeVisitorQuestion } from './visitorScribe';
 
 describe('the visitor Scribe', () => {
   it('answers from the real Zmaiovo controls in the Scribe’s voice', () => {
-    expect(answerVisitorScribe('How do I eavesdrop?')).toMatch(/hold.*ears/i);
+    expect(answerVisitorScribe('How do I eavesdrop?')).toMatch(/whole village.*one conversation.*follow/i);
     expect(answerVisitorScribe('Where is the conversation history?')).toMatch(/Open the Loom.*Traveler/i);
     expect(answerVisitorScribe("I can't hear anyone")).toMatch(/speaker/i);
     expect(answerVisitorScribe('How do I pinch zoom?')).toMatch(/pinch with two/i);

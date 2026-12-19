@@ -3,7 +3,7 @@ import type { Rng } from '../core/rng';
 import { placeKey, placeRef } from './placeNames';
 import { isTextTooSimilar, parseDialogueAndNarration } from './dialogueText';
 import type { SimMind, SimPorts } from './ports';
-import { computeSpatialMix, type SpatialMix } from './spatialMix';
+import { computeSpatialMix, isWholeMapEavesdrop, type SpatialMix } from './spatialMix';
 import { GENERIC_WORLD_CONTEXT, placeName, type WorldContext } from '../world/worldContext';
 import { computeFacing, findNearestWalkableTile, findPath, isTileWalkable } from './pathfinding';
 import { ensureVillagerSprite } from './characterGenerator';
@@ -257,6 +257,46 @@ export class VillageSimulation {
    * app holds the story until a voice is ready, so it does not begin in the browser's voice.
    */
   public holdStory = false;
+  private readonly ambientScenes = new Set<Promise<void>>();
+  private foregroundTurns = 0;
+  private foregroundTail = Promise.resolve();
+
+  private usesSingleSpeechFloor(): boolean {
+    return this.modelSettings.eavesdropSpeech && isWholeMapEavesdrop(this.modelSettings.proximityRadiusTiles);
+  }
+
+  private ambientFloorBusy(): boolean {
+    return this.usesSingleSpeechFloor() && (this.ambientScenes.size > 0 || this.foregroundTurns > 0);
+  }
+
+  private reserveAmbientFloor(): () => void {
+    let release!: () => void;
+    const done = new Promise<void>((resolve) => { release = resolve; });
+    this.ambientScenes.add(done);
+    return () => {
+      this.ambientScenes.delete(done);
+      release();
+    };
+  }
+
+  /** In All listening mode, a welcome or visitor turn gets the floor after the line in progress. */
+  async withVisitorSpeechFloor<T>(run: () => Promise<T>): Promise<T> {
+    if (!this.usesSingleSpeechFloor()) return run();
+    this.foregroundTurns += 1;
+    const previous = this.foregroundTail;
+    const turn = (async () => {
+      await previous;
+      await Promise.all(this.ambientScenes);
+      return run();
+    })();
+    this.foregroundTail = turn.then(() => {}, () => {});
+    try {
+      return await turn;
+    } finally {
+      this.foregroundTurns -= 1;
+    }
+  }
+
   /**
    * Whether the Scribe has set the story. Until then characters only greet each other and
    * make small talk, and no scene beats are told; the Scribe's prologue sets it.
@@ -765,12 +805,13 @@ export class VillageSimulation {
    * narrator, or if the prologue cannot be told, the story is simply set.
    */
   private maybeTellPrologue() {
-    if (this.storySet || this.prologueRunning || this.holdStory || this.paused) return;
+    if (this.storySet || this.prologueRunning || this.holdStory || this.paused || this.ambientFloorBusy()) return;
     if (!this.modelSettings.narratorEnabled || this.density('scribe') === 0) {
       this.storySet = true;
       return;
     }
     this.prologueRunning = true;
+    const releaseFloor = this.reserveAmbientFloor();
     void (async () => {
       try {
         const conv = this.getOrCreateHumanConversation('narrator');
@@ -802,6 +843,7 @@ export class VillageSimulation {
       } finally {
         this.storySet = true;
         this.prologueRunning = false;
+        releaseFloor();
         this.notify(true);
       }
     })();
@@ -1530,6 +1572,7 @@ export class VillageSimulation {
       this.density('talk') > 0 &&
       this.simTimeMs >= this.overtureUntilSim &&
       !this.holdStory &&
+      !this.ambientFloorBusy() &&
       !rt.activeConversationId &&
       !rt.walkAndTalk &&
       (!rt.errand || rt.errand.targetId === res.blockerId)
@@ -1641,11 +1684,12 @@ export class VillageSimulation {
   private maybeTellVillageLife() {
     const d = this.density('scribe');
     if (d <= 0.5 || !this.modelSettings.narratorEnabled || !this.storySet || this.holdStory || this.paused) return;
-    if (this.villageLifeRunning || this.prologueRunning) return;
+    if (this.villageLifeRunning || this.prologueRunning || this.ambientFloorBusy()) return;
     const every = (240 - 190 * (d - 0.5) * 2) * 1000 * this.paceStretch();
     if (this.simTimeMs - this.lastNarrationSimMs < every) return;
     if ([...this.runtimes.values()].some((rt) => rt.activeConversationId)) return;
     this.villageLifeRunning = true;
+    const releaseFloor = this.reserveAmbientFloor();
     this.lastNarrationSimMs = this.simTimeMs;
     void (async () => {
       try {
@@ -1665,6 +1709,7 @@ export class VillageSimulation {
         // A moment that cannot be told is simply not told.
       } finally {
         this.villageLifeRunning = false;
+        releaseFloor();
       }
     })();
   }
@@ -1684,7 +1729,7 @@ export class VillageSimulation {
     const gapFor = (id: string) => (quietTooLong ? 0 : this.restMs(id));
 
     // 1. Pair nearby villagers (idle OR walking) so passersby stop and interact visibly
-    if (this.modelSettings.autoConverse && !this.holdStory && talk > 0 && this.simTimeMs >= this.overtureUntilSim) {
+    if (this.modelSettings.autoConverse && !this.holdStory && !this.ambientFloorBusy() && talk > 0 && this.simTimeMs >= this.overtureUntilSim) {
       // After a long quiet, one pair only: the rest keep their rests.
       pairing: for (let i = 0; i < runtimesList.length; i++) {
         const a = runtimesList[i];
@@ -1737,7 +1782,7 @@ export class VillageSimulation {
             waiter.path = [];
             this.lastMoveSimMs.set(waiter.id, this.simTimeMs + 6000);
           }
-          if (quietTooLong) break pairing;
+          if (quietTooLong || this.usesSingleSpeechFloor()) break pairing;
           break;
         }
       }
@@ -2174,7 +2219,8 @@ export class VillageSimulation {
     if (!rtA || !rtB || !cfgA || !cfgB) return undefined;
 
     // A villager can only be in one conversation at a time.
-    if (rtA.activeConversationId || rtB.activeConversationId) return undefined;
+    if (rtA.activeConversationId || rtB.activeConversationId || this.ambientFloorBusy()) return undefined;
+    const releaseFloor = this.reserveAmbientFloor();
     const convId = `conv-${this.now()}-${this.rng().toString(36).slice(2, 6)}`;
 
     const conv: Conversation = {
@@ -2254,6 +2300,12 @@ export class VillageSimulation {
       // The line still being spoken, then its breath: the next reply is written meanwhile.
       let previous: Promise<void> = Promise.resolve();
       for (const [speakerCfg, speakerRt, partnerCfg] of turns) {
+        // In All mode, give a waiting traveler the next gap rather than preparing
+        // another line while the current one is still playing.
+        if (this.usesSingleSpeechFloor()) {
+          await previous;
+          if (this.foregroundTurns > 0) { calledAway = true; break; }
+        }
         await this.whenRunning();
         if (!this.runtimes.has(speakerCfg.id) || !this.runtimes.has(partnerCfg.id)) break;
         // Someone was called away (the player sent them off): the talk ends here.
@@ -2329,7 +2381,7 @@ export class VillageSimulation {
       });
       this.appendWorldEvent(rtB, bSummary);
 
-      if (!calledAway && this.modelSettings.narratorEnabled && this.modelSettings.narrateEvents && this.storySet && this.scribeFrames('closing')) {
+      if (!calledAway && !(this.usesSingleSpeechFloor() && this.foregroundTurns > 0) && this.modelSettings.narratorEnabled && this.modelSettings.narrateEvents && this.storySet && this.scribeFrames('closing')) {
         const closing = await this.mind.generateSceneBeat({
         world: this.world,
         cast: this.castPronouns(),
@@ -2359,6 +2411,7 @@ export class VillageSimulation {
       // Ignore transient errors in background chatter
     } finally {
       conv.active = false;
+      releaseFloor();
       for (const [rt, cfg] of [
         [rtA, cfgA],
         [rtB, cfgB],

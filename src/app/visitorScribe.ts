@@ -2,7 +2,7 @@ export const SCRIBE_ID = 'narrator';
 
 export const VISITOR_HELP = [
   { title: 'Talk', text: 'Tap a villager, or choose a name under Talk to. Choose The Scribe to ask about the village or the controls.' },
-  { title: 'Listen', text: 'Press and hold a villager to follow and overhear them. Drag or pinch to take the camera back.' },
+  { title: 'Listen', text: 'You can hear the whole village, one conversation at a time. Hold a villager to follow; drag or pinch to stop.' },
   { title: 'Read', text: 'The Loom keeps the Scribe’s telling and every conversation from your visit.' },
 ] as const;
 
@@ -16,7 +16,7 @@ export function answerVisitorScribe(question: string): string | undefined {
     return 'See the speaker at the top? Touch it to let the village sound through or quiet it again. On your first visit, the voices can take a moment to arrive.';
   }
   if (/\b(?:follow|overhear|eavesdrop|listen in|long press|long tap)\b/.test(text)) {
-    return 'Rest a finger on a villager and hold it there a moment. Your eyes and ears will go with them. Drag or pinch the map to let them go.';
+    return 'You can hear the whole village, one conversation at a time. Rest a finger on a villager to follow them. Drag or pinch the map to let them go.';
   }
   if (/\b(?:zoom|pinch|pan|drag|move (?:the camera|around)|camera|scroll|walk (?:around|over)|map)\b/.test(text)) {
     return 'Drag the cloth with one finger to look around, or pinch with two to draw closer. Tap an empty path if you want your Traveler to walk there.';

@@ -11,6 +11,7 @@ import { visitorThread, WELL_SPEAKER, type VisitorLine } from '../app/visitorThr
 import { VisitorChronicle, VISITOR_PROLOGUE, type ChronicleLine } from '../app/visitorChronicle';
 import { answerVisitorScribe, routeVisitorQuestion, SCRIBE_ID, VISITOR_HELP } from '../app/visitorScribe';
 import { DEFAULT_MODEL_SETTINGS } from '../data/defaultData';
+import { EAVESDROP_WHOLE_MAP_RADIUS } from '../engine/spatialMix';
 import type { ModelSettings } from '../engine/types';
 import { villageMusic } from '../music/villageMusic';
 import { DEFAULT_AESTHETIC_SETTINGS } from '../utils/aestheticThemes';
@@ -38,6 +39,7 @@ function newVisit() {
     enableWebSpeechFallback: false,
     enableOmniTts: false,
     interludeSeconds: 10,
+    proximityRadiusTiles: EAVESDROP_WHOLE_MAP_RADIUS,
   };
   const sim = createBrowserSimulation(pack.map, cast, [], settings, pack.context, { timers: 'sim' });
   sim.holdStory = true;
@@ -151,10 +153,12 @@ export default function VisitorApp() {
       sim.holdStory = true;
       try {
         // Separate stitched paragraphs give the local voice natural breaths.
-        for (const paragraph of VISITOR_PROLOGUE.split('\n\n')) {
-          if (audioChoiceEpoch.current !== epoch) break;
-          await brainRouter.speakNarration(paragraph, sim.modelSettings);
-        }
+        await sim.withVisitorSpeechFloor(async () => {
+          for (const paragraph of VISITOR_PROLOGUE.split('\n\n')) {
+            if (audioChoiceEpoch.current !== epoch) break;
+            await brainRouter.speakNarration(paragraph, sim.modelSettings);
+          }
+        });
       } finally {
         welcomePending.current = false;
         sim.holdStory = waitingForReply.current;
@@ -186,36 +190,42 @@ export default function VisitorApp() {
     setDraft('');
     setNotice('');
     setWaiting(true);
-    setPendingSpeaker(targetName);
-    const previousReplies = new Set(visitorThread(sim.conversations, sim.player.id, castIds).filter(({ senderId }) => senderId === targetId).map(({ id }) => id));
-    // Only this deliberate visitor turn uses the configured private provider.
-    // The opening, band and ambient village stay on the local story path.
-    const previous = sim.modelSettings;
-    const usePrivateDialogue = !toScribe && PRIVATE_ROUTES && dialogue && !previous.localApiEnabled;
-    if (usePrivateDialogue) sim.updateSettings({
-      ...previous,
-      inferenceMode: 'local-api',
-      localApiEnabled: true,
-      localApiProvider: dialogue.id === 'ollama' ? 'ollama' : 'custom',
-      localApiUrl: `${location.origin}${PRIVATE_ROUTES}/dialogue`,
-      localApiModel: dialogue.model,
-      localApiKey: '',
-    });
+    setPendingSpeaker('');
     try {
-      if (toScribe) await sim.sendUserTextToScribe(line, sound, answerVisitorScribe(line));
-      else await sim.sendUserTextToVillager(targetId, line, sound, false);
-      const reply = visitorThread(sim.conversations, sim.player.id, castIds).find(({ id, senderId }) => senderId === targetId && !previousReplies.has(id));
-      if (!reply) setNotice(usePrivateDialogue ? `${dialogue.label} returned no spoken reply. You can try again.` : 'No reply yet. You can try again.');
-    } catch {
-      setNotice(usePrivateDialogue ? `${dialogue.label} couldn’t answer. You can try again.` : `${targetName} couldn’t answer. You can try again.`);
-    } finally {
-      if (usePrivateDialogue && sim.modelSettings.localApiUrl.endsWith(`${PRIVATE_ROUTES}/dialogue`)) {
-        sim.updateSettings({ ...sim.modelSettings,
-          inferenceMode: previous.inferenceMode, localApiEnabled: previous.localApiEnabled,
-          localApiProvider: previous.localApiProvider, localApiUrl: previous.localApiUrl,
-          localApiModel: previous.localApiModel, localApiKey: previous.localApiKey,
+      await sim.withVisitorSpeechFloor(async () => {
+        setPendingSpeaker(targetName);
+        const previousReplies = new Set(visitorThread(sim.conversations, sim.player.id, castIds).filter(({ senderId }) => senderId === targetId).map(({ id }) => id));
+        // Only this deliberate visitor turn uses the configured private provider.
+        // The opening, band and ambient village stay on the local story path.
+        const previous = sim.modelSettings;
+        const usePrivateDialogue = !toScribe && PRIVATE_ROUTES && dialogue && !previous.localApiEnabled;
+        if (usePrivateDialogue) sim.updateSettings({
+          ...previous,
+          inferenceMode: 'local-api',
+          localApiEnabled: true,
+          localApiProvider: dialogue.id === 'ollama' ? 'ollama' : 'custom',
+          localApiUrl: `${location.origin}${PRIVATE_ROUTES}/dialogue`,
+          localApiModel: dialogue.model,
+          localApiKey: '',
         });
-      }
+        try {
+          if (toScribe) await sim.sendUserTextToScribe(line, sound, answerVisitorScribe(line));
+          else await sim.sendUserTextToVillager(targetId, line, sound, false);
+          const reply = visitorThread(sim.conversations, sim.player.id, castIds).find(({ id, senderId }) => senderId === targetId && !previousReplies.has(id));
+          if (!reply) setNotice(usePrivateDialogue ? `${dialogue.label} returned no spoken reply. You can try again.` : 'No reply yet. You can try again.');
+        } catch {
+          setNotice(usePrivateDialogue ? `${dialogue.label} couldn’t answer. You can try again.` : `${targetName} couldn’t answer. You can try again.`);
+        } finally {
+          if (usePrivateDialogue && sim.modelSettings.localApiUrl.endsWith(`${PRIVATE_ROUTES}/dialogue`)) {
+            sim.updateSettings({ ...sim.modelSettings,
+              inferenceMode: previous.inferenceMode, localApiEnabled: previous.localApiEnabled,
+              localApiProvider: previous.localApiProvider, localApiUrl: previous.localApiUrl,
+              localApiModel: previous.localApiModel, localApiKey: previous.localApiKey,
+            });
+          }
+        }
+      });
+    } finally {
       waitingForReply.current = false;
       sim.holdStory = welcomePending.current;
       submitting.current = false;
@@ -304,7 +314,7 @@ export default function VisitorApp() {
                 </button>
               </div>
               {dialogue ? <p className="z-notice">Private text test · {dialogue.label}{dialogue.id === 'pratt' ? ' receives this exchange.' : ' runs on this Mac.'}</p> : null}
-              {waiting || notice ? <p className="z-notice" role="status">{notice || `${pendingSpeaker} is listening…`}</p> : null}
+              {waiting || notice ? <p className="z-notice" role="status">{notice || (pendingSpeaker ? `${pendingSpeaker} is listening…` : 'Waiting for a pause…')}</p> : null}
               {sound && lightVoiceStatus === 'loading' ? (
                 <p className="z-notice" role="status">Preparing Light Voice…</p>
               ) : null}
