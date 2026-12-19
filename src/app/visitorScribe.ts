@@ -2,12 +2,12 @@ export const SCRIBE_ID = 'narrator';
 
 export const VISITOR_HELP = [
   { title: 'Talk', text: 'Tap a villager, or choose a name under Talk to. Choose The Scribe to ask about the village or the controls.' },
-  { title: 'Listen', text: 'You can hear the whole village, one conversation at a time. Hold a villager to follow; drag or pinch to stop.' },
+  { title: 'Listen', text: 'By default you hear the whole village, one conversation at a time. Hold a villager to follow; drag or pinch to stop.' },
   { title: 'Read', text: 'The Loom keeps the Scribe’s telling and every conversation from your visit.' },
 ] as const;
 
 /** The Scribe knows the actual visitor controls, also when no model is connected. */
-export function answerVisitorScribe(question: string): string | undefined {
+export function answerVisitorScribe(question: string, wholeVillage = true): string | undefined {
   const text = question.toLowerCase().replace(/[’']/g, '');
   if (/\b(?:loom|transcript|conversation history|read (?:it|the story|our conversation))\b/.test(text)) {
     return 'Open the Loom at the top, Traveler. I weave what the villagers say, what you ask, and what I tell, in the order it happens. The cloth is for this visit.';
@@ -16,7 +16,9 @@ export function answerVisitorScribe(question: string): string | undefined {
     return 'See the speaker at the top? Touch it to let the village sound through or quiet it again. On your first visit, the voices can take a moment to arrive.';
   }
   if (/\b(?:follow|overhear|eavesdrop|listen in|long press|long tap)\b/.test(text)) {
-    return 'You can hear the whole village, one conversation at a time. Rest a finger on a villager to follow them. Drag or pinch the map to let them go.';
+    return wholeVillage
+      ? 'You can hear the whole village, one conversation at a time. Rest a finger on a villager to follow them. Drag or pinch the map to let them go.'
+      : 'You’re listening nearby. Hold a villager to follow and hear them up close, or choose Whole village in Settings to hear from farther away.';
   }
   if (/\b(?:zoom|pinch|pan|drag|move (?:the camera|around)|camera|scroll|walk (?:around|over)|map)\b/.test(text)) {
     return 'Drag the cloth with one finger to look around, or pinch with two to draw closer. Tap an empty path if you want your Traveler to walk there.';

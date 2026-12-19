@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { ArrowRight, ChevronDown, CircleHelp, Volume2, VolumeX } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, useLayoutEffect, type FormEvent } from 'react';
+import { ArrowRight, ChevronDown, CircleHelp, Settings2, Volume2, VolumeX } from 'lucide-react';
 import { getAudioContext } from '../ai/audioPipeline';
 import { brainRouter } from '../ai/brainRouter';
 import { phononEngine } from '../ai/phononEngine';
@@ -11,7 +11,7 @@ import { visitorThread, WELL_SPEAKER, type VisitorLine } from '../app/visitorThr
 import { VisitorChronicle, VISITOR_PROLOGUE, type ChronicleLine } from '../app/visitorChronicle';
 import { answerVisitorScribe, routeVisitorQuestion, SCRIBE_ID, VISITOR_HELP } from '../app/visitorScribe';
 import { DEFAULT_MODEL_SETTINGS } from '../data/defaultData';
-import { EAVESDROP_WHOLE_MAP_RADIUS } from '../engine/spatialMix';
+import { EAVESDROP_WHOLE_MAP_RADIUS, isWholeMapEavesdrop } from '../engine/spatialMix';
 import type { ModelSettings } from '../engine/types';
 import { villageMusic } from '../music/villageMusic';
 import { DEFAULT_AESTHETIC_SETTINGS } from '../utils/aestheticThemes';
@@ -64,6 +64,8 @@ export default function VisitorApp() {
   const [settings, setSettings] = useState(initial);
   const [entered, setEntered] = useState(false);
   const [sound, setSound] = useState(false);
+  const [musicOn, setMusicOn] = useState(true);
+  const [largeText, setLargeText] = useState(false);
   const [lightVoiceStatus, setLightVoiceStatus] = useState(() => phononEngine.getProgress().status);
   const [view, setView] = useState<'village' | 'loom'>('village');
   const [draft, setDraft] = useState('');
@@ -83,6 +85,10 @@ export default function VisitorApp() {
   const speakerName = names.get(speakerId) ?? 'the village';
   const fingerprint = useRef('');
   const help = useRef<HTMLDialogElement>(null);
+  const preferences = useRef<HTMLDialogElement>(null);
+  const appFrame = useRef<HTMLDivElement>(null);
+  const chatLog = useRef<HTMLElement>(null);
+  const readingLatest = useRef(true);
   const submitting = useRef(false);
   const welcomePending = useRef(false);
   const audioChoiceEpoch = useRef(0);
@@ -121,6 +127,25 @@ export default function VisitorApp() {
     return () => { stopThread(); stopEar(); stopDriver(); };
   }, [sim, castIds, chronicle]);
 
+  // iOS changes the visual viewport when its keyboard opens, not always the layout viewport.
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    const frame = appFrame.current;
+    if (!viewport || !frame) return;
+    const fit = () => {
+      if (viewport.scale === 1) frame.style.setProperty('--z-view-height', `${viewport.height}px`);
+      else frame.style.removeProperty('--z-view-height');
+    };
+    fit();
+    viewport.addEventListener('resize', fit);
+    return () => viewport.removeEventListener('resize', fit);
+  }, []);
+
+  useLayoutEffect(() => {
+    const log = chatLog.current;
+    if (view === 'village' && log && readingLatest.current) log.scrollTop = log.scrollHeight;
+  }, [lines, view]);
+
   const updateSettings = (patch: Partial<ModelSettings>) => {
     const next = { ...sim.modelSettings, ...patch };
     sim.updateSettings(next);
@@ -139,7 +164,7 @@ export default function VisitorApp() {
     try {
       // Open the shared audio context during the tap; the voice may arrive much later.
       getAudioContext();
-      villageMusic.setEnabled(true, { remember: false });
+      villageMusic.setEnabled(musicOn, { remember: false });
     } catch {
       setNotice('Music is unavailable in this browser.');
     }
@@ -209,7 +234,7 @@ export default function VisitorApp() {
           localApiKey: '',
         });
         try {
-          if (toScribe) await sim.sendUserTextToScribe(line, sound, answerVisitorScribe(line));
+          if (toScribe) await sim.sendUserTextToScribe(line, sound, answerVisitorScribe(line, isWholeMapEavesdrop(sim.modelSettings.proximityRadiusTiles)));
           else await sim.sendUserTextToVillager(targetId, line, sound, false);
           const reply = visitorThread(sim.conversations, sim.player.id, castIds).find(({ id, senderId }) => senderId === targetId && !previousReplies.has(id));
           if (!reply) setNotice(usePrivateDialogue ? `${dialogue.label} returned no spoken reply. You can try again.` : 'No reply yet. You can try again.');
@@ -234,26 +259,29 @@ export default function VisitorApp() {
   }
 
   return (
-    <div className="zmaiovo">
+    <div className="zmaiovo" ref={appFrame} data-large-text={largeText || undefined}>
       <div className="z-cloth">
         <header className="z-header">
-          <div>
-            <h1>Zmaiovo</h1>
-            <p>A village in drought.</p>
-          </div>
+          <span className="z-mark" aria-hidden="true">✣</span>
+          <h1 className="sr-only">Zmaiovo: A village in drought</h1>
           <nav aria-label="The village and its story">
             <button type="button" aria-current={view === 'village' ? 'page' : undefined} onClick={() => setView('village')}>Village</button>
-            <button type="button" aria-current={view === 'loom' ? 'page' : undefined} onClick={() => setView('loom')}>Loom</button>
+            <button type="button" disabled={!entered} aria-current={view === 'loom' ? 'page' : undefined} onClick={() => setView('loom')}>Loom</button>
+          </nav>
+          <div className="z-tools">
             <button type="button" className="z-audio" aria-label={sound ? 'Turn sound off' : 'Turn sound on'} aria-pressed={sound} onClick={() => entered ? setPlayback(!sound, !welcomeSpoken.current) : enter(true)}>
               {sound ? <Volume2 aria-hidden="true" /> : <VolumeX aria-hidden="true" />}
+            </button>
+            <button type="button" className="z-settings-toggle" aria-label="Settings" aria-haspopup="dialog" onClick={() => preferences.current?.showModal()}>
+              <Settings2 aria-hidden="true" />
             </button>
             <button type="button" className="z-help-toggle" aria-label="Help" aria-haspopup="dialog" onClick={() => help.current?.showModal()}>
               <CircleHelp aria-hidden="true" />
             </button>
-          </nav>
+          </div>
         </header>
-        <main className="z-world" aria-label={view === 'village' ? 'Zmeyovo village' : 'The Loom'}>
-          <div className="z-map" hidden={view !== 'village'}>
+        <main className="z-world" data-entered={entered} aria-label="Zmaiovo village and story">
+          <div className="z-map">
             <VillageView sim={sim} villagers={cast} settings={settings} aestheticSettings={AESTHETIC}
               sidebarOpen={false} visitorView visitorSpeakerId={speakerId} onVisitorSpeakerChange={setSpeakerId}
               onUpdateSettings={updateSettings} onOpenMonitor={() => undefined} />
@@ -261,7 +289,8 @@ export default function VisitorApp() {
               <div className="z-entry">
                 <div className="z-entry-paper">
                   <span className="z-flower" aria-hidden="true">✣</span>
-                  <h2>The well has run dry.</h2>
+                  <h2>Zmaiovo</h2>
+                  <p className="z-subtitle">A village in drought</p>
                   <p className="z-entry-voice">The Scribe</p>
                   <p className="z-prologue">{VISITOR_PROLOGUE}</p>
                   <button type="button" className="z-primary" onClick={() => enter(true)}><Volume2 aria-hidden="true" /> Enter with sound</button>
@@ -270,8 +299,17 @@ export default function VisitorApp() {
               </div>
             ) : null}
           </div>
-          {view === 'loom' ? (
-            <section className="z-loom">
+          {entered ? (
+          <div className="z-panel">
+            <div className="z-log">
+              <aside className="z-recent" ref={chatLog} hidden={view !== 'village'} aria-label="Conversation" aria-live="polite" tabIndex={0} onScroll={(event) => {
+                const log = event.currentTarget;
+                readingLatest.current = log.scrollHeight - log.clientHeight - log.scrollTop < 32;
+              }}>
+                {lines.length ? <Thread lines={lines} visitorId={sim.player.id} names={names} /> :
+                  <p className="z-recent-empty">Your conversations appear here. The <button type="button" onClick={() => setView('loom')}>Loom</button> also keeps the village’s story.</p>}
+              </aside>
+              <section className="z-loom" hidden={view !== 'loom'} aria-label="The Loom log" tabIndex={0}>
               <div className="z-loom-head">
                 <span className="z-flower" aria-hidden="true">✣</span>
                 <h2>The Loom</h2>
@@ -290,12 +328,8 @@ export default function VisitorApp() {
                   ))}
                 </ol>
               ) : <p className="z-empty">The story begins when you enter the village.</p>}
-              <button type="button" className="z-return" onClick={() => setView('village')}>Return to the village <ArrowRight aria-hidden="true" /></button>
-            </section>
-          ) : null}
-        </main>
-        {entered ? (
-          <div className={view === 'loom' ? 'z-foot z-foot-single' : 'z-foot'}>
+              </section>
+            </div>
             <form className="z-compose" onSubmit={send}>
               <div className="z-recipient">
                 <label htmlFor="z-speaker">Talk to</label>
@@ -322,18 +356,36 @@ export default function VisitorApp() {
                 <p className="z-notice" role="status">Light Voice is unavailable. <button type="button" className="underline" onClick={() => setPlayback(true, true)}>Retry voice</button></p>
               ) : null}
             </form>
-            {view === 'village' ? <aside className="z-recent" aria-label="Latest exchange" aria-live="polite">
-              {lines.length ? <Thread lines={lines.slice(-2)} visitorId={sim.player.id} names={names} /> :
-                <p className="z-recent-empty">Your first exchange will leave a stitch in the <button type="button" onClick={() => setView('loom')}>Loom</button>.</p>}
-            </aside> : null}
           </div>
-        ) : null}
+          ) : null}
+        </main>
+        <dialog ref={preferences} className="z-help" aria-labelledby="z-settings-title" onClick={(event) => {
+          if (event.target === event.currentTarget) event.currentTarget.close();
+        }}>
+          <section className="z-help-paper">
+            <h2 id="z-settings-title">Settings</h2>
+            <div className="z-setting">
+              <label htmlFor="z-listening">Listening range</label>
+              <select id="z-listening" value={settings.proximityRadiusTiles} onChange={(event) => updateSettings({ proximityRadiusTiles: Number(event.target.value) })}>
+                <option value={EAVESDROP_WHOLE_MAP_RADIUS}>Whole village</option>
+                <option value={DEFAULT_MODEL_SETTINGS.proximityRadiusTiles}>Nearby</option>
+              </select>
+            </div>
+            <label className="z-setting"><span>Village music</span><input type="checkbox" checked={musicOn} onChange={(event) => {
+              setMusicOn(event.target.checked);
+              villageMusic.setEnabled(sound && event.target.checked, { remember: false });
+            }} /></label>
+            <label className="z-setting"><span>Larger story text</span><input type="checkbox" checked={largeText} onChange={(event) => setLargeText(event.target.checked)} /></label>
+            <form method="dialog"><button className="z-primary" type="submit">Close</button></form>
+          </section>
+        </dialog>
         <dialog ref={help} className="z-help" aria-labelledby="z-help-title" onClick={(event) => {
           if (event.target === event.currentTarget) event.currentTarget.close();
         }}>
           <section className="z-help-paper">
             <span className="z-flower" aria-hidden="true">✣</span>
-            <h2 id="z-help-title">Visiting Zmaiovo</h2>
+            <h2 id="z-help-title">Zmaiovo</h2>
+            <p className="z-subtitle">A village in drought</p>
             <dl>
               {VISITOR_HELP.map(({ title, text }) => <div key={title}><dt>{title}</dt><dd>{text}</dd></div>)}
             </dl>
