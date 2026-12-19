@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { PATH_CHAT, PATH_TTS, MODEL, routePayload } from './protocol.mjs';
 
 test('chat accepts bounded text only and strips arbitrary request parameters', () => {
