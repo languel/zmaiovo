@@ -11,6 +11,7 @@ import { createBrowserSimulation } from '../app/browserSimulation';
 import { startMusicEar } from '../app/musicEar';
 import { startSimulationDriver } from '../app/simulationDriver';
 import { createVisitorAudioHandoff, visitorBrowserAudioSession } from '../app/visitorAudioHandoff';
+import { canAcceptTemporaryKey, createTemporaryKeySession } from '../app/visitorTemporaryKey';
 import { useVisitorLocalBrains } from '../app/useVisitorLocalBrains';
 import { BRAIN_LABELS, observedBrain, OMNI_MODEL, replyBrainSettings, type BrainLane, type VisitorBrain } from '../app/visitorBrain';
 import { appendDictation, createDictation, dictationConstructor, DRAFT_LIMIT, type DictationStage } from '../app/visitorDictation';
@@ -91,6 +92,12 @@ export default function VisitorApp() {
   });
   const micActive = micStage !== 'idle';
   const privateBrains = useVisitorLocalBrains();
+  const [temporaryModel, setTemporaryModel] = useState<string | null>(null);
+  const [temporaryAllowed, setTemporaryAllowed] = useState(false);
+  const [temporaryNote, setTemporaryNote] = useState('');
+  const temporaryInput = useRef<HTMLInputElement>(null);
+  const temporaryModelInput = useRef<HTMLInputElement>(null);
+  const [temporaryKey] = useState(() => createTemporaryKeySession(setTemporaryModel, () => canAcceptTemporaryKey(window, navigator)));
   const [brain, setBrain] = useState<VisitorBrain>('story');
   const [omniProgress, setOmniProgress] = useState(() => omniEngine.progress);
   const [omniStarting, setOmniStarting] = useState(false);
@@ -99,6 +106,8 @@ export default function VisitorApp() {
   const selectedLane: BrainLane | undefined =
     brain === 'story' ? { id: 'story' } :
     brain === 'omni' ? (omniProgress.status === 'ready' ? { id: 'omni' } : undefined) :
+    brain === 'openrouter-session' ? (temporaryModel && temporaryAllowed
+      ? { id: brain, model: temporaryModel, textOverride: temporaryKey.settings } : undefined) :
     privateBrains.lane(brain);
   const [speakerId, setSpeakerId] = useState(WELL_SPEAKER);
   const [pendingSpeaker, setPendingSpeaker] = useState('');
@@ -124,6 +133,28 @@ export default function VisitorApp() {
   const welcomePending = useRef(false);
   const audioChoiceEpoch = useRef(0);
   const waitingForReply = useRef(false);
+
+  useEffect(() => {
+    // No other tab or frame should be able to read a pasted credential.
+    if (window.opener) window.opener = null;
+    const forget = () => {
+      temporaryKey.clear();
+      if (temporaryInput.current) temporaryInput.current.value = '';
+    };
+    const check = () => {
+      const safe = canAcceptTemporaryKey(window, navigator);
+      setTemporaryAllowed(safe);
+      if (!safe) forget();
+    };
+    check();
+    window.addEventListener('pagehide', forget);
+    navigator.serviceWorker?.addEventListener('controllerchange', check);
+    return () => {
+      window.removeEventListener('pagehide', forget);
+      navigator.serviceWorker?.removeEventListener('controllerchange', check);
+      forget();
+    };
+  }, [temporaryKey]);
 
   useEffect(() => {
     if (!dictation) return;
@@ -153,6 +184,7 @@ export default function VisitorApp() {
   }
 
   function changeBrain(id: VisitorBrain) {
+    if (temporaryInput.current) temporaryInput.current.value = '';
     setBrain(id);
     setNotice('');
   }
@@ -512,7 +544,9 @@ export default function VisitorApp() {
           </div>
           ) : null}
         </main>
-        <dialog ref={preferences} className="z-help" aria-labelledby="z-settings-title" onClick={(event) => {
+        <dialog ref={preferences} className="z-help" aria-labelledby="z-settings-title" onClose={() => {
+          if (temporaryInput.current) temporaryInput.current.value = '';
+        }} onClick={(event) => {
           if (event.target === event.currentTarget) event.currentTarget.close();
         }}>
           <section className="z-help-paper">
@@ -523,6 +557,7 @@ export default function VisitorApp() {
                 <select id="z-brain" value={brain} disabled={waiting} onChange={(event) => changeBrain(event.target.value as VisitorBrain)}>
                   <option value="story">{BRAIN_LABELS.story}</option>
                   <option value="omni">{BRAIN_LABELS.omni}</option>
+                  <option value="openrouter-session">{BRAIN_LABELS['openrouter-session']}</option>
                   {privateBrains.choices.map(({ id, label, available }) => <option key={id} value={id}>{label}{available ? '' : ' · Setup'}</option>)}
                 </select>
               </div>
@@ -538,6 +573,28 @@ export default function VisitorApp() {
                 </div> : null}
                 {omniProgress.status === 'error' ? <p className="z-notice" role="status">{omniProgress.error || 'This device could not load the model.'} You can switch back to Story Sim.</p> : null}
               </> : null}
+              {brain === 'openrouter-session' ? <>
+                <p className="z-notice" id="z-temp-key-note">Only for this tab. Zmaiovo doesn’t save the key or send it to a Zmaiovo server. OpenRouter receives it and your conversation when you send. Use a separate, spend-limited test key; browser extensions can still see it.</p>
+                {!temporaryAllowed ? <p className="z-notice" role="status">Open Zmaiovo in a normal Safari tab to use a temporary key.</p> :
+                  temporaryModel ? <>
+                    <p className="z-notice" role="status">Active for {temporaryModel}. Cleared after 20 minutes, 12 requests, or when you leave this page.</p>
+                    <button className="z-brain-action" type="button" onClick={() => { temporaryKey.clear(); setTemporaryNote('Temporary key cleared.'); }}>Forget key</button>
+                  </> : <>
+                    <label className="z-temp-field" htmlFor="z-temporary-key">OpenRouter API key
+                      <input id="z-temporary-key" ref={temporaryInput} type="password" autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={170} aria-describedby="z-temp-key-note" />
+                    </label>
+                    <label className="z-temp-field" htmlFor="z-temporary-model">Model ID
+                      <input id="z-temporary-model" ref={temporaryModelInput} type="text" placeholder="provider/model" autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={165} />
+                    </label>
+                    <button className="z-brain-action" type="button" onClick={() => {
+                      const input = temporaryInput.current;
+                      const ready = temporaryKey.use(input?.value.trim() ?? '', temporaryModelInput.current?.value.trim() ?? '');
+                      if (input) input.value = '';
+                      setTemporaryNote(ready ? '' : 'Enter an OpenRouter key and an explicit model ID.');
+                    }}>Use key for this visit</button>
+                  </>}
+                {temporaryNote ? <p className="z-notice" role="status">{temporaryNote}</p> : null}
+              </> : null}
               {privateBrains.local && brain === 'chatgpt' ? <>
                 <p className="z-notice">The current exchange goes to OpenAI for a text reply. No microphone audio is sent to this brain.</p>
                 {(privateBrains.siwc.connected || privateBrains.siwc.signedIn) ? <button type="button" className="z-brain-action" onClick={privateBrains.disconnect} disabled={waiting}>Disconnect ChatGPT</button> :
@@ -545,7 +602,7 @@ export default function VisitorApp() {
                    <p className="z-notice">Enable the private sign-in pilot and open the Mac loopback URL in the handoff.</p>}
                 {privateBrains.signInNote ? <p className="z-notice" role="status">{privateBrains.signInNote}</p> : null}
               </> : null}
-              {privateBrains.local && brain !== 'story' && brain !== 'omni' && brain !== 'chatgpt' ? (
+              {privateBrains.local && brain !== 'story' && brain !== 'omni' && brain !== 'openrouter-session' && brain !== 'chatgpt' ? (
                 <p className="z-notice">{!selectedLane ? 'Configure this provider in the local setup, then restart the dev server.' : brain === 'ollama' ? 'Replies stay on this Mac.' : `The current exchange goes to ${BRAIN_LABELS[brain]}.`}</p>
               ) : null}
               {lastReply ? <p className="z-notice" role="status">{lastReply}</p> : null}

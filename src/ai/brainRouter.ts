@@ -15,6 +15,7 @@ import type {
   ChatMessage,
   ModelProgress,
   ModelSettings,
+  ReplyModelSettings,
   TelemetryEvent,
   TextDtype,
   VillagerConfig,
@@ -468,7 +469,7 @@ class BrainRouter {
      * `story` (the default) once it is under way.
      */
     phase?: 'greetings' | 'story';
-    settings: ModelSettings;
+    settings: ReplyModelSettings;
     onChunk?: (chunk: string) => void;
     onBeforeSpeak?: (info: {
       text: string;
@@ -754,7 +755,7 @@ class BrainRouter {
             content: `STOP. "${routed.text}" repeats what was already said. Answer ${partnerName} in your own words instead: a new observation, question, or next step, under 35 words. Never echo their line.`,
           },
         ];
-        const retry = await this.runTextBrain(retryMessages, settings, {
+        const retry = settings.visitorTextOverride ? null : await this.runTextBrain(retryMessages, settings, {
           maxTokens: 125,
           temperature: 0.92,
           logLabel: `${villager.name} → ${partnerName} (Pivot)`,
@@ -791,7 +792,7 @@ class BrainRouter {
 
   private async runTextBrain(
     messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>,
-    settings: ModelSettings,
+    settings: ReplyModelSettings,
     opts: {
       maxTokens: number;
       temperature: number;
@@ -801,6 +802,12 @@ class BrainRouter {
       allowOmniFallback?: boolean;
     },
   ): Promise<{ text: string; source: ChatMessage['source']; durationMs: number } | null> {
+    if (settings.visitorTextOverride) {
+      const reply = await settings.visitorTextOverride(messages, opts);
+      const text = parseDialogueAndNarration(reply.text, opts.sanitizeName).display;
+      if (text) opts.onChunk?.(text);
+      return { text, durationMs: reply.durationMs, source: 'openrouter' };
+    }
     if (settings.inferenceMode === 'story-sim') return null;
 
     if (
@@ -1011,7 +1018,7 @@ class BrainRouter {
     world?: WorldContext;
     /** Everyone in the world with their pronouns, from the character sheets. */
     cast?: CastEntry[];
-    settings: ModelSettings;
+    settings: ReplyModelSettings;
     onChunk?: (chunk: string) => void;
   }): Promise<{ text: string; source: ChatMessage['source']; durationMs: number }> {
     const narratorName = params.settings.narratorName.trim() || 'Scribe';

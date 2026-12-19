@@ -1,7 +1,7 @@
-import type { ChatMessage, ModelSettings } from '../engine/types';
+import type { ChatMessage, ModelSettings, ReplyModelSettings, VisitorTextOverride } from '../engine/types';
 
 export type PrivateBrain = 'pratt' | 'ollama' | 'openrouter' | 'nim' | 'chatgpt';
-export type VisitorBrain = 'story' | 'omni' | PrivateBrain;
+export type VisitorBrain = 'story' | 'omni' | 'openrouter-session' | PrivateBrain;
 export type BrainProfile = { id: PrivateBrain; label: string; model: string; available: boolean };
 
 export const OMNI_MODEL = 'LiquidAI/LFM3-Omni-2B-GGUF';
@@ -11,18 +11,23 @@ export const BRAIN_LABELS: Record<VisitorBrain, string> = {
   pratt: 'PrattLLM',
   ollama: 'Liquid · Ollama',
   openrouter: 'OpenRouter',
+  'openrouter-session': 'OpenRouter · temporary key',
   nim: 'NVIDIA NIM',
   chatgpt: 'ChatGPT · Sign in',
 };
 
-export type BrainLane = { id: VisitorBrain; model?: string; baseUrl?: string };
+export type BrainLane = { id: VisitorBrain; model?: string; baseUrl?: string; textOverride?: VisitorTextOverride };
 
-export function replyBrainSettings(settings: ModelSettings, lane: BrainLane): ModelSettings | undefined {
+export function replyBrainSettings(settings: ModelSettings, lane: BrainLane): ReplyModelSettings | undefined {
   if (lane.id === 'story') return;
   if (lane.id === 'omni') return {
     ...settings, inferenceMode: 'strict-webgpu', brainEngine: 'lfm3-omni', localApiEnabled: false,
     enableWebSpeechFallback: false, voiceEngine: 'light',
   };
+  if (lane.id === 'openrouter-session') {
+    if (!lane.textOverride) throw new Error('The temporary dialogue key is not connected.');
+    return { ...settings, inferenceMode: 'local-api', localApiEnabled: false, localApiKey: '', visitorTextOverride: lane.textOverride };
+  }
   if (!lane.model || !lane.baseUrl) throw new Error('The selected dialogue brain is not connected.');
   return {
     ...settings, inferenceMode: 'local-api', localApiEnabled: true,
@@ -37,6 +42,7 @@ export function observedBrain(lane: VisitorBrain, source: ChatMessage['source'])
     case 'story-sim': return 'story';
     case 'lfm3-omni': return 'omni';
     case 'ollama': return lane === 'ollama' ? 'ollama' : null;
+    case 'openrouter': return lane === 'openrouter-session' ? lane : null;
     case 'openai': return lane === 'chatgpt' ? 'chatgpt' : null;
     case 'custom-api': return ['pratt', 'openrouter', 'nim'].includes(lane) ? lane : null;
     default: return null;

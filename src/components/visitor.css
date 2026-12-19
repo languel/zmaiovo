@@ -137,3 +137,6 @@ html:has(.zmaiovo), body:has(.zmaiovo), #root:has(> .zmaiovo) { overflow: hidden
 .z-brain-action:disabled { opacity: .65; }
 .z-brain-progress { display: flex; align-items: center; gap: .5rem; margin-top: .28rem; color: var(--z-muted); font: .75rem system-ui, sans-serif; }
 .z-brain-progress progress { width: 8rem; max-width: 75%; accent-color: var(--z-red); }
+
+.z-temp-field { display: grid; gap: .2rem; margin-top: .5rem; font: 650 .78rem/1.2 system-ui, sans-serif; }
+.z-temp-field input { min-width: 0; min-height: 44px; padding: .3rem .45rem; border: 1px solid #9d7d61; background: #fff9ec; color: var(--z-ink); font: 16px system-ui, sans-serif; }

@@ -17,6 +17,7 @@ import type {
   Direction,
   MemoryEntry,
   ModelSettings,
+  ReplyModelSettings,
   VillageMap,
   VillagerConfig,
   VillagerRuntime,
@@ -2804,7 +2805,7 @@ export class VillageSimulation {
     resolver: () => SpatialMix;
     speakDisplayFallback?: boolean;
     onBeforeVoice?: (spokenLine: string) => void;
-    replySettings?: ModelSettings;
+    replySettings?: ReplyModelSettings;
     /**
      * The line before this one, still being spoken. The reply is written meanwhile, but shown
      * and voiced only once that settles, so a conversation flows without long silences.
@@ -3046,7 +3047,7 @@ export class VillageSimulation {
     rt: VillagerRuntime,
     userText: string,
     speakReply: boolean,
-    replySettings?: ModelSettings,
+    replySettings?: ReplyModelSettings,
   ): Promise<void> {
     const hadPathBeforeTurn = rt.path.length > 0;
     if (!hadPathBeforeTurn) {
@@ -3116,7 +3117,7 @@ export class VillageSimulation {
     conv: Conversation,
     userText: string,
     speakReply: boolean,
-    replySettings?: ModelSettings,
+    replySettings?: ReplyModelSettings,
   ): Promise<void> {
     const narratorName = this.modelSettings.narratorName.trim() || 'Scribe';
     const streamingMsg: ChatMessage = {
@@ -3191,7 +3192,7 @@ export class VillageSimulation {
     await this.mind.speakLine(text, traveler, this.modelSettings);
   }
 
-  async sendUserTextToScribe(text: string, speakReply: boolean, authoredAnswer?: string, replySettings?: ModelSettings): Promise<void> {
+  async sendUserTextToScribe(text: string, speakReply: boolean, authoredAnswer?: string, replySettings?: ReplyModelSettings): Promise<void> {
     const conv = this.getOrCreateHumanConversation('narrator');
     this.pushConversationMessage(conv, {
       id: `msg-u-${this.now()}`, senderId: this.player.id, senderName: this.player.name,
@@ -3210,7 +3211,7 @@ export class VillageSimulation {
     text: string,
     speakReply = true,
     voiceOwnLine = true,
-    replySettings?: ModelSettings,
+    replySettings?: ReplyModelSettings,
   ): Promise<void> {
     const cfg = this.configs.get(villagerId);
     const rt = this.runtimes.get(villagerId);

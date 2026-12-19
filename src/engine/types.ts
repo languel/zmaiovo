@@ -473,6 +473,13 @@ export interface ModelSettings {
   speakPlayerLines: boolean;
 }
 
+/** A private per-turn text transport; never part of saved ModelSettings. */
+export type VisitorTextOverride = (
+  messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>,
+  options: { maxTokens: number; temperature: number },
+) => Promise<{ text: string; durationMs: number }>;
+export type ReplyModelSettings = ModelSettings & { visitorTextOverride?: VisitorTextOverride };
+
 export type ModelStatus = 'unloaded' | 'loading' | 'ready' | 'error';
 
 export interface ModelProgress {

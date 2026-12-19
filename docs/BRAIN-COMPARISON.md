@@ -8,6 +8,12 @@ The selected brain handles only a visitor’s deliberate conversation, including
 
 Open the [public preview](https://languel.github.io/zmaiovo/) in Safari, choose **Liquid Omni · WebGPU**, then **Load Liquid Omni**. The opt-in download uses about **1.6 GB** (the [LiquidAI Q4_K_M weights and Q8_0 projector](https://huggingface.co/LiquidAI/LFM3-Omni-2B-GGUF/tree/main)), in addition to memory needed to run the model. No weights ship with the site. WebGPU support is necessary, not sufficient, and private-mode/browser storage limitations can make the download recur. Use Wi-Fi, start in Quiet mode for the first comparison, and report whether you reach Ready and get a reply. The simulation remains available by switching back to Story Sim.
 
+## Public Safari test: temporary OpenRouter key
+
+Choose **OpenRouter · temporary key** in Settings. Paste a dedicated spend-limited OpenRouter key and enter an explicit model ID. The key stays in this page's memory for at most 20 minutes or 12 requests and is dropped when leaving/reloading the page or choosing **Forget key**. It is not put into local storage, cookies, links, or a Zmaiovo server. OpenRouter receives the key in its authorization header and the current text exchange. This does not protect against browser extensions or a compromised page, and clearing the page does not revoke the key with OpenRouter. Disable or revoke it at the provider when done. For real work, use the private Mac configuration.
+
+PrattLLM and NVIDIA NIM did not allow this browser origin in the direct preflight check. They remain Mac-only along with OpenAI API keys. **Sign in with ChatGPT** is keyless on the eligible local Mac pilot; it is not a mobile Pages option. See [OpenAI's hosted eligibility guidance](https://developers.openai.com/siwc/token-sharing-open-source) and [OpenRouter's key limits guidance](https://openrouter.ai/blog/llm-api-key-leaked/).
+
 ## Private Mac comparison
 
 From this checkout on the Mac:
