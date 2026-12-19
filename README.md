@@ -1,6 +1,6 @@
 # Zmaiovo
 
-An embroidered village in drought. Enter the village, choose a villager, and see what your exchange leaves in the Loom. Tap a figure to talk, or hold to follow them with the camera. Drag or pinch to take the camera back.
+An embroidered village in drought. Enter the village and talk to the Scribe, a villager, or Everyone. Tap a figure to select them, or hold to follow them with the camera. Drag or pinch to take the camera back.
 
 Zmaiovo is the visitor-facing piece. The editor, model controls and research work stay in [seloai](https://github.com/languel/seloai). The starting village and engine come from seloai's `v0.4.0-studio` baseline (commit `156bd4a`). This repo starts with the extracted visitor build rather than importing the research history.
 
@@ -13,17 +13,17 @@ pnpm install --frozen-lockfile
 pnpm dev --host 127.0.0.1 --port 5184
 ```
 
-The public preview has no sign-in or credentials. It uses local story simulation, the on-device Light Voice (downloaded on first use with sound), and the procedural village band. The Loom preserves the Scribe’s opening, the village conversations, and your exchanges in story order for the current visit. The stitched cross shows or hides that log; the speech bubble independently opens or closes the composer. The whole village is in earshot by default, one conversation at a time. Following a villager moves the camera and centers the spatial mix on them. Visits start fresh and don't import or overwrite the studio's saved worlds.
+The public preview needs no account, API key, or dialogue-model download by default. It uses Story Sim, the on-device Light Voice (downloaded on first use with sound), and the procedural village band. The Loom records the opening and each exchange for the current visit. Stitched heads identify speakers; the Scribe keeps the cross. The Loom shows readable place names in character lines and preserves what visitors type. The stitched cross shows or hides that log; the speech bubble independently opens or closes the composer. The whole village is in earshot by default, one conversation at a time. Following a villager moves the camera and centers the spatial mix on them. Visits start fresh and don't import or overwrite the studio's saved worlds. **Everyone** records one shared message and lets two rotating villagers reply in turn. **Settings → Reset story** returns to the opening and the Scribe without changing the selected brain or display settings.
 
 On a phone, opening chat doesn't open the keyboard. Press Return to send a typed message. Tap the mic and speak; it sends when the browser detects the end of the utterance. Tap Stop to keep a draft instead. Dictation uses the browser's speech service when available; on some in-app browsers you may need to open the preview in Safari. Zmaiovo itself doesn't record or store your microphone audio. This is separate from Light Voice playback and the private GPT-Live pilot.
 
-A separate [private OpenAI pilot](docs/OPENAI-LIVE-DEMO.md) uses GPT-Live 1.2 for voice and Luna for village turns. It needs an authorized server-side key, is off by default, and has not been tested against the paid upstream service. The demo has not been deployed.
+A separate [private OpenAI pilot](docs/OPENAI-LIVE-DEMO.md) uses GPT-Live 1.2 for voice and Luna for village turns. It needs an authorized server-side key, is off by default, and has not been tested against the paid upstream service. The private Live pilot is not deployed; it is separate from the public preview.
 
 `pnpm build` produces a static build. `pnpm test --maxWorkers=2 --minWorkers=1` runs the regression suite.
 
 ### Dialogue brain comparisons
 
-See [setup and a comparison checklist](docs/BRAIN-COMPARISON.md) for Story Sim, Liquid Omni and the private text providers.
+See [setup and a comparison checklist](docs/BRAIN-COMPARISON.md) for Story Sim, on-device Liquid models, temporary OpenRouter access, the time-limited hosted Omni test, and private text providers.
 
 ### Legacy private dialogue routes
 

@@ -1,0 +1,9 @@
+# Modal Omni phone pilot
+
+The December 19, 2026 run used a temporary invite code and served until **4:30 p.m. ET**. It was a test, not a permanent public service. The default visitor build continues to run Story Sim and Light Voice without Modal.
+
+- [app.py](app.py) uses the pinned llama.cpp CPU image and standard LiquidAI Omni GGUF weights specified in the [shared Dockerfile](../hosted-omni/Dockerfile). It handles short chat and WAV speech only; no microphone audio, arbitrary TTS instructions, weight uploads, or tools.
+- The Greek Scribe preset uses the SeloAI accent direction for English replies. The server owns the instruction and audio-generation marker; the browser sends only text and a preset name. Other hosted voices stay stock; the local welcome, authored help, and ambient voices stay on Light Voice.
+- Both HTTPS routes require the demo code and allow the Pages origin. The code is supplied as a server secret and typed in the browser; do not save or publish it. Pages receives only the endpoint and expiry via repository variables `ZMAIOVO_HOSTED_OMNI_URL` and `ZMAIOVO_HOSTED_OMNI_EXPIRES_AT`. The latter is Unix time in seconds. Both visitor UI and server enforce expiry.
+- Runtime guardrails: at most one CPU container and one operation at a time, zero minimum containers, 30 seconds idle timeout, six requests per minute per running instance, and bounded input/output. The per-instance rate limit is not a billing cap. Chat and speech count separately. The pilot uses no persistent volume.
+- Before any new run, confirm the account budget and authorization. Use a time-limited serve, verify the exact origin and code rejection, then check a real visitor turn and the WAV returned for a Scribe reply. The Pages **Test connection** action verifies text only. The first trial verified text and WAV from Pages at phone width; physical-device playback remains a separate check. Stop the temporary service after the window and check usage.

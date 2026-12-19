@@ -1,5 +1,7 @@
 # seloai for developers
 
+> This file is inherited SeloAI engine and studio reference. The checkout and release instructions for the Zmaiovo visitor build are in [HANDOFF.md](../HANDOFF.md).
+
 How seloai is built: the models it runs, the tools agents use, the views and their code, data
 formats, the engine, the art system, and how to run, test and deploy it. For what seloai is and
 how to use it, start with the [README](../README.md); for driving it with an agent, see

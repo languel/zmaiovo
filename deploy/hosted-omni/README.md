@@ -1,4 +1,6 @@
-# Hosted Zmaiovo Omni pilot
+# Cloudflare Omni relay prototype (not deployed)
+
+The December 19 phone test used [Modal](../modal-omni/README.md), not Cloudflare.
 
 This is a separate Cloudflare Worker and CPU Container. The public GitHub Pages demo has no hosted option until a deployment supplies `VITE_HOSTED_OMNI_URL` at build time. The actual model is the generic LiquidAI LFM3-Omni-2B Q4 model plus its audio/vision projector. The demo uses text and stock TTS only; no microphone, file, external media, cloned voices, model upload or tool execution is exposed.
 
