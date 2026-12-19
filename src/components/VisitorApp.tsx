@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useLayoutEffect, type FormEvent } from 'react';
 import { flushSync } from 'react-dom';
-import { ArrowDown, ArrowRight, ChevronDown, CircleHelp, Maximize2, MessageCircle, Mic, Minimize2, Minus, Settings2, Square, Volume2, VolumeX } from 'lucide-react';
+import { ArrowDown, ArrowRight, Check, ChevronDown, CircleHelp, Maximize2, MessageCircle, Mic, Minimize2, Minus, Settings2, Square, Volume2, VolumeX } from 'lucide-react';
 import { getAudioContext, resumeExistingPlayback } from '../ai/audioPipeline';
 import { brainRouter } from '../ai/brainRouter';
 import { omniEngine } from '../ai/omniEngine';
@@ -544,26 +544,32 @@ export default function VisitorApp() {
           </div>
           ) : null}
         </main>
-        <dialog ref={preferences} className="z-help" aria-labelledby="z-settings-title" onClose={() => {
+        <dialog ref={preferences} className="z-help z-settings-dialog" aria-labelledby="z-settings-title" onClose={() => {
           if (temporaryInput.current) temporaryInput.current.value = '';
         }} onClick={(event) => {
           if (event.target === event.currentTarget) event.currentTarget.close();
         }}>
           <section className="z-help-paper">
-            <h2 id="z-settings-title">Settings</h2>
+            <header className="z-settings-heading">
+              <span className="z-flower" aria-hidden="true">✣</span>
+              <h2 id="z-settings-title">Settings</h2>
+            </header>
             <div className="z-brain-settings">
               <div className="z-setting">
                 <label htmlFor="z-brain">Dialogue brain</label>
-                <select id="z-brain" value={brain} disabled={waiting} onChange={(event) => changeBrain(event.target.value as VisitorBrain)}>
-                  <option value="story">{BRAIN_LABELS.story}</option>
-                  <option value="omni">{BRAIN_LABELS.omni}</option>
-                  <option value="openrouter-session">{BRAIN_LABELS['openrouter-session']}</option>
-                  {privateBrains.choices.map(({ id, label, available }) => <option key={id} value={id}>{label}{available ? '' : ' · Setup'}</option>)}
-                </select>
+                <div className="z-speaker-picker z-setting-picker">
+                  <select id="z-brain" value={brain} disabled={waiting} onChange={(event) => changeBrain(event.target.value as VisitorBrain)}>
+                    <option value="story">{BRAIN_LABELS.story}</option>
+                    <option value="omni">Liquid Omni</option>
+                    <option value="openrouter-session">OpenRouter · Key</option>
+                    {privateBrains.choices.map(({ id, label, available }) => <option key={id} value={id}>{label}{available ? '' : ' · Setup'}</option>)}
+                  </select>
+                  <ChevronDown aria-hidden="true" />
+                </div>
               </div>
               <p className="z-notice">For replies to you. Overheard conversations stay on Story Sim.</p>
               {brain === 'omni' ? <>
-                <p className="z-notice">Runs on this device. First download is about 1.6 GB; use Wi-Fi.</p>
+                <p className="z-notice">Runs here with WebGPU. First download is about 1.6 GB; use Wi-Fi.</p>
                 {omniProgress.status !== 'ready' ? <button type="button" className="z-brain-action" disabled={omniLoading} onClick={loadOmni}>
                   {omniLoading ? 'Loading Liquid Omni…' : omniProgress.status === 'error' ? 'Retry Liquid Omni' : 'Load Liquid Omni'}
                 </button> : <p className="z-notice" role="status">Ready for text replies. Voices still use Light Voice.</p>}
@@ -609,16 +615,24 @@ export default function VisitorApp() {
             </div>
             <div className="z-setting">
               <label htmlFor="z-listening">Listening range</label>
-              <select id="z-listening" value={settings.proximityRadiusTiles} onChange={(event) => updateSettings({ proximityRadiusTiles: Number(event.target.value) })}>
-                <option value={EAVESDROP_WHOLE_MAP_RADIUS}>Whole village</option>
-                <option value={DEFAULT_MODEL_SETTINGS.proximityRadiusTiles}>Nearby</option>
-              </select>
+              <div className="z-speaker-picker z-setting-picker">
+                <select id="z-listening" value={settings.proximityRadiusTiles} onChange={(event) => updateSettings({ proximityRadiusTiles: Number(event.target.value) })}>
+                  <option value={EAVESDROP_WHOLE_MAP_RADIUS}>Whole village</option>
+                  <option value={DEFAULT_MODEL_SETTINGS.proximityRadiusTiles}>Nearby</option>
+                </select>
+                <ChevronDown aria-hidden="true" />
+              </div>
             </div>
-            <label className="z-setting"><span>Village music</span><input type="checkbox" checked={musicOn} onChange={(event) => {
-              setMusicOn(event.target.checked);
-              villageMusic.setEnabled(sound && event.target.checked, { remember: false });
-            }} /></label>
-            <label className="z-setting"><span>Larger story text</span><input type="checkbox" checked={largeText} onChange={(event) => setLargeText(event.target.checked)} /></label>
+            <label className="z-setting"><span>Village music</span><span className="z-setting-check">
+              <input type="checkbox" checked={musicOn} onChange={(event) => {
+                setMusicOn(event.target.checked);
+                villageMusic.setEnabled(sound && event.target.checked, { remember: false });
+              }} /><span className="z-check-stitch" aria-hidden="true"><Check /></span>
+            </span></label>
+            <label className="z-setting"><span>Larger story text</span><span className="z-setting-check">
+              <input type="checkbox" checked={largeText} onChange={(event) => setLargeText(event.target.checked)} />
+              <span className="z-check-stitch" aria-hidden="true"><Check /></span>
+            </span></label>
             <form method="dialog"><button className="z-primary" type="submit">Close</button></form>
           </section>
         </dialog>
