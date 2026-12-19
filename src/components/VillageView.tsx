@@ -96,6 +96,7 @@ import type {
   VillagerRuntime,
 } from '../engine/types';
 import { abbreviatePersonName, tokenizeRichText } from '../utils/formatNames';
+import { pinchCamera, pinchFrame, type PinchFrame } from '../utils/mapPinch';
 import { SPEED_LOG_MARKS } from '../utils/speedSlider';
 import { setSpeed, togglePause } from '../engine/timeControl';
 
@@ -1452,12 +1453,35 @@ export const VillageView: React.FC<VillageViewProps> = ({
     cancelMapDrag();
   };
 
-  const mapTouch = useRef({ beginMapDrag, moveMapDrag, finishMapDrag, cancelMapDrag });
-  mapTouch.current = { beginMapDrag, moveMapDrag, finishMapDrag, cancelMapDrag };
+  const beginMapPinch = () => {
+    cancelMapDrag();
+    setFollowSelected(false);
+    takeOver();
+    const cam = cameraRef.current;
+    cam.anchor = null;
+    cam.glide = null;
+    cam.targetZoom = cam.zoom;
+  };
+  const moveMapPinch = (previous: PinchFrame, next: PinchFrame) => {
+    const rect = canvasRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const cam = cameraRef.current;
+    const moved = pinchCamera(cam, previous, next, {
+      x: rect.left + rect.width / 2,
+      y: rect.top + rect.height / 2,
+    }, minZoom(), 3.5);
+    Object.assign(cam, moved, { targetZoom: moved.zoom });
+    clampCamera(rect.width, rect.height);
+  };
+  const mapTouch = useRef({ beginMapDrag, moveMapDrag, finishMapDrag, cancelMapDrag, beginMapPinch, moveMapPinch });
+  mapTouch.current = { beginMapDrag, moveMapDrag, finishMapDrag, cancelMapDrag, beginMapPinch, moveMapPinch };
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!visitorView || !canvas) return;
     let finger: number | null = null;
+    let pinch: { ids: [number, number]; frame: PinchFrame } | null = null;
+    // Once the gesture has pinched, lifting either finger must not also tap a villager.
+    let hadPinch = false;
     const ownMapGesture = (event: TouchEvent) => {
       // Embedded iPhone browsers can give the scrolling sheet a head start on a drag.
       // Claim the gesture at its origin, not after React's pointer-move callback. Only
@@ -1467,31 +1491,63 @@ export const VillageView: React.FC<VillageViewProps> = ({
     };
     const findFinger = (changed: TouchList): Touch | undefined =>
       Array.from(changed).find((touch) => touch.identifier === finger);
+    const readPinch = (touches: TouchList) => {
+      const first = touches.item(0);
+      const second = touches.item(1);
+      if (touches.length !== 2 || !first || !second) return null;
+      const a = first.identifier < second.identifier ? first : second;
+      const b = a === first ? second : first;
+      return {
+        ids: [a.identifier, b.identifier] as [number, number],
+        frame: pinchFrame({ x: a.clientX, y: a.clientY }, { x: b.clientX, y: b.clientY }),
+      };
+    };
     const start = (event: TouchEvent) => {
       ownMapGesture(event);
-      if (event.touches.length !== 1) {
-        if (finger !== null) mapTouch.current.cancelMapDrag();
+      const touches = event.targetTouches;
+      if (touches.length >= 2) {
+        mapTouch.current.beginMapPinch();
         finger = null;
+        pinch = readPinch(touches);
+        hadPinch = true;
         return;
       }
       const touch = event.changedTouches.item(0);
-      if (!touch || dragRef.current.active) return;
+      if (!touch || hadPinch || dragRef.current.active) return;
       finger = touch.identifier;
       mapTouch.current.beginMapDrag(touch.clientX, touch.clientY);
     };
     const move = (event: TouchEvent) => {
       ownMapGesture(event);
+      if (hadPinch) {
+        const next = readPinch(event.targetTouches);
+        if (next && pinch && next.ids[0] === pinch.ids[0] && next.ids[1] === pinch.ids[1]) {
+          mapTouch.current.moveMapPinch(pinch.frame, next.frame);
+        }
+        pinch = next;
+        return;
+      }
       const touch = findFinger(event.changedTouches);
       if (touch) mapTouch.current.moveMapDrag(touch.clientX, touch.clientY);
     };
     const end = (event: TouchEvent) => {
       ownMapGesture(event);
+      if (hadPinch) {
+        pinch = readPinch(event.targetTouches);
+        if (!event.targetTouches.length) hadPinch = false;
+        return;
+      }
       const touch = findFinger(event.changedTouches);
       if (!touch) return;
       finger = null;
       mapTouch.current.finishMapDrag(touch.clientX, touch.clientY);
     };
     const cancel = (event: TouchEvent) => {
+      if (hadPinch) {
+        pinch = null;
+        if (!event.targetTouches.length) hadPinch = false;
+        return;
+      }
       if (!findFinger(event.changedTouches)) return;
       finger = null;
       mapTouch.current.cancelMapDrag();
