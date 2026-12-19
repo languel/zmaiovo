@@ -32,7 +32,7 @@ import './visitor.css';
 const HOSTED_OMNI = (() => {
   try {
     const url = new URL(import.meta.env.VITE_HOSTED_OMNI_URL || '');
-    if (url.protocol === 'https:' && url.hostname.endsWith('.workers.dev') && !url.port &&
+    if (url.protocol === 'https:' && ['.workers.dev', '.modal.run', '.modal.direct'].some((suffix) => url.hostname.endsWith(suffix)) && !url.port &&
         url.pathname === '/' && !url.username && !url.password && !url.hash && !url.search) return url.origin + '/v1';
   } catch { /* no hosted pilot configured */ }
   return '';
