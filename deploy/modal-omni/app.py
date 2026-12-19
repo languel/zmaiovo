@@ -50,9 +50,10 @@ def sanitize(path, body):
             return None
         if body.get("voice") == "scribe-greek":
             # The SeloAI preset is server-owned; callers supply words, never TTS instructions.
+            # The pinned llama.cpp version requires the explicit audio-generation token.
             clean = text.strip().replace("<", "‹").replace(">", "›")
             prompt = ("<|im_start|>system\nPerform TTS in Greek using a male thick heavily accented fairytale voice."
-                      "<|im_end|>\n<|im_start|>user\n" + clean + "<|im_end|>\n<|im_start|>assistant\n")
+                      "<|im_end|>\n<|im_start|>user\n" + clean + "<|im_end|>\n<|im_start|>assistant\n<|audio_start|>")
             return "/tts", {"input": prompt, "voice": "male", "lang": "el", "raw_prompt": True,
                             "response_format": "wav", "stream": False, "n_predict": 144, "seed": 31}
         voice = "male" if body.get("voice") in ("male", "onyx", "echo", "fable", "alloy") else "female"
