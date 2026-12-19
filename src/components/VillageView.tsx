@@ -1,3 +1,4 @@
+import { EVERYONE_ID } from '../engine/types';
 import { createPortal } from 'react-dom';
 import { registerViewCapture } from '../app/viewCapture';
 import { registerControls, type CameraCommand, type ShowWhat, type VillageControls } from '../app/uiControl';
@@ -663,10 +664,11 @@ export const VillageView: React.FC<VillageViewProps> = ({
   const recorderRef = useRef<MicRecorder | null>(null);
 
   useEffect(() => {
+    if (visitorView && selectedId === EVERYONE_ID) return;
     if (selectedId !== 'narrator' && !villagers.some((v) => v.id === selectedId) && villagers[0]) {
       setSelectedId(villagers[0].id);
     }
-  }, [villagers, selectedId, setSelectedId]);
+  }, [villagers, selectedId, setSelectedId, visitorView]);
 
   useEffect(() => {
     const unsub = sim.subscribe(() => setTick((t) => t + 1));
