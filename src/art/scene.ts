@@ -213,6 +213,8 @@ export function kindsOnLayer(layer: SceneLayer, kinds: readonly FeatureKind[]): 
 }
 
 export interface SceneModel {
+  /** A hand-charted cloth includes its own ground cover and groves. */
+  embroidery?: 'zmaiovo';
   width: number;
   height: number;
   /** Indexed [x][y]. */

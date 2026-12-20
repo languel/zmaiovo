@@ -124,6 +124,67 @@ function createBalkanStamps(): TileMacroStamp[] {
   ];
 }
 
+export function balkanLandmarks(): PointOfInterest[] {
+  return [
+    {
+      id: 'poi-balkan-well',
+      tag: 'LamiaWell',
+      label: 'Well',
+      x: 23,
+      y: 16,
+      description: 'Octagonal drought-parched stone well bound under Lamia’s emerald coils, fronted by the offering altar.',
+    },
+    {
+      id: 'poi-balkan-khoro',
+      tag: 'KhoroStar',
+      label: 'Elbetitsa Khoro Square',
+      x: 23,
+      y: 23,
+      description: 'Central embroidered 8-fold Elbetitsa star plaza where villagers assemble before confronting the well spirit.',
+    },
+    {
+      id: 'poi-balkan-hearth',
+      tag: 'KukeriHearth',
+      label: 'Kukeri Fire Hearth',
+      x: 34,
+      y: 23,
+      description: 'Smoldering bronze-bell fire ring beside Stoyan’s smithy where Kuker Marin readies his winter mask.',
+    },
+    {
+      id: 'poi-balkan-herbs',
+      tag: 'BabaHerbhouse',
+      label: 'Znaharka Herb House',
+      x: 8,
+      y: 23,
+      description: 'Baba Rada’s herb-draped cottage piled with yarrow, basil, and Rhodope offering aprons.',
+    },
+    {
+      id: 'poi-balkan-cardak',
+      tag: 'WeaverCardak',
+      label: 'Tree-of-Life Weaver Cardak',
+      x: 35,
+      y: 11,
+      description: 'Tsveta’s upland Revival house and courtyard tapestry where Zmeyovo’s balance of threads is woven.',
+    },
+    {
+      id: 'poi-balkan-bridge',
+      tag: 'YunakBridge',
+      label: 'Yunak Oak Bridge',
+      x: 15,
+      y: 23,
+      description: 'Carved timber bridge spanning the Samodiva brook between Baba Rada’s glade and Khoro Square.',
+    },
+    {
+      id: 'poi-balkan-spring',
+      tag: 'SamodivaSpring',
+      label: 'Samodiva Pure Spring',
+      x: 8,
+      y: 10,
+      description: 'Hidden silver-birch glade woven in Pirin pink and periwinkle around the last uncursed spring pool.',
+    },
+  ];
+}
+
 export function createBalkanMythMap(width = 48, height = 36): VillageMap {
   const safeW = Math.max(48, Math.min(80, width));
   const safeH = Math.max(36, Math.min(64, height));
@@ -424,65 +485,7 @@ export function createBalkanMythMap(width = 48, height = 36): VillageMap {
   }
 
   // 7. Guaranteed Open Khoro Spawn & POI Walkability Verification Guards
-  const pointsOfInterest: PointOfInterest[] = [
-    {
-      id: 'poi-balkan-well',
-      tag: 'LamiaWell',
-      label: 'Well',
-      x: 23,
-      y: 16,
-      description: 'Octagonal drought-parched stone well bound under Lamia’s emerald coils, fronted by the offering altar.',
-    },
-    {
-      id: 'poi-balkan-khoro',
-      tag: 'KhoroStar',
-      label: 'Elbetitsa Khoro Square',
-      x: 23,
-      y: 23,
-      description: 'Central embroidered 8-fold Elbetitsa star plaza where villagers assemble before confronting the well spirit.',
-    },
-    {
-      id: 'poi-balkan-hearth',
-      tag: 'KukeriHearth',
-      label: 'Kukeri Fire Hearth',
-      x: 34,
-      y: 23,
-      description: 'Smoldering bronze-bell fire ring beside Stoyan’s smithy where Kuker Marin readies his winter mask.',
-    },
-    {
-      id: 'poi-balkan-herbs',
-      tag: 'BabaHerbhouse',
-      label: 'Znaharka Herb House',
-      x: 8,
-      y: 23,
-      description: 'Baba Rada’s herb-draped cottage piled with yarrow, basil, and Rhodope offering aprons.',
-    },
-    {
-      id: 'poi-balkan-cardak',
-      tag: 'WeaverCardak',
-      label: 'Tree-of-Life Weaver Cardak',
-      x: 35,
-      y: 11,
-      description: 'Tsveta’s upland Revival house and courtyard tapestry where Zmeyovo’s balance of threads is woven.',
-    },
-    {
-      id: 'poi-balkan-bridge',
-      tag: 'YunakBridge',
-      label: 'Yunak Oak Bridge',
-      x: 15,
-      y: 23,
-      description: 'Carved timber bridge spanning the Samodiva brook between Baba Rada’s glade and Khoro Square.',
-    },
-    {
-      id: 'poi-balkan-spring',
-      tag: 'SamodivaSpring',
-      label: 'Samodiva Pure Spring',
-      x: 8,
-      y: 10,
-      description: 'Hidden silver-birch glade woven in Pirin pink and periwinkle around the last uncursed spring pool.',
-    },
-  ];
-
+  const pointsOfInterest = balkanLandmarks();
   for (const poi of pointsOfInterest) {
     setBlockedCell(collisionGrid, poi.x, poi.y, false);
   }

@@ -17,6 +17,9 @@ import {
   type WorldArt,
   type WorldLook,
 } from '../art/gameLook';
+import { stitchedRig, stature } from '../art/needle/rig';
+import { createAppliquePainter } from '../art/figureEdge';
+import { paintCloth, villageCloth } from '../art/villageCloth';
 import type { BodyPainter } from '../engine/renderer';
 import { tileSemanticsForMap } from '../world/packs';
 import { Glyph, GlyphButton, GlyphTip } from './Glyph';
@@ -679,6 +682,11 @@ export const VillageView: React.FC<VillageViewProps> = ({
     return brainRouter.subscribeSpeechState(setActiveSpeech);
   }, []);
 
+  const figureHeight = useCallback(
+    (id: string) => sim.map.tileDim * aestheticTokens.canvasTheme.characterScale * FIGURE_HEIGHT_SCALE * (visitorView ? stature(id) : 1),
+    [sim.map.tileDim, aestheticTokens.canvasTheme.characterScale, visitorView],
+  );
+
   /** The furthest the camera may zoom out: far enough to see the whole map, with a little margin. */
   const minZoom = () => {
     const canvas = canvasRef.current;
@@ -702,7 +710,7 @@ export const VillageView: React.FC<VillageViewProps> = ({
     const least = minZoom();
     if (cam.zoom < least) cam.zoom = least;
     if (cam.targetZoom < least) cam.targetZoom = least;
-    const margin = sim.map.tileDim * 0.5;
+    const margin = visitorView ? 0 : sim.map.tileDim * 0.5;
     const along = (centre: number, view: number, world: number) => {
       const half = view / 2 / cam.zoom;
       if (half * 2 >= world + margin * 2) return world / 2;
@@ -742,7 +750,7 @@ export const VillageView: React.FC<VillageViewProps> = ({
         cameraRef.current.y = (well.y + 0.5) * sim.map.tileDim;
       }
       const frame = Math.max(canvas.clientWidth / worldW, canvas.clientHeight / worldH);
-      cameraRef.current.zoom = Math.max(0.85, frame);
+      cameraRef.current.zoom = Math.max(canvas.clientWidth < 600 ? 0.76 : 0.85, frame);
       cameraRef.current.targetZoom = cameraRef.current.zoom;
     }
   }, [sim, visitorView, sim.map.width, sim.map.height, sim.map.tileDim]);
@@ -774,6 +782,7 @@ export const VillageView: React.FC<VillageViewProps> = ({
     let rafId = 0;
     let lastTime = performance.now();
     let lastMicUiAt = 0;
+    const paintFigure = visitorView ? createAppliquePainter() : paintRig;
     let staticLayerCanvas: HTMLCanvasElement | null = null;
     let artLayer: {
       map: typeof sim.map;
@@ -914,7 +923,9 @@ export const VillageView: React.FC<VillageViewProps> = ({
             const rt = sim.runtimes.get(selectedId);
             if (rt) {
               const tx = (rt.x + 0.5) * sim.map.tileDim;
-              const ty = (rt.y + 0.5) * sim.map.tileDim;
+              const ty = visitorView
+                ? (rt.y + 1) * sim.map.tileDim - 4 - figureHeight(rt.id) / 2
+                : (rt.y + 0.5) * sim.map.tileDim;
               cam.anchor = null;
               const k = 1 - Math.exp(-dt * 1.6);
               cam.x += (tx - cam.x) * k;
@@ -1030,18 +1041,24 @@ export const VillageView: React.FC<VillageViewProps> = ({
           : { ...aestheticTokens.canvasTheme, ...clothOverlayColours(worldLook) };
 
       if (worldLook !== 'tiles') {
+        const embroidered = visitorView && map.scene?.base?.model.embroidery === 'zmaiovo';
+        const cloth = embroidered ? villageCloth(ctx.getTransform().a) : null;
         // Art looks draw the world from its meaning, not from tile images.
         if (!artLayer || artLayer.map !== map || artLayer.look !== worldLook || artLayer.well !== sim.wellWater) {
           const art = createWorldArt(map, worldLook, tileSemanticsForMap(map), undefined, sim.wellWater, true);
           const canvas = document.createElement('canvas');
           canvas.width = art.width;
           canvas.height = art.height;
-          art.drawRegion(canvas.getContext('2d')!, 0, 0, art.width, art.height);
+          if (!cloth) art.drawRegion(canvas.getContext('2d')!, 0, 0, art.width, art.height);
           artLayer = { map, look: worldLook, well: sim.wellWater, canvas, art, tiles: new Map() };
         }
         ctx.imageSmoothingEnabled = true;
-        ctx.drawImage(artLayer.canvas, 0, 0);
-        drawSharpTiles(ctx, artLayer, map.tileDim);
+        if (cloth) {
+          paintCloth(ctx, cloth, sim.wellWater === 'flowing', timeSec);
+        } else {
+          ctx.drawImage(artLayer.canvas, 0, 0);
+          drawSharpTiles(ctx, artLayer, map.tileDim);
+        }
         {
           // The living things: swaying plants, idle animals and the river's glints.
           const inv = ctx.getTransform().inverse();
@@ -1187,15 +1204,17 @@ export const VillageView: React.FC<VillageViewProps> = ({
                 : settings.playerFigure
                   ? figureLooksFor({ figure: settings.playerFigure, voice: settings.playerVoice })
                   : { build: playerFigureBuild(aestheticSettings.player.attire), kind: 'human' as const };
-              const heightPx = body.tileDim * body.scale * FIGURE_HEIGHT_SCALE;
+              const heightPx = body.tileDim * body.scale * FIGURE_HEIGHT_SCALE * (visitorView ? stature(body.id) : 1);
+              const view = chooseFigureView(motion, aestheticSettings.figureTurns);
+              const expression = expressionFor(body.state, body.line);
               // Always the full figure, at every zoom (no level-of-detail switching).
-              const rig = getFigureRig(body.id, worldLook, heightPx, expressionFor(body.state, body.line), {
+              const rig = (visitorView && stitchedRig(body.id, heightPx, view, expression)) || getFigureRig(body.id, worldLook, heightPx, expression, {
                 ...looks,
-                view: chooseFigureView(motion, aestheticSettings.figureTurns),
+                view,
                 quirks: aestheticSettings.figureQuirks,
                 solid: aestheticSettings.figureSolid,
               });
-              paintRig(bodyCtx, rig, body.tileX, body.tileY, body.tileDim, motion);
+              paintFigure(bodyCtx, rig, body.tileX, body.tileY, body.tileDim, motion);
             };
 
       // Collect deferred Y-sorted character sprites + measure labels and bubbles
@@ -1211,7 +1230,7 @@ export const VillageView: React.FC<VillageViewProps> = ({
           collector: overlayCollector,
           deferredBodies,
           bodyPainter,
-          bodyHeightScale: bodyPainter ? FIGURE_HEIGHT_SCALE : 1,
+          bodyHeightScale: bodyPainter ? FIGURE_HEIGHT_SCALE * (visitorView ? stature(rt.id) : 1) : 1,
         });
       }
       drawPlayer(ctx, sim.player, map.tileDim, {
@@ -1244,14 +1263,13 @@ export const VillageView: React.FC<VillageViewProps> = ({
 
       // Conversation threads hang between talking characters, behind their bodies.
       if (worldLook !== 'tiles') {
-        const bodyH = map.tileDim * aestheticTokens.canvasTheme.characterScale * FIGURE_HEIGHT_SCALE;
         const ends: ThreadEnd[] = [];
         for (const rt of sim.runtimes.values()) {
           if (!rt.activeConversationId) continue;
           ends.push({
             id: rt.id,
             x: rt.x * map.tileDim + map.tileDim / 2,
-            y: rt.y * map.tileDim + map.tileDim - 4 - bodyH * 0.5,
+            y: (rt.y + 1) * map.tileDim - 4 - figureHeight(rt.id) / 2,
             speaking: rt.state === 'speaking',
             conversationId: rt.activeConversationId,
           });
@@ -1284,10 +1302,12 @@ export const VillageView: React.FC<VillageViewProps> = ({
         };
         const speakers: WovenSpeaker[] = [];
         const obstacles: WovenObstacle[] = [];
-        const headOf = (x: number, y: number): [number, number] => [(x + 0.5) * td, (y + 1) * td - 4 - bodyH * 0.8];
+        const headOf = (x: number, y: number, h: number): [number, number] => [(x + 0.5) * td, (y + 1) * td - 4 - h * 0.8];
         for (const rt of sim.runtimes.values()) {
-          obstacles.push({ x: (rt.x + 0.5) * td - td * 0.45, y: (rt.y + 1) * td - 4 - bodyH, w: td * 0.9, h: bodyH });
-          const [hx, hy] = headOf(rt.x, rt.y);
+          const h = figureHeight(rt.id);
+          const w = visitorView && rt.id === 'lamia' ? h * 0.8 : td * 0.9;
+          obstacles.push({ x: (rt.x + 0.5) * td - w / 2, y: (rt.y + 1) * td - 4 - h, w, h });
+          const [hx, hy] = headOf(rt.x, rt.y, h);
           if (showSpeechBubbles && rt.currentBubble?.text) {
             speakers.push({ id: rt.id, x: hx, y: hy, text: rt.currentBubble.text, lineId: String(rt.currentBubble.startedAt ?? rt.currentBubble.text.slice(0, 12)), kind: 'speech', colour: colourFor(rt.id) });
           }
@@ -1326,13 +1346,14 @@ export const VillageView: React.FC<VillageViewProps> = ({
         for (const [id, tail] of tails) {
           const rt = sim.runtimes.get(id);
           if (!rt) continue;
-          const [hx, hy] = headOf(rt.x, rt.y);
+          const h = figureHeight(rt.id);
+          const [hx, hy] = headOf(rt.x, rt.y, h);
           let rope = ropes.get(id);
           if (!rope) {
             rope = new ThreadRope();
             ropes.set(id, rope);
           }
-          rope.step(timeSec, hx, hy + bodyH * 0.25, tail.x, tail.y, hashString(id) % 100);
+          rope.step(timeSec, hx, hy + h * 0.25, tail.x, tail.y, hashString(id) % 100);
           const fade = Math.max(0, 1 - Math.max(0, timeSec - tail.born - 2.5) / 3.5);
           drawThread(ctx, rope, tail.colour, fade, timeSec, { dashed: tail.kind, flowing: timeSec - tail.born < 0.6, lineLook });
         }
@@ -1370,6 +1391,8 @@ export const VillageView: React.FC<VillageViewProps> = ({
     followSelected,
     showSpeechBubbles,
     showThoughtBubbles,
+    visitorView,
+    figureHeight,
     aestheticSettings,
     worldTheme,
     playerCustomSprite,
@@ -1399,7 +1422,11 @@ export const VillageView: React.FC<VillageViewProps> = ({
     let best = 1.1;
     let hit: VillagerRuntime | null = null;
     for (const rt of sim.runtimes.values()) {
-      const d = Math.hypot(rt.x + 0.5 - wx / sim.map.tileDim, rt.y + 0.5 - wy / sim.map.tileDim);
+      // Include the upper body as well as the feet when tapping a tall figure.
+      const dy = rt.y + 0.5 - wy / sim.map.tileDim;
+      const reach = visitorView ? aestheticTokens.canvasTheme.characterScale * FIGURE_HEIGHT_SCALE * stature(rt.id) - 1 : 0;
+      const dx = rt.x + 0.5 - wx / sim.map.tileDim;
+      const d = Math.hypot(dx / (visitorView && rt.id === 'lamia' ? 1.55 : 1), dy - Math.max(0, Math.min(dy, reach)));
       if (d < best) { best = d; hit = rt; }
     }
     return hit;
@@ -1629,6 +1656,11 @@ export const VillageView: React.FC<VillageViewProps> = ({
     cam.anchor = null;
     cam.glide = null;
     cam.targetZoom = Math.max(cam.targetZoom, 2.1);
+    const canvas = canvasRef.current;
+    if (visitorView && canvas) {
+      const space = Math.min(canvas.clientHeight * 0.8, canvas.clientWidth * 0.84);
+      cam.targetZoom = Math.min(cam.targetZoom, space / figureHeight(id));
+    }
   };
   // The village's controls, for agents and scripted performances: the same things the
   // toolbar, the canvas and the roster do. Rebuilt every render so they see the latest state;
@@ -1799,7 +1831,7 @@ export const VillageView: React.FC<VillageViewProps> = ({
   };
 
   const handleWheel = (e: React.WheelEvent<HTMLCanvasElement>) => {
-    e.preventDefault();
+    // The non-passive wheel listener above already prevents page scrolling.
     takeOver();
     const rect = e.currentTarget.getBoundingClientRect();
     let dy = e.deltaY;

@@ -142,7 +142,7 @@ export default defineConfig(({ mode }) => {
       zmaiovoPrivateBrainsPlugin(privateEnv),
       zmaiovoSiwcPlugin({ enabled: () => privateEnv.ZMAIOVO_SIWC === '1' }),
     ],
-    build: { target: 'esnext' },
+    build: { target: 'esnext', rollupOptions: { input: ['index.html', 'catalog.html'] } },
     worker: { format: 'es' },
     optimizeDeps: { exclude: ['@huggingface/transformers'] },
   };

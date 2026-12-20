@@ -7,6 +7,7 @@ import type { WorldContext } from '../worldContext';
 import type { VillageMap } from '../../engine/types';
 import { generatedFromTileMap } from '../sceneGenerators';
 import { mapFromScene } from '../worldScene';
+import { createEmbroideredMap } from './embroideredMap';
 import { ZMEYOVO_EDITS } from './zmeyovoEdits';
 import { WORLD_PACK_FORMAT, WORLD_PACK_VERSION, type WorldPackDefinition } from '../worldPack';
 
@@ -83,8 +84,8 @@ export const ZMEYOVO_CONTEXT: WorldContext = {
 };
 
 /**
- * The demo Zmeyovo: the authored tile map frozen into a place (as the World Editor does on
- * the first edit), with the owner's hand edits on top. The default world.
+ * The legacy studio demo: the authored tile map frozen into a place (as the World Editor does on
+ * the first edit), with the owner's hand edits on top.
  */
 export function createZmeyovoDemoMap(): VillageMap {
   const tiles = createBalkanMythMap();
@@ -96,7 +97,7 @@ export function createZmeyovoDemoMap(): VillageMap {
 export const zmeyovoPack: WorldPackDefinition = {
   id: 'balkan-myth',
   name: 'Zmeyovo: Well of the Lamia',
-  description: '48×36 Balkan myth map, 6 embroidered characters, Wang brook & Lamia sacrifice lore',
+  description: '48×36 Balkan myth map, 6 embroidered characters, winding brook & Lamia sacrifice lore',
   build: () => ({
     format: WORLD_PACK_FORMAT,
     version: WORLD_PACK_VERSION,
@@ -105,7 +106,9 @@ export const zmeyovoPack: WorldPackDefinition = {
     description: 'A drought-stricken Balkan village bargaining with the serpent in its well.',
     context: structuredClone(ZMEYOVO_CONTEXT),
     story: { openingDirective: BALKAN_MYTH_OPENING_DIRECTIVE, focalCharacterId: 'lamia' },
-    map: createZmeyovoDemoMap(),
-    cast: createBalkanMythVillagers(),
+    map: createEmbroideredMap(),
+    // Make room for the hood without hiding the stone mouth. Still inside her tether.
+    cast: createBalkanMythVillagers().map(person => person.id === 'lamia'
+      ? { ...person, homeTile: { x: 25, y: 17 } } : person),
   }),
 };

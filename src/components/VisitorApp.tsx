@@ -8,7 +8,7 @@ import { omniEngine } from '../ai/omniEngine';
 import { setDip } from '../ai/mixer';
 import { phononEngine } from '../ai/phononEngine';
 import { setPhononRoster } from '../ai/phononVoiceRecipe';
-import { figureLooksFor, figurePortrait, playerFigureBuild } from '../art/gameLook';
+import { stitchedHead } from '../art/needle/rig';
 import { createBrowserSimulation } from '../app/browserSimulation';
 import { startMusicEar } from '../app/musicEar';
 import { startSimulationDriver } from '../app/simulationDriver';
@@ -42,7 +42,7 @@ const HOSTED_OMNI = (() => {
   return '';
 })();
 
-const AESTHETIC = { ...DEFAULT_AESTHETIC_SETTINGS, showDecorations: false };
+const AESTHETIC = { ...DEFAULT_AESTHETIC_SETTINGS, characterScale: 1.3, showDecorations: false };
 
 /** Always begin from the authored world, never the research studio's saved world or API settings. */
 function newVisit() {
@@ -156,18 +156,12 @@ export default function VisitorApp() {
   const loomHeads = useMemo(() => {
     const heads = new Map<string, string>();
     if (!entered) return heads;
-    const look = AESTHETIC.worldLook === 'tiles' ? 'festive' : AESTHETIC.worldLook;
-    const addHead = (id: string, { build, kind, seed, traits }: ReturnType<typeof figureLooksFor>) => {
-      const head = figurePortrait(id, look, 24, build, 'head', 3, kind, { seed, traits });
+    for (const { id } of [...cast, sim.player]) {
+      const head = stitchedHead(id);
       if (head) heads.set(id, head.toDataURL());
-    };
-    for (const villager of cast) addHead(villager.id, figureLooksFor(villager));
-    const traveler = initial.playerFigure
-      ? figureLooksFor({ figure: initial.playerFigure, voice: initial.playerVoice })
-      : { build: playerFigureBuild(AESTHETIC.player.attire), kind: 'human' as const };
-    addHead(sim.player.id, traveler);
+    }
     return heads;
-  }, [cast, entered, initial.playerFigure, initial.playerVoice, sim.player.id]);
+  }, [cast, entered, sim.player]);
   const placeNamesByTag = useMemo(() => new Map(
     (sim.map.pointsOfInterest ?? []).map(({ tag, label }) => [tag.toLowerCase(), label]),
   ), [sim.map]);
@@ -667,7 +661,7 @@ export default function VisitorApp() {
                     <li key={line.key} className={line.kind === 'narration' ? 'z-narration' : undefined}>
                       <span className="z-stitch" aria-hidden="true">
                         {line.senderId === SCRIBE_ID ? '✣'
-                          : loomHeads.has(line.senderId) ? <img src={loomHeads.get(line.senderId)} width={24} height={24} alt="" />
+                          : loomHeads.has(line.senderId) ? <img src={loomHeads.get(line.senderId)} width={36} height={36} alt="" />
                           : <UserRound size={16} />}
                       </span>
                       <div>

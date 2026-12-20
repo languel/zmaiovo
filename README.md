@@ -21,6 +21,14 @@ A separate [private OpenAI pilot](docs/OPENAI-LIVE-DEMO.md) uses GPT-Live 1.2 fo
 
 `pnpm build` produces a static build. `pnpm test --maxWorkers=2 --minWorkers=1` runs the regression suite.
 
+### Pattern book
+
+Open [the cast](http://127.0.0.1:5184/catalog.html) and choose **Wear** under any number of characters, then **View village**. The URL keeps that combination. Click a figure to see its front, side and back against linen, dark cloth or the village. In [Needlework](http://127.0.0.1:5184/catalog.html#needlework), change the seed to vary a motif. Reference numbers follow the original scan order. All stitches are generated in code.
+
+PNG preserves thread relief on transparency. SVG gives each stitch its own path. JSON stores ordered `[x0, y0, x1, y1, hex, width]` strands measured from the centre of the swatch, with positive Y pointing down. The generators in `src/art/needle` supply both the pattern book and the animated cast.
+
+The village drawing and walkable terrain share `src/world/packs/villagePlan.ts`. The six scenery dyes live in `scripts/embroidery/floss.mjs`. After editing the plan, scenery, thread relief or motifs used in the landscape, run `pnpm assets:village` with Node 22.6+ and `cwebp` on PATH to rebuild both WebP resolutions. The checked-in images suffice for ordinary builds.
+
 ### Dialogue brain comparisons
 
 See [setup and a comparison checklist](docs/BRAIN-COMPARISON.md) for Story Sim, on-device Liquid models, temporary OpenRouter access, the time-limited hosted Omni test, and private text providers.
