@@ -55,20 +55,21 @@ export function stitchedRig(id: string, height: number, view: FigureView, exp?: 
   for (const k of Object.keys(parts) as PartName[]) rigParts[k] = sprite(parts[k]);
   const humanLamia = id === 'lamia' && isBalkan(id, variant);
   const trousers = id === 'human-visitor' && (variant === balkanVariant || variant === balkanVariant + 3);
-  const shoulder =
-    (view === 'side' && (id !== 'lamia' || humanLamia) ? 0 : trousers || id === 'stoyan' || id === 'kuker-marin' ? 30 : 24) *
-    unit;
-  const jointY = id === 'lamia' && !humanLamia ? 69 : 63;
+  const masked = id === 'kuker-marin' && isBalkan(id, variant);
+  const profile = view === 'side' && (id !== 'lamia' || humanLamia);
+  const broad = trousers || id === 'stoyan' || id === 'kuker-marin';
+  const shoulder = (profile ? 0 : masked ? 39 : broad ? 30 : 24) * unit;
+  const raiseAngle = masked ? (profile ? 1.68 : 2.17) : 2.48;
+  const jointY = masked ? 72 : id === 'lamia' && !humanLamia ? 69 : 63;
   const arm = (s: number) => {
     const raised = new Work();
     const x = (s * shoulder) / unit;
-    const sleeve =
-      isBalkan(id, variant) && id !== 'kuker-marin'
-        ? danceSleeve(person.id, variant, s, Math.round(Math.abs(x) / 3))
-        : parts[s === 1 ? 'armRight' : 'armLeft'];
+    const sleeve = isBalkan(id, variant)
+      ? danceSleeve(person.id, variant, s, Math.round(Math.abs(x) / 3))
+      : parts[s === 1 ? 'armRight' : 'armLeft'];
     raised.stamp(sleeve, -x, -jointY);
     const pose = new Work();
-    pose.stamp(raised, x, jointY, 1, -s * 2.48);
+    pose.stamp(raised, x, jointY, 1, -s * raiseAngle);
     return sprite(pose);
   };
   const rig: FigureRig = {

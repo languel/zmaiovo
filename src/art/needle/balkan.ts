@@ -95,6 +95,10 @@ function sleeve(p: Chart, s: number, x: number, shape: 'full' | 'rolled' | 'veil
 // the forearm and handheld props stay out of the dance.
 export function danceSleeve(id: Id, variant: number, s: number, x: number) {
   const p = new Chart();
+  if (id === 'kuker-marin') {
+    if (x !== 0 || s > 0) kukerSleeve(p, s, x, false);
+    return p.sew(3);
+  }
   const veil = id === 'samodiva-raina';
   const trim = veil ? G : id === 'human-visitor' ? [R, G, V, R, B][variant - balkanVariant] : R;
   sleeve(p, s, x, veil ? 'veil' : id === 'stoyan' ? 'rolled' : 'full', trim, true);
@@ -379,6 +383,22 @@ function men(parts: Parts, id: Id, view: FigureView, exp?: Expression) {
     p.diamond(-10, 3, 1, Y);
   }
 }
+function kukerSleeve(arm: Chart, s: number, offset: number, relaxed: boolean) {
+  // Long locks follow the sleeve and finish at staggered lengths over the cuff.
+  const fur = [D, '96623e', K, O, D, 'ddaf79', K];
+  for (let i = 0; i <= 20; i++) {
+    const x = s * (offset + (relaxed ? round(4 * Math.sin(i * 0.145)) : 0));
+    const half = 3 + Math.floor(i / 5);
+    if (i >= 17) arm.rect(x - 2, 23 + i, 5, 1, i === 20 ? K : R);
+    for (let j = -half; j <= half; j++) {
+      const end = 16 + ((j + 6) * 5) % 4;
+      if (i > end) continue;
+      const lock = (j + 7 + round(Math.sin(i * 0.55))) % fur.length;
+      arm.set(x + s * j, 23 + i, abs(j) === half || i === end ? K : fur[lock]);
+    }
+  }
+}
+
 function kuker(parts: Parts, view: FigureView) {
   const { head: p, torso: b, skirt: q } = parts;
   const side = view === 'side';
@@ -395,22 +415,19 @@ function kuker(parts: Parts, view: FigureView) {
     }
   }
   for (const s of sides) {
-    for (let j = 0; j < 15; j++) {
+    // Widen the fur gradually from the shoulders to the shaggy hem.
+    for (let j = 0; j <= 18; j++) {
       const x = j * s;
       const end = 59 + ((j * 5) % 4);
       for (let y = 20 + round(j * 0.35); y < end; y++) {
+        if (j > 13 + round((y - 25) / 7)) continue;
         const a = (j + round(Math.sin(y * 0.52)) + 8) % 7;
         (y < 37 ? b : q).set(x, y, [D, K, O, D, '96623e', K, 'ddaf79'][a]);
       }
     }
     if (!side || s > 0) {
       const arm = s > 0 ? parts.armRight : parts.armLeft;
-      for (let i = 0; i < 20; i++) {
-        const x = s * ((side ? 2 : 13) + round(4 * Math.sin(i * 0.18)));
-        arm.rect(x - 2, 23 + i, 5, 1, K);
-        arm.rect(x - 1, 23 + i, 3, 1, i >= 17 ? R : i % 4 ? D : O);
-        arm.set(x + s * 3, 24 + i, i % 2 ? D : K);
-      }
+      kukerSleeve(arm, s, side ? 0 : 13, !side);
     }
     // Paired curved ram horns above a carved, elongated wooden mask.
     const w = side ? 12 : 17;
