@@ -1,3 +1,4 @@
+import { paintCurrent, paintWheel } from './needle/watermill';
 import { paintWildlife } from './needle/flock';
 import { getCachedImage } from '../engine/renderer';
 import { height, well, width } from '../world/packs/villagePlan';
@@ -11,7 +12,9 @@ export function villageCloth(scale: number) {
 
 export function paintCloth(ctx: CanvasRenderingContext2D, cloth: HTMLImageElement, flowing: boolean, t: number) {
   ctx.drawImage(cloth, 0, 0, width, height);
+  paintCurrent(ctx, t);
   paintWildlife(ctx, t);
+  paintWheel(ctx, t);
   if (!flowing) return;
 
   ctx.save();

@@ -1059,8 +1059,8 @@ export const VillageView: React.FC<VillageViewProps> = ({
           ctx.drawImage(artLayer.canvas, 0, 0);
           drawSharpTiles(ctx, artLayer, map.tileDim);
         }
-        {
-          // The living things: swaying plants, idle animals and the river's glints.
+        if (!cloth) {
+          // The stitched cloth supplies its own wildlife and river current.
           const inv = ctx.getTransform().inverse();
           const a = inv.transformPoint(new DOMPoint(0, 0));
           const b = inv.transformPoint(new DOMPoint(ctx.canvas.width, ctx.canvas.height));

@@ -59,8 +59,7 @@ function river() {
       w = at(r);
     for (let i = -w; i <= w; i++) {
       const edge = w - abs(i);
-      const t = (j + (Math.round(Math.abs(i % 8)) % 4)) % 9;
-      p.set(u + i, j, edge === 0 ? K : edge === 1 || t === 0 ? '' : B);
+      p.set(u + i, j, edge === 0 ? K : edge === 1 ? '' : B);
     }
     if (j % 7 === 0) {
       const s = j % 2 === 0 ? 1 : -1;
@@ -124,7 +123,7 @@ function gardens() {
   for (const [x, y, n] of [
     [28, 161, 6],
     [24, 96, 4],
-    [67, 201, 5],
+    [51, 201, 4],
     [290, 98, 4],
     [132, 247, 7],
     [247, 154, 4],

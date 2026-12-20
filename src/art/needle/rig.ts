@@ -1,4 +1,4 @@
-import { balkanVariant, isBalkan, type SnakeLock } from './balkan';
+import { danceSleeve, balkanVariant, isBalkan, type SnakeLock } from './balkan';
 import type { FigureRig } from '../gameLook';
 import type { Expression, FigureView } from '../figures';
 import { assembled, costume, coilCharts, wardrobe, type PartName } from './costumes';
@@ -62,7 +62,11 @@ export function stitchedRig(id: string, height: number, view: FigureView, exp?: 
   const arm = (s: number) => {
     const raised = new Work();
     const x = (s * shoulder) / unit;
-    raised.stamp(parts[s === 1 ? 'armRight' : 'armLeft'], -x, -jointY);
+    const sleeve =
+      isBalkan(id, variant) && id !== 'kuker-marin'
+        ? danceSleeve(person.id, variant, s, Math.round(Math.abs(x) / 3))
+        : parts[s === 1 ? 'armRight' : 'armLeft'];
+    raised.stamp(sleeve, -x, -jointY);
     const pose = new Work();
     pose.stamp(raised, x, jointY, 1, -s * 2.48);
     return sprite(pose);
