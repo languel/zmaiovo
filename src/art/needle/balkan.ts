@@ -183,6 +183,24 @@ function boots(parts: Parts, side: boolean, baggy: boolean, trim: string) {
   }
 }
 
+function womanFace(p: Chart, view: FigureView, exp?: Expression, elder = false) {
+  if (view !== 'side') return face(p, view, exp, elder);
+  // Leave the bridge, lips and chin against open linen.
+  p.motif(-3, 9, [
+    '..hffffff',
+    '.hffffffl',
+    '.hfffdddf',
+    'hfhffweff',
+    'hfhfffffl',
+    '.hfffbbffl',
+    '.yhffffff',
+    '.y.hfffvr',
+    '.w..hfffl',
+    '....hhhf',
+  ], { f: elder ? 'dc9563' : F, h: H, l: 'ffdaa2', b: elder ? H : 'ef8860',
+    d: D, w: W, e: K, r: R, v: V, y: Y });
+}
+
 function women(parts: Parts, id: Id, view: FigureView, exp?: Expression) {
   const { head: p, torso: b, skirt: q } = parts;
   const side = view === 'side',
@@ -248,7 +266,7 @@ function women(parts: Parts, id: Id, view: FigureView, exp?: Expression) {
       }
     }
   }
-  p.oval(0, 12, 6, 8, elder ? S : K);
+  p.oval(side ? -2 : 0, 12, side ? 5 : 6, 8, elder ? S : K);
   for (const s of sides) {
     const arm = s === 1 ? parts.armRight : parts.armLeft;
     if (!side || s === 1) sleeve(arm, s, side ? 0 : 9, spring ? 'veil' : 'full', spring ? G : R);
@@ -273,10 +291,10 @@ function women(parts: Parts, id: Id, view: FigureView, exp?: Expression) {
       p.diamond(s * 6, 19, 1, W);
     }
   }
-  face(p, view, exp, elder);
+  womanFace(p, view, exp, elder);
   if (elder) {
-    p.oval(0, 7, 8, 4, W);
-    p.rect(-6, 9, 13, 1, S);
+    p.oval(side ? -1 : 0, 7, 8, side ? 3 : 4, W);
+    p.rect(-6, 9, side ? 11 : 13, 1, S);
     if (back) p.oval(0, 14, 7, 9, W);
     if (!side)
       for (let i = 0; i < 5; i++) {
@@ -345,14 +363,6 @@ function men(parts: Parts, id: Id, view: FigureView, exp?: Expression) {
       q.rect(-7, 37, 2, 11, R);
       q.set(-6, 48, Y);
     }
-    const h = parts.armRight,
-      x = side ? 4 : 15;
-    h.line(D, [x - 3, 45], [x + 2, 27]);
-    h.line(O, [x - 2, 45], [x + 3, 27]);
-    h.rect(x - 2, 23, 11, 6, K);
-    h.rect(x - 2, 24, 10, 3, A);
-    h.rect(x - 2, 24, 3, 3, S);
-    h.rect(x - 1, 38, 3, 2, F);
   } else {
     for (let j = 0; j < 20; j++) b.rect(j - 9, j + 19, 2, 1, D);
     q.rect(2, 37, 10, 9, D);
@@ -360,9 +370,23 @@ function men(parts: Parts, id: Id, view: FigureView, exp?: Expression) {
     q.rect(2, 40, 10, 1, D);
     q.set(7, 40, Y);
   }
-  p.oval(0, 12, 6, 8, D);
+  p.oval(smith && side ? -1 : 0, 12, 6, 8, D);
   face(p, view, exp);
-  if (!back) {
+  if (smith && side) {
+    // One visible moustache, joined to the sideburn along the jaw.
+    p.set(7, 14, '');
+    p.motif(-2, 12, [
+      'k..fwkff',
+      'kd.fffffl',
+      'kkdffffhl',
+      'kdkkfkkk',
+      'dkkkdkkr',
+      '.kdkkkkk',
+      '..kkdkkk',
+      '...kkkd',
+      '....kk',
+    ], { k: K, d: D, f: F, h: H, l: 'ffdaa2', w: W, r: V });
+  } else if (!back) {
     const x = side ? 4 : 0;
     if (smith) for (let j = 0; j <= 5; j++) p.rect(x - 5 + j, 17 + j, 11 - j * 2, 1, K);
     for (const s of sides) p.line(K, [x, 15], [x + 3 * s, 15], [x + 5 * s, 17]);
@@ -769,7 +793,7 @@ function visitor(parts: Parts, look: number, view: FigureView, exp?: Expression)
   h.cells.clear();
   sleeve(h, 1, side ? 0 : 9, 'full', main);
   p.cells.clear();
-  p.oval(0, 12, 7, 9, hood ? O : K);
+  p.oval(side ? -2 : 0, 12, side ? 5 : 7, 9, hood ? O : K);
   for (const s of sides) {
     if (side && s > 0) continue;
     for (let y = 6; y <= 29; y++) {
@@ -778,7 +802,7 @@ function visitor(parts: Parts, look: number, view: FigureView, exp?: Expression)
       p.set(u, y, hood ? O : picker ? (y % 3 ? K : P) : T);
     }
   }
-  face(p, view, exp);
+  womanFace(p, view, exp);
   if (hood) {
     p.oval(0, 6, 7, 4, Y);
     p.line(O, [-7, 10], [0, 7], [7, 10]);
