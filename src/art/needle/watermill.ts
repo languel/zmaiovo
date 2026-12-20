@@ -46,19 +46,38 @@ export function paintCurrent(ctx: CanvasRenderingContext2D, t: number) {
     start = end + 40;
   }
   ctx.clip();
-  for (let row = 36 + offset; row < height - 40; row += 36) {
-    for (let j = 0; j <= 4; j++) {
-      const y = row - 4 * j;
-      const { x, r } = brook(y);
-      for (let lane = -1; lane <= 1; lane++) {
+  // Vary the broken ends by position, so they fade in and out without
+  // changing the shape abruptly when the next repeat enters the frame.
+  for (let row = offset; row < height; row += 36) {
+    for (let lane = -1; lane <= 1; lane++) {
+      const crest = row + lane * 11;
+      const drift = 7 * Math.sin(crest / 44 + lane) + 3 * Math.cos(crest / 19);
+      const tilt = Math.sin(crest / 25 + lane * 3);
+      const spread = 0.7 + 0.3 * Math.cos(crest / 18 - lane);
+      for (let j = 0; j <= 3; j++) {
+        const y = crest - 4 * j;
+        const { x, r } = brook(y);
         for (const side of [-1, 1]) {
-          if ((j === 0 && side < 0) || (j === 4 && side > 0)) continue;
-          const d = lane * 32 + side * j * 4;
-          if (Math.abs(d) > r - 9) continue;
-          ctx.globalAlpha = 0.84 * Math.min(1, (r - 9 - Math.abs(d)) / 4);
+          if (j === 0 && side < 0) continue;
+          const d = lane * 26 + drift + side * j * 4 * spread;
+          const edge = (r - 9 - Math.abs(d)) / 4;
+          if (edge <= 0) continue;
+          const strength = j === 0 ? 0.9 : 1.2 - j * 0.22 + side * tilt - 0.45 * Math.abs(tilt);
+          ctx.globalAlpha = 0.84 * Math.max(0, Math.min(1, edge, strength));
           ctx.drawImage(foam, x + d - 2, y - 2, 8, 8);
         }
       }
+    }
+  }
+
+  // Fainter flecks on either side drift half as fast, one 18px repeat per loop.
+  for (const side of [-1, 1]) {
+    for (let y = 36 + offset / 2 + side * 5; y < height - 54; y += 18) {
+      const { x, r } = brook(y);
+      const glint = Math.sin(y / 17 + side * 2) + 0.5 * Math.cos(y / 9);
+      if (glint <= 0) continue;
+      ctx.globalAlpha = 0.38 * glint;
+      ctx.drawImage(foam, x + side * (r * 0.48 + 2 * Math.sin(y / 13)) - 2, y - 2, 8, 8);
     }
   }
   ctx.restore();
