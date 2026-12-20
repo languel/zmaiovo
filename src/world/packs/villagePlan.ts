@@ -8,7 +8,11 @@ export const oak = { x: 752, y: 256 };
 export const crossings = [336, 752, 976];
 
 export function brook(y: number) {
-  const x = 437 + 42 * Math.sin((y - 310) / 73) + 13 * Math.sin(y / 37);
+  // Swing east around the ridge and rejoin the old bed before the first bridge.
+  const lower = 437 + 42 * Math.sin((y - 310) / 73) + 13 * Math.sin(y / 37);
+  const t = Math.max(0, Math.min(1, (y - 116) / 196));
+  const upper = 497 + 28 * Math.sin((y - 48) / 57);
+  const x = y >= 312 ? lower : upper + (lower - upper) * t * t * (3 - 2 * t);
   return { x, r: 35 + Math.sin(y / 83) * 6 + Math.cos(y / 33) * 3 };
 }
 
@@ -160,7 +164,7 @@ export function curve(points: Line): Line {
 
 // Each fruit tree carries its own crown and thread colour.
 export const trees = [
-  [123, 299, 65],
+  [128, 268, 58],
   [342, 258, 52],
   [989, 257, 47],
   [1332, 299, 89],

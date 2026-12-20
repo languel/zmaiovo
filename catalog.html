@@ -312,6 +312,45 @@
           height: min(43vh, 88vw);
         }
       }
+
+      .sampler {
+        position: relative;
+        min-width: 960px;
+      }
+      .sampler canvas {
+        display: block;
+        width: 100%;
+        max-width: none;
+      }
+      .sampler button {
+        position: absolute;
+        top: 10%;
+        height: 78%;
+        transform: translateX(-50%);
+      }
+      .sampler button:hover {
+        border-bottom: 2px solid var(--red);
+      }
+      .scroll-sheet {
+        overflow-x: auto;
+      }
+      .sheet-tools {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        flex-wrap: wrap;
+        margin: 22px 0 14px;
+      }
+      .sheet-tools h2 {
+        margin-right: auto;
+      }
+      .sheet-tools button {
+        font: 500 13px system-ui;
+        color: var(--red);
+      }
+      .sheet-tools button.primary {
+        color: var(--paper);
+      }
     </style>
   </head>
   <body>
@@ -325,6 +364,7 @@
       </header>
       <nav aria-label="Collection">
         <button id="cast" aria-pressed="true">Cast <span class="small" id="castCount"></span></button>
+        <button id="balkan" aria-pressed="false">Balkan sheet</button>
         <button id="stitches" aria-pressed="false">Needlework <span class="small" id="needleCount"></span></button>
         <select aria-label="Show only" id="filter"></select>
       </nav>

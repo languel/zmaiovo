@@ -103,8 +103,8 @@ html:has(.zmaiovo), body:has(.zmaiovo), #root:has(> .zmaiovo) { overflow: hidden
 .z-thread li { display: flex; gap: .5rem; line-height: 1.38; overflow-wrap: anywhere; }
 .z-thread li + li { margin-top: .55rem; }
 .z-thread strong, .z-stitch { color: var(--z-red); }
-.z-stitch { flex: 0 0 24px; width: 24px; height: 24px; display: grid; place-items: center; line-height: 1; }
-.z-stitch img { width: 24px; height: 24px; display: block; }
+.z-stitch { flex: 0 0 36px; width: 36px; min-height: 24px; align-self: flex-start; display: grid; place-items: center; line-height: 1; }
+.z-stitch img { display: block; }
 .z-utterance { white-space: pre-line; }
 .z-narration .z-utterance { color: var(--z-muted); font-style: italic; }
 .zmaiovo :is(button, input, select, section, aside):focus-visible { outline: 2px solid var(--z-red); outline-offset: -2px; }

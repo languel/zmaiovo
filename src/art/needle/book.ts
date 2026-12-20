@@ -1,3 +1,5 @@
+import { balkanVariant, balkanLooks, isBalkan, lamiaLooks, visitorLooks } from './balkan';
+import { sampler } from './sampler';
 import type { FigureView } from '../figures';
 import { assembled, costume, wardrobe, type Character } from './costumes';
 import { makePattern, patterns } from './patterns';
@@ -28,6 +30,26 @@ const cast: Sample[] = wardrobe.flatMap((person) =>
     make: (_seed: number, view: FigureView) => assembled(costume(person, variant, view)),
   })),
 );
+function sampleFor(id: string, offset = 0, labels?: readonly [string, string]): Sample {
+  const person = wardrobe.find((p) => p.id === id)!;
+  const variant = balkanVariant + offset;
+  return {
+    id: id + '-balkan-' + offset,
+    name: labels?.[1] ?? balkanLooks[person.id],
+    group: labels?.[0] ?? person.name,
+    refs: person.refs,
+    width: 224,
+    height: 222,
+    person,
+    variant,
+    make: (_seed, view) => assembled(costume(person, variant, view)),
+  };
+}
+const balkan = ['baba-rada', 'stoyan', 'kuker-marin', 'lamia', 'samodiva-raina', 'tsveta', 'human-visitor'].map((id) =>
+  sampleFor(id),
+);
+const serpents = lamiaLooks.map((labels, i) => sampleFor('lamia', i, labels));
+const visitors = visitorLooks.map((labels, i) => sampleFor('human-visitor', i, labels));
 const needle: Sample[] = patterns.map(([id, name, group, refs, night]) => ({
   id,
   name,
@@ -48,22 +70,27 @@ const ground = select('ground'),
   view = select('view');
 const chosen = new URLSearchParams(location.search);
 const visit = el('visit') as HTMLAnchorElement;
-let collection = location.hash === '#needlework' ? needle : cast;
+let collection = location.hash === '#needlework' ? needle : location.hash === '#balkan' ? balkan : cast;
 let current: Sample, work: Work;
 
 function outfit() {
   const url = new URL('./', location.href);
   for (const { id } of wardrobe) {
     const choice = Number(chosen.get(id));
-    if (choice === 1 || choice === 2) url.searchParams.set(id, String(choice));
+    if (choice === 1 || choice === 2 || isBalkan(id, choice)) url.searchParams.set(id, String(choice));
     for (const b of document.querySelectorAll<HTMLButtonElement>(`button[data-person="${id}"]`)) {
       const wearing = Number(b.dataset.variant) === choice;
       b.ariaPressed = String(wearing);
       b.textContent = wearing ? '✓ Worn' : 'Wear';
     }
   }
+  if (collection === balkan) url.searchParams.set('cast', 'balkan');
   visit.href = url.href;
-  history.replaceState(null, '', location.pathname + url.search + (collection === needle ? '#needlework' : ''));
+  history.replaceState(
+    null,
+    '',
+    location.pathname + url.search + (collection === needle ? '#needlework' : collection === balkan ? '#balkan' : ''),
+  );
 }
 function wear(sample: Sample) {
   if (!sample.person) return;
@@ -94,6 +121,38 @@ function inspect(sample: Sample) {
 }
 function render() {
   book.replaceChildren();
+  if (collection === balkan) {
+    for (const [title, items, key] of [
+      ['Balkan cast', balkan, 'sheet'],
+      ['Lamia variations', serpents, 'lamia'],
+      ['Travelers & villagers', visitors, 'visitors'],
+    ] as const) {
+      const tools = document.createElement('div');
+      tools.className = 'sheet-tools';
+      tools.innerHTML =
+        '<h2>' +
+        title +
+        '</h2><button id="' +
+        key +
+        'PNG">↓ Sheet PNG</button>' +
+        (items === balkan ? '<button class="primary" id="allBalkan">Try all in village ↗</button>' : '');
+      const scroller = document.createElement('div');
+      scroller.className = 'scroll-sheet';
+      const sheet = sampler(items, (i) => inspect(items[i]));
+      scroller.append(sheet);
+      book.append(tools, scroller);
+      scroller.scrollLeft = (scroller.scrollWidth - scroller.clientWidth) / 2;
+      el(key + 'PNG').onclick = () =>
+        sheet.querySelector('canvas')!.toBlob((blob) => {
+          if (blob) save(blob, 'Zmaiovo-' + key + '.png');
+        });
+    }
+    el('allBalkan').onclick = () => {
+      location.href = visit.href;
+    };
+    outfit();
+    return;
+  }
   for (const group of new Set(collection.map((s) => s.group))) {
     if (filter.value && filter.value !== group) continue;
     const section = document.createElement('section');
@@ -136,12 +195,15 @@ function render() {
 }
 function switchTo(next: Sample[]) {
   collection = next;
+  filter.hidden = next === balkan;
+  el('balkan').ariaPressed = String(next === balkan);
   el('cast').ariaPressed = String(next === cast);
   el('stitches').ariaPressed = String(next === needle);
   filter.replaceChildren(new Option(next === cast ? 'All cast' : 'All motifs', ''));
   for (const name of new Set(next.map((s) => s.group))) filter.add(new Option(name, name));
   render();
 }
+el('balkan').onclick = () => switchTo(balkan);
 el('cast').onclick = () => switchTo(cast);
 el('stitches').onclick = () => switchTo(needle);
 filter.onchange = render;
@@ -153,9 +215,12 @@ el('wear').onclick = () => {
   location.href = visit.href;
 };
 function download(blob: Blob, suffix: string) {
+  save(blob, current.id + '-' + (current.person ? view.value.toLowerCase() : sampleSeed()) + '.' + suffix);
+}
+function save(blob: Blob, filename: string) {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = current.id + '-' + (current.person ? view.value.toLowerCase() : sampleSeed()) + '.' + suffix;
+  a.download = filename;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 10000);
 }

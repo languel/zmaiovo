@@ -1,17 +1,22 @@
+import { balkanVariant, isBalkan, type SnakeLock } from './balkan';
 import type { FigureRig } from '../gameLook';
 import type { Expression, FigureView } from '../figures';
-import { assembled, costume, wardrobe, type PartName } from './costumes';
+import { assembled, costume, coilCharts, wardrobe, type PartName } from './costumes';
 import { swatch, Work } from './work';
 
 const cache = new Map<string, FigureRig>();
 const picks = new URLSearchParams(typeof location === 'undefined' ? '' : location.search);
-const variantFor = (id: string) => (Number(picks.get(id)) === 1 ? 1 : Number(picks.get(id)) === 2 ? 2 : 0);
+const variantFor = (id: string) => {
+  const v = picks.get(id);
+  if (v === null && picks.get('cast') === 'balkan') return balkanVariant;
+  return v === '1' || v === '2' || isBalkan(id, Number(v)) ? Number(v) : 0;
+};
 export const stature = (id: string) => (id === 'lamia' ? 1.76 : id === 'kuker-marin' ? 1.15 : 1);
 
 export function stitchedHead(id: string) {
   const person = wardrobe.find((p) => p.id === id);
   if (!person) return;
-  const size = id === 'lamia' ? 198 : id === 'kuker-marin' ? 128 : 106;
+  const size = id === 'lamia' ? 164 : id === 'kuker-marin' ? 116 : 96;
   return swatch(assembled(costume(person, variantFor(id)), true), size, size, 1);
 }
 
@@ -20,11 +25,14 @@ export function stitchedHead(id: string) {
 export function stitchedRig(id: string, height: number, view: FigureView, exp?: Expression) {
   const person = wardrobe.find((p) => p.id === id);
   if (!person) return;
+  if (id === 'lamia') view = 'front';
   const variant = variantFor(id);
   const key = [id, variant, height, view, exp].join('/');
   const hit = cache.get(key);
   if (hit) return hit;
-  const parts = costume(person, variant, view, exp);
+  const coils = id === 'lamia' ? coilCharts(variant) : undefined;
+  const locks: SnakeLock[] = [];
+  const parts = costume(person, variant, view, exp, coils, locks);
   const unit = height / 200;
   const density = 2;
   function sprite(work: Work) {
@@ -45,8 +53,12 @@ export function stitchedRig(id: string, height: number, view: FigureView, exp?: 
   }
   const rigParts = {} as FigureRig['parts'];
   for (const k of Object.keys(parts) as PartName[]) rigParts[k] = sprite(parts[k]);
-  const shoulder = (view === 'side' && id !== 'lamia' ? 0 : id === 'stoyan' || id === 'kuker-marin' ? 30 : 24) * unit;
-  const jointY = id === 'lamia' ? 69 : 63;
+  const humanLamia = id === 'lamia' && isBalkan(id, variant);
+  const trousers = id === 'human-visitor' && (variant === balkanVariant || variant === balkanVariant + 3);
+  const shoulder =
+    (view === 'side' && (id !== 'lamia' || humanLamia) ? 0 : trousers || id === 'stoyan' || id === 'kuker-marin' ? 30 : 24) *
+    unit;
+  const jointY = id === 'lamia' && !humanLamia ? 69 : 63;
   const arm = (s: number) => {
     const raised = new Work();
     const x = (s * shoulder) / unit;
@@ -62,7 +74,7 @@ export function stitchedRig(id: string, height: number, view: FigureView, exp?: 
     view,
     lean: 0,
     kind: id === 'lamia' ? 'serpent' : id === 'kuker-marin' ? 'kuker' : id === 'samodiva-raina' ? 'samodiva' : 'human',
-    build: id === 'stoyan' || id === 'kuker-marin' ? 'trousered' : 'skirted',
+    build: trousers || id === 'stoyan' || id === 'kuker-marin' ? 'trousered' : 'skirted',
     pivots: {
       neck: [0, -145 * unit],
       waist: [0, -90 * unit],
@@ -71,7 +83,13 @@ export function stitchedRig(id: string, height: number, view: FigureView, exp?: 
       hipLeft: [-15 * unit, -85 * unit],
       hipRight: [15 * unit, -85 * unit],
     },
-    danceArms: { left: arm(-1), right: arm(1) },
+    locks: locks.map(({ chart, side, rootY, headX }) => ({
+      sprite: sprite(chart.sew(3)),
+      root: [side * 7 * 3 * unit, (rootY * 3 - 200) * unit],
+      length: (headX - 7) * 3 * unit,
+    })),
+    coils: coils ? { tip: sprite(coils.tip.sew(3)), rear: sprite(coils.rear.sew(3)) } : undefined,
+    danceArms: coils ? undefined : { left: arm(-1), right: arm(1) },
   };
   if (cache.size >= 64) cache.delete(cache.keys().next().value!);
   cache.set(key, rig);

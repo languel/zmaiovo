@@ -661,7 +661,7 @@ export default function VisitorApp() {
                     <li key={line.key} className={line.kind === 'narration' ? 'z-narration' : undefined}>
                       <span className="z-stitch" aria-hidden="true">
                         {line.senderId === SCRIBE_ID ? '✣'
-                          : loomHeads.has(line.senderId) ? <img src={loomHeads.get(line.senderId)} width={24} height={24} alt="" />
+                          : loomHeads.has(line.senderId) ? <img src={loomHeads.get(line.senderId)} width={36} height={36} alt="" />
                           : <UserRound size={16} />}
                       </span>
                       <div>

@@ -1,3 +1,4 @@
+import { balkanCostume, balkanVariant, isBalkan, type SnakeLock } from './balkan.ts';
 import { Work, wine, gold, red, navy, light } from './work.ts';
 import { Chart } from './chart.ts';
 import type { FigureView, Expression } from '../figures';
@@ -134,19 +135,21 @@ function face(p: Chart, view: FigureView, expression?: Expression, lamia = false
     if (expression === 'glad') p.set(2, 16, r);
   }
 }
-function lamia(parts: Parts, v: number, view: FigureView, exp?: Expression) {
-  const { head: p, skirt: q, torso: b } = parts;
-  const c = [emerald, 'b30e56', sapphire][v],
-    d = [jade, fuchsia, '44c9ef'][v],
-    trim = [scarlet, Y, 'f94b88'][v];
-  const side = view === 'side',
-    back = view === 'back';
+export function coilCharts(variant: number) {
+  const v = isBalkan('lamia', variant) ? balkanVariant : variant;
+  const tip = new Chart(),
+    rear = new Chart(),
+    front = new Chart();
+  const palette = v === balkanVariant ? 0 : v;
+  const c = [emerald, 'b30e56', sapphire][palette],
+    d = [jade, fuchsia, '44c9ef'][palette],
+    trim = [scarlet, Y, 'f94b88'][palette];
   // A continuous serpent climbing out of a single long loop. Separate the
   // forward and returning runs with a saw-tooth line of belly scales.
-  function snake(path: [number, number][], radius: number) {
+  function snake(q: Chart, path: [number, number][], radius: number, start = 23) {
     const axis = new Chart();
     axis.line(K, ...path);
-    for (let y = 23; y <= 66; y++)
+    for (let y = start; y <= 66; y++)
       for (let x = -33; x <= 33; x++) {
         let dist = 1000,
           along = 0,
@@ -168,6 +171,7 @@ function lamia(parts: Parts, v: number, view: FigureView, exp?: Expression) {
       }
   }
   snake(
+    tip,
     [
       [18, 55],
       [24, 53],
@@ -177,9 +181,10 @@ function lamia(parts: Parts, v: number, view: FigureView, exp?: Expression) {
     ],
     2,
   );
-  q.line(Y, [25, 42], [25, 39], [30, 34], [30, 32]);
-  q.set(31, 33, trim);
+  tip.line(Y, [25, 42], [25, 39], [30, 34], [30, 32]);
+  tip.set(31, 33, trim);
   snake(
+    rear,
     [
       [17, 59],
       [3, 58],
@@ -197,6 +202,7 @@ function lamia(parts: Parts, v: number, view: FigureView, exp?: Expression) {
     4,
   );
   snake(
+    front,
     [
       [-12, 62],
       [-20, 61],
@@ -211,7 +217,50 @@ function lamia(parts: Parts, v: number, view: FigureView, exp?: Expression) {
       [-1, 32],
     ],
     4,
+    v === balkanVariant ? 43 : 23,
   );
+  // This run continues into the bottom course of the rear loop. Remove
+  // the round end cap where the two sections meet.
+  front.rect(-11, 58, 5, 9, '');
+  if (v === balkanVariant) {
+    // Left and right contours turn independently, so the inside bend closes
+    // gradually while the longer outside edge wraps around it.
+    const bend = [
+      [-6, 6],
+      [-6, 7],
+      [-5, 7],
+      [-5, 8],
+      [-4, 9],
+      [-3, 10],
+      [-2, 11],
+      [0, 12],
+      [2, 13],
+      [4, 14],
+      [5, 14],
+    ];
+    for (const [i, [left, right]] of bend.entries()) {
+      const y = i + 32,
+        mid = Math.round((left + right) / 2);
+      for (let x = left; x <= right; x++) {
+        const inset = Math.min(x - left, right - x),
+          diamond = abs(x - mid) + abs(y - (y < 37 ? 33 : 41));
+        front.set(x, y, inset === 0 ? K : inset === 1 ? d : diamond === 2 ? Y : diamond === 0 ? trim : c);
+      }
+    }
+  }
+  return { tip, rear, front };
+}
+function lamia(parts: Parts, v: number, view: FigureView, exp?: Expression, coils?: ReturnType<typeof coilCharts>) {
+  const { head: p, skirt: q, torso: b } = parts;
+  const palette = v === balkanVariant ? 0 : v;
+  const c = [emerald, 'b30e56', sapphire][palette],
+    d = [jade, fuchsia, '44c9ef'][palette],
+    trim = [scarlet, Y, 'f94b88'][palette];
+  const side = view === 'side',
+    back = view === 'back';
+  if (coils) parts.skirt = coils.front;
+  else for (const layer of Object.values(coilCharts(v))) for (const [key, color] of layer.cells) q.cells.set(key, color);
+  if (v === balkanVariant) return;
   for (const s of sides) {
     // Needle-point mantle, slashed with air between each ray.
     for (let i = 0; i < 4; i++) {
@@ -491,9 +540,19 @@ function villager(parts: Parts, person: Character, v: number, view: FigureView, 
   }
 }
 
-export function costume(person: Character, variant: number, view: FigureView = 'front', exp?: Expression): Costume {
+export function costume(
+  person: Character,
+  variant: number,
+  view: FigureView = 'front',
+  exp?: Expression,
+  coils?: ReturnType<typeof coilCharts>,
+  locks?: SnakeLock[],
+): Costume {
   const parts = Object.fromEntries(bodyParts.map((k) => [k, new Chart()])) as Parts;
-  if (person.id === 'lamia') lamia(parts, variant, view, exp);
+  if (isBalkan(person.id, variant)) {
+    if (person.id === 'lamia') lamia(parts, balkanVariant, view, exp, coils);
+    balkanCostume(parts, person.id, variant, view, exp, locks);
+  } else if (person.id === 'lamia') lamia(parts, variant, view, exp, coils);
   else villager(parts, person, variant, view, exp);
   return Object.fromEntries(bodyParts.map((k) => [k, parts[k].sew(3)])) as Costume;
 }

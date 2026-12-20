@@ -13,12 +13,13 @@ export const K = '262530',
   G = '56826a',
   Y = 'c89038',
   T = 'ceb787';
+export const pathThread = 'f5e8cd';
 export const sides = [-1, 1];
 
 export function save(target) {
   const cloth = createCloth(width, height, 2.5, 29231, true);
   cloth.linen([249, 244, 228]);
-  for (const [x, y, u, v, c, w] of chart.sew(pitch).strands) cloth.stitch(x + 2, y + 2, u + 2, v + 2, c, w);
+  for (const [x, y, u, v, c, w] of chart.sew(pitch).strands) cloth.stitch(x + 2, y + 2, u + 2, v + 2, c, c === pathThread ? w * 0.68 : w);
   const { W, H } = cloth,
     rgb = cloth.light();
   const input = Buffer.concat([Buffer.from('P6\n' + W + ' ' + H + '\n255\n'), Buffer.from(rgb.buffer)]);

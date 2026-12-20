@@ -352,6 +352,8 @@ export interface FigureRig {
   view: FigureView;
   /** What sort of being: a serpent glides and its tail ripples instead of stepping. */
   kind?: FigureKind;
+  coils?: { tip: PartSprite; rear: PartSprite };
+  locks?: { sprite: PartSprite; root: Pt; length: number }[];
   /** The arms raised, as in the khoro, for when the figure dances. */
   danceArms?: { left: PartSprite; right: PartSprite };
 }
@@ -451,6 +453,7 @@ export function getFigureRig(
   expression?: Expression,
   { build = 'skirted', view = 'front', kind = 'human', detail = 'full', quirks = true, seed: chosenSeed, traits, solid = true }: FigureLooks = {},
 ): FigureRig {
+  if (kind === 'serpent') view = 'front';
   const size = Math.max(16, Math.round(heightPx));
   const seed = chosenSeed ?? hashString(id);
   const who = `${id}|${seed}|${solid ? 'solid' : 'open'}|${traits ? JSON.stringify(traits) : ''}`;
@@ -535,6 +538,7 @@ export interface FigureMotion {
 }
 
 interface MotionMemory {
+  coilPhase?: number;
   move: number;
   flip: number;
   talk: number;
@@ -598,7 +602,7 @@ export function steadyFacingFor(id: string, facing: FigureMotion['facing'], time
 }
 
 export function chooseFigureView(motion: Pick<FigureMotion, 'id' | 'facing' | 'moving' | 'time'>, turning: boolean): FigureView {
-  if (!turning) return 'front';
+  if (!turning || motion.id === 'lamia') return 'front';
   const memory = motionMemory.get(motion.id);
   const facing = steadyFacingFor(motion.id, motion.facing, motion.time);
   const wanted: FigureView = motion.moving
@@ -625,37 +629,69 @@ function drawPart(ctx: CanvasRenderingContext2D, part: PartSprite, density: numb
   ctx.drawImage(part.canvas, -part.ox / density, -part.oy / density, part.canvas.width / density, part.canvas.height / density);
 }
 
-/**
- * A serpent's tail drawn in thin strips, each shifted along a wave that travels away from the
- * waist: seen side-on the coils rise and fall along their length; seen head-on they sway from
- * side to side, more toward the tip. The waist stays put, so the woman sits still on the coils.
- */
-function drawSlithering(ctx: CanvasRenderingContext2D, part: PartSprite, density: number, waist: Pt, side: boolean, phase: number, amplitude: number) {
-  const c = part.canvas;
-  const strips = 18;
-  const w = c.width / density;
-  const h = c.height / density;
-  const x0 = -part.ox / density;
-  const y0 = -part.oy / density;
-  for (let i = 0; i < strips; i++) {
-    if (side) {
-      // Vertical strips along the tail; distance from the waist sets how much each one moves.
-      const sx = (c.width * i) / strips;
-      const sw = Math.ceil(c.width / strips) + 1;
-      const xMid = x0 + (w * (i + 0.5)) / strips;
-      const reach = Math.min(1, Math.abs(xMid - waist[0]) / (w * 0.5));
-      const dy = Math.sin(phase - reach * 5) * amplitude * reach;
-      ctx.drawImage(c, sx, 0, sw, c.height, x0 + (w * i) / strips, y0 + dy, sw / density, h);
-    } else {
-      // Horizontal strips down the coils; the lower (and nearer the tip), the more they sway.
-      const sy = (c.height * i) / strips;
-      const sh = Math.ceil(c.height / strips) + 1;
-      const yMid = y0 + (h * (i + 0.5)) / strips;
-      const reach = Math.max(0, Math.min(1, (yMid - waist[1]) / Math.max(1, -waist[1])));
-      const dx = Math.sin(phase - reach * 4) * amplitude * reach;
-      ctx.drawImage(c, 0, sy, c.width, sh, x0 + dx, y0 + (h * i) / strips, w, sh / density);
-    }
+/** A travelling bend feeds thread from the rear loop into the front one.
+ * Keep the shoulders and the first course of the tail on the same anchor. */
+function paintSerpent(ctx: CanvasRenderingContext2D, rig: FigureRig, phase: number, move: number, time: number) {
+  const { height: h, density, parts, coils } = rig;
+  const strength = 0.42 + 0.58 * move;
+  const sway = h * 0.058 * strength * Math.sin(phase);
+  const open = Math.sin(phase - 1.4) * strength;
+  const reach = h * 0.021 * strength * Math.sin(phase - 3.2);
+  if (coils) {
+    ctx.save();
+    ctx.translate(reach, 0);
+    ctx.scale(1 - 0.10 * open, 1);
+    ctx.save();
+    aboutPivot(ctx, [0.27 * h, -0.175 * h], 0.28 * strength * Math.sin(phase - 4.4));
+    drawPart(ctx, coils.tip, density);
+    ctx.restore();
+    drawPart(ctx, coils.rear, density);
+    ctx.restore();
   }
+
+  // Keep the stitches at the waist together, then release each row in turn.
+  const { canvas, ox, oy } = parts.skirt;
+  const waist = coils ? -0.52 * h : rig.pivots.waist[1];
+  const rows = Math.min(64, canvas.height);
+  for (let i = 0; i < rows; i++) {
+    const y = Math.floor(canvas.height * i / rows);
+    const span = Math.floor(canvas.height * (i + 1) / rows) - y + 1;
+    const top = (y - oy) / density;
+    const u = Math.min(1, Math.max(0, (top - waist) / -waist));
+    const blend = u * u * (3 - 2 * u);
+    const wave = Math.sin(phase - 4.6 * blend);
+    // The last turn meets the rear loop at the floor. Match both its
+    // position and width there, keeping the exposed end of the seam closed.
+    const join = coils ? Math.min(1, Math.max(0, (u - 0.5) / 0.23)) : 0;
+    const lock = join * join * (3 - 2 * join);
+    const bend = sway * (1 - blend) + h * 0.045 * strength * wave * blend;
+    const dx = bend + (reach - bend) * lock;
+    const stretch = (1 + open * (0.16 * blend * (1 - lock) - 0.10 * lock)) / density;
+    ctx.drawImage(canvas, 0, y, canvas.width, span, dx - ox * stretch, top, canvas.width * stretch, span / density);
+  }
+  ctx.translate(sway, 0);
+  drawPart(ctx, parts.torso, density);
+  drawPart(ctx, parts.head, density);
+  rig.locks?.forEach(({ sprite, root, length }, index) => {
+    // A different rhythm per snake, with a delayed bend travelling from
+    // temple to jaw. Move the eyes and tongue together past the last bend.
+    const t = time * (2.1 + 0.23 * index) + index * 2.4;
+    const side = Math.sign(root[0]);
+    const { canvas: hair, ox: x, oy: y } = sprite;
+    ctx.save();
+    aboutPivot(ctx, root, side * (0.105 * Math.sin(t) + 0.04 * Math.sin(phase + index)), 1 + 0.055 * Math.cos(t), 1);
+    const step = Math.max(1, Math.round(density * h / 200));
+    for (let col = 0; col < hair.width; col += step) {
+      const left = (col - x) / density;
+      const u = Math.max(0, Math.min(1, side * (left - root[0]) / length));
+      const dy = h * 0.017 * u * Math.sin(t - 3.6 * u);
+      const width = Math.min(hair.width - col, step + 1);
+      ctx.drawImage(hair, col, 0, width, hair.height, left, dy - y / density, width / density, hair.height / density);
+    }
+    ctx.restore();
+  });
+  drawPart(ctx, parts.armLeft, density);
+  drawPart(ctx, parts.armRight, density);
 }
 
 function aboutPivot(ctx: CanvasRenderingContext2D, pivot: Pt, rotate: number, scaleX = 1, scaleY = 1) {
@@ -703,6 +739,15 @@ export function paintRig(
   const phase = (hashString(motion.id) % 1000) / 159;
   const t = motion.time;
   const move = memory.move * memory.move * (3 - 2 * memory.move);
+  if (rig.kind === 'serpent') {
+    // Integrate speed so starting or stopping mid-wave never jumps phase.
+    memory.coilPhase = ((memory.coilPhase ?? phase) + dt * (1.25 + 2.1 * move)) % (2 * Math.PI);
+    ctx.save();
+    ctx.translate(tileX + tileDim / 2, tileY + tileDim - 3);
+    paintSerpent(ctx, rig, memory.coilPhase, move, motion.time);
+    ctx.restore();
+    return;
+  }
   const talk = memory.talk * memory.talk * (3 - 2 * memory.talk);
   const still = 1 - move;
   const stride = motion.animFrame * 1.7;
@@ -713,9 +758,7 @@ export function paintRig(
   // Dancing: a springy bounce on the beat (about two steps a second).
   const dance = memory.dance * memory.dance * (3 - 2 * memory.dance);
   const beat = t * 4.2 + phase;
-  const serpent = rig.kind === 'serpent';
-  // A serpent glides: no step to bob on, only a slow sway of the body over the moving coils.
-  const lift = serpent ? 0 : move * Math.abs(step) * h * 0.05 + dance * Math.abs(Math.sin(beat)) * h * 0.035;
+  const lift = move * Math.abs(step) * h * 0.05 + dance * Math.abs(Math.sin(beat)) * h * 0.035;
   const squashY = 1 - move * 0.06 * contact + still * 0.01 * breath;
   const squashX = 1 + move * 0.05 * contact - still * 0.006 * breath;
   const facingSign = memory.flip >= 0 ? 1 : -1;
@@ -724,8 +767,8 @@ export function paintRig(
   const side = rig.view === 'side';
   // Side-on the body leans into travel. Walking toward us or away, it rolls and shifts its
   // weight over the planted foot instead, the way a person sways when seen head-on.
-  const roll = serpent ? move * Math.sin(t * 2.4 + phase) * 0.035 : side ? move * 0.07 * facingSign : move * step * 0.04;
-  const weightShift = serpent ? move * Math.sin(t * 2.4 + phase) * h * 0.02 : side ? 0 : -move * step * h * 0.022;
+  const roll = side ? move * 0.07 * facingSign : move * step * 0.04;
+  const weightShift = side ? 0 : -move * step * h * 0.022;
   const bodyRotate = rig.lean + roll + still * Math.sin(t * 0.6 + phase) * 0.012;
 
   ctx.save();
@@ -766,10 +809,6 @@ export function paintRig(
     }
   }
 
-  if (serpent) {
-    // The coils: a wave travels down the tail, faster when she moves, a slow ripple at rest.
-    drawSlithering(ctx, rig.parts.skirt, density, waist, side, t * (2.2 + move * 4) + phase, h * (0.012 + move * 0.03));
-  } else {
   ctx.save();
   // The skirt swings late; head-on it sways against the weight shift rather than rotating.
   const skirtSwing = side
@@ -778,7 +817,6 @@ export function paintRig(
   aboutPivot(ctx, waist, skirtSwing, 1 + move * 0.035 * Math.abs(Math.sin(stride - 0.9)), 1);
   drawPart(ctx, rig.parts.skirt, density);
   ctx.restore();
-  }
 
   // Breathing lifts the chest; the head and arms ride on it.
   const chest = 1 + still * 0.022 * breath + talk * 0.01 * Math.sin(t * 6.5);

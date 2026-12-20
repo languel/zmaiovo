@@ -1,7 +1,7 @@
 // pnpm assets:village writes both sizes from the same counted chart.
 import { brook, crossings, homes, trees, lanes, curve, square, oak } from '../../src/world/packs/villagePlan.ts';
-import { chart as p, pitch, cols, rows, sides, K, R, G, Y, B, T, save } from './floss.mjs';
-import { bloom, pinwheel, greatOak, tree, fir, bouquet, bird, frame } from './motifs.mjs';
+import { chart as p, pitch, cols, rows, sides, pathThread, K, R, G, Y, B, T, save } from './floss.mjs';
+import { bloom, pinwheel, greatOak, tree, fir, bouquet, frame } from './motifs.mjs';
 import { house, shrine } from './buildings.mjs';
 const { round, abs, hypot } = Math;
 const at = (n) => round(n / pitch);
@@ -9,9 +9,9 @@ const pick = (x, y) => Math.abs(Math.sin(134 * x + 71 * y) * 317) % 1;
 
 function ridge() {
   for (const [x, y, w] of [
-    [63, 22, 21],
-    [90, 19, 30],
-    [123, 24, 21],
+    [39, 23, 20],
+    [64, 18, 29],
+    [93, 24, 21],
     [239, 25, 14],
     [319, 20, 25],
   ]) {
@@ -26,6 +26,7 @@ function ridge() {
       }
   }
   for (let x = 20; x < 365; x += 10) {
+    if (x >= 110 && x < 150) continue;
     if (abs(x - 188) < 46 || abs(x - 279) < 29) continue;
     fir(x, 45 + round(7 * pick(x, 1)), 12 + round(9 * pick(x, 2)));
   }
@@ -48,7 +49,7 @@ function paths() {
   for (let y = 16; y < rows - 16; y++)
     for (let x = 16; x < cols - 16; x++) {
       const d = dist[x + y * cols];
-      if (d < 4.1) p.set(x, y, d > 3.05 || (d > 1.9 && (x + y) % 3 === 0) ? T : '');
+      if (d < 4.1) p.set(x, y, d > 3.05 || (d > 1.9 && (x + y) % 3 === 0) ? pathThread : '');
     }
 }
 function river() {
@@ -147,13 +148,6 @@ function gardens() {
     [89, 124],
   ])
     bouquet(x, y);
-  for (const [x, y, s] of [
-    [330, 177, -1],
-    [77, 177, 1],
-    [265, 19, 1],
-    [302, 19, -1],
-  ])
-    bird(x, y, s);
   // One small loom with a row of red diamonds beside the weaver.
   p.rect(305, 64, 13, 14, K);
   p.rect(306, 65, 11, 12, '');
@@ -193,7 +187,13 @@ ridge();
 paths();
 river();
 gardens();
-trees.forEach(([x, y, r], i) => tree(at(x), at(y), at(r), i));
+trees.forEach(([x, y, r], i) => {
+  if (i === 0) {
+    fir(at(x) - 9, at(y) - 8, 11);
+    fir(at(x), at(y), at(r));
+    fir(at(x) + 10, at(y) - 7, 11);
+  } else tree(at(x), at(y), at(r), i);
+});
 homes.forEach(house);
 greatOak(at(oak.x), at(oak.y));
 shrine();
