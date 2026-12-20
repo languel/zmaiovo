@@ -12,6 +12,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
+    "assets:village": "node --experimental-strip-types scripts/embroidery/village.mjs",
     "assets:balkan": "node --experimental-strip-types scripts/generateBalkanMythAssets.mjs",
     "sim:headless": "vite-node scripts/headless-run.ts",
     "export:showcase": "vite-node scripts/export-showcase.ts --"

@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Pattern book · Zmaiovo</title>
+    <link rel="icon" type="image/svg+xml" href="/thimble.svg" />
+    <style>
+      :root {
+        --paper: #f9f3e7;
+        --ink: #38251d;
+        --red: #992d21;
+        --muted: #735a48;
+        --line: #d2bda1;
+        color: var(--ink);
+        background: var(--paper);
+        font:
+          15px/1.4 Georgia,
+          serif;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        border-top: 4px solid var(--red);
+      }
+      main {
+        max-width: 1216px;
+        margin: 0 auto;
+        padding: 0 clamp(14px, 4vw, 60px) 56px;
+      }
+      button,
+      input,
+      select,
+      a {
+        color: inherit;
+        font: inherit;
+      }
+      button,
+      a,
+      select {
+        cursor: pointer;
+      }
+      button {
+        border: 0;
+        background: none;
+        padding: 0;
+      }
+      button:hover,
+      a:hover {
+        color: var(--red);
+      }
+      :focus-visible {
+        outline: 2px solid var(--red);
+        outline-offset: 3px;
+      }
+      header,
+      nav,
+      section > div,
+      .actions,
+      .options,
+      .caption {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+      }
+      h1,
+      h2,
+      h3 {
+        margin: 0;
+        font-weight: 500;
+        line-height: 1.15;
+      }
+      h1 {
+        font-size: clamp(30px, 4vw, 48px);
+        letter-spacing: -0.045em;
+      }
+      h2 {
+        font-size: 26px;
+        letter-spacing: -0.03em;
+      }
+      header {
+        padding: 35px 0 27px;
+      }
+      header a,
+      .primary {
+        background: var(--red);
+        color: var(--paper);
+        text-decoration: none;
+        padding: 10px 18px;
+        border-radius: 3px;
+      }
+      header a:hover,
+      .primary:hover {
+        color: white;
+        background: #721d18;
+      }
+      .identity {
+        display: flex;
+        gap: 14px;
+        align-items: center;
+      }
+      .identity img {
+        width: 45px;
+      }
+      nav {
+        border-block: 1px solid var(--line);
+        padding: 0;
+        justify-content: flex-start;
+        gap: 26px;
+      }
+      nav button {
+        font-size: 18px;
+        padding: 13px 0 11px;
+        border-bottom: 3px solid transparent;
+      }
+      nav button[aria-pressed='true'] {
+        color: var(--red);
+        border-color: var(--red);
+      }
+      nav select {
+        margin-left: auto;
+      }
+      select,
+      input {
+        background: transparent;
+        border: 1px solid var(--line);
+        padding: 6px;
+        border-radius: 3px;
+        max-width: 155px;
+      }
+      .small,
+      select,
+      input,
+      .actions,
+      .options,
+      header a {
+        font:
+          500 13px/1.4 system-ui,
+          sans-serif;
+      }
+      .small {
+        color: var(--muted);
+        font-size: 12px;
+        letter-spacing: 0.02em;
+      }
+      section {
+        margin-top: 32px;
+      }
+      .rack {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 19px;
+        margin-top: 12px;
+        align-items: start;
+      }
+      figure {
+        margin: 0;
+        min-width: 0;
+      }
+      .cloth {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+        aspect-ratio: 1.45;
+        position: relative;
+        overflow: hidden;
+        background:
+          repeating-linear-gradient(0deg, #87633813 0 1px, transparent 1px 3px),
+          repeating-linear-gradient(90deg, #87633810 0 1px, transparent 1px 3px), #f1e2c8;
+      }
+      .cloth[data-ground='Night'] {
+        background-color: #20202a;
+      }
+      .cloth[data-ground='Village'] {
+        background: url('/assets/zmaiovo.webp') 50% 45%/310% auto;
+      }
+      canvas {
+        max-width: 94%;
+        max-height: 96%;
+        object-fit: contain;
+        transition: transform 0.18s ease;
+      }
+      .cloth[data-ground='Village'] canvas {
+        filter: drop-shadow(0 3px 3px #2d140dd9);
+        max-height: 84%;
+      }
+      button.cloth:hover canvas {
+        transform: scale(1.055);
+      }
+      .caption {
+        padding: 9px 0;
+        gap: 4px;
+        text-align: left;
+      }
+      .caption button:first-child {
+        font-size: 17px;
+        text-align: left;
+      }
+      .pick {
+        color: var(--muted);
+        padding: 3px 7px;
+        border: 1px solid var(--line);
+        border-radius: 3px;
+        font: 12px system-ui;
+      }
+      .pick[aria-pressed='true'] {
+        color: var(--red);
+        border-color: transparent;
+        font-weight: 600;
+      }
+      dialog {
+        width: min(680px, 96vw);
+        padding: 18px;
+        border: 1px solid var(--line);
+        background: var(--paper);
+        color: inherit;
+      }
+      dialog::backdrop {
+        background: #21170fc2;
+      }
+      dialog .cloth {
+        aspect-ratio: auto;
+        height: min(54vh, 460px);
+        margin: 13px 0;
+      }
+      dialog .cloth canvas {
+        width: 100%;
+        height: 100%;
+      }
+      .actions,
+      .options {
+        flex-wrap: wrap;
+        justify-content: flex-start;
+        gap: 12px;
+      }
+      .options {
+        border-bottom: 1px solid var(--line);
+        padding: 0 0 12px;
+      }
+      .actions {
+        padding-top: 14px;
+      }
+      .actions button:not(.primary) {
+        color: var(--red);
+        font-weight: 600;
+      }
+      .actions .primary {
+        margin-left: auto;
+      }
+      #close {
+        font-size: 28px;
+      }
+      #seed {
+        width: 74px;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      @media (max-width: 720px) {
+        header {
+          padding: 22px 0;
+        }
+        .identity img {
+          width: 30px;
+        }
+        .identity {
+          gap: 8px;
+        }
+        header a {
+          padding: 8px;
+        }
+        nav {
+          gap: 9px;
+          flex-wrap: wrap;
+        }
+        nav button {
+          font-size: 16px;
+        }
+        nav select {
+          font-size: 12px;
+          width: 110px;
+        }
+        .rack {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 12px;
+        }
+        .caption {
+          align-items: flex-start;
+          flex-wrap: wrap;
+        }
+        .caption button:first-child {
+          font-size: 15px;
+        }
+        .cloth {
+          aspect-ratio: 1.05;
+        }
+        .small {
+          font-size: 11px;
+        }
+        h2 {
+          font-size: 23px;
+        }
+        .caption button:first-child {
+          width: 100%;
+        }
+        dialog .cloth {
+          height: min(43vh, 88vw);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div class="identity">
+          <img src="/thimble.svg" alt="" />
+          <h1>Pattern book</h1>
+        </div>
+        <a id="visit" href="./">View village ↗</a>
+      </header>
+      <nav aria-label="Collection">
+        <button id="cast" aria-pressed="true">Cast <span class="small" id="castCount"></span></button>
+        <button id="stitches" aria-pressed="false">Needlework <span class="small" id="needleCount"></span></button>
+        <select aria-label="Show only" id="filter"></select>
+      </nav>
+      <div id="collection"></div>
+      <dialog aria-labelledby="name">
+        <div class="caption">
+          <div>
+            <h2 id="name"></h2>
+            <span id="detail" class="small"></span>
+          </div>
+          <button aria-label="Close" id="close">×</button>
+        </div>
+        <div class="cloth" id="preview"></div>
+        <div class="options">
+          <label
+            >Cloth
+            <select id="ground">
+              <option>Linen</option>
+              <option>Night</option>
+              <option>Village</option>
+            </select></label
+          >
+          <label id="direction"
+            >View
+            <select id="view">
+              <option>Front</option>
+              <option>Side</option>
+              <option>Back</option>
+            </select></label
+          >
+          <label id="variation">Seed <input id="seed" type="number" min="0" max="99999" step="1" value="7" /></label>
+          <span id="count" class="small"></span>
+        </div>
+        <div class="actions">
+          <button id="png" title="Download transparent PNG">↓ PNG</button
+          ><button id="svg" title="Download editable thread paths">↓ SVG</button
+          ><button id="json" title="Download stitch coordinates">↓ JSON</button
+          ><button id="wear" class="primary">Wear in village</button>
+        </div>
+      </dialog>
+    </main>
+    <script type="module" src="/src/art/needle/book.ts"></script>
+  </body>
+</html>

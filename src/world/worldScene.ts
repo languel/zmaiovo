@@ -331,7 +331,7 @@ function bakeSceneUncached(scene: WorldScene): BakedScene {
   const seed = scene.base ? hashString(model.title ?? 'world') : scene.recipe.seed;
   // A patchwork world is already a full quilt; ambient detail would only crowd it.
   // So is a textile world, which keeps to a stitch budget.
-  let ambient = model.patches || model.textile ? model : withAmbience(model, seed);
+  let ambient = model.patches || model.textile || model.embroidery ? model : withAmbience(model, seed);
   for (const { index, id } of lateRemovals) {
     if (!ambient.features.some((f) => f.id === id)) skipped.push({ index, reason: `nothing called ${id} to remove` });
     ambient = { ...ambient, features: ambient.features.filter((f) => f.id !== id) };
