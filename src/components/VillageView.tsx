@@ -657,7 +657,8 @@ export const VillageView: React.FC<VillageViewProps> = ({
     /** A place the camera is gliding to (world pixels), set by a double-click on a name. */
     glide?: { x: number; y: number } | null;
   }>({ x: 0, y: 0, zoom: 1.15, targetZoom: 1.15, anchor: null, glide: null });
-  const dragRef = useRef<{ active: boolean; moved: boolean; lastX: number; lastY: number }>({
+  const dragRef = useRef({
+    threshold: 4,
     active: false,
     moved: false,
     lastX: 0,
@@ -1417,9 +1418,11 @@ export const VillageView: React.FC<VillageViewProps> = ({
   useEffect(() => () => {
     if (holdTimer.current !== null) clearTimeout(holdTimer.current);
   }, []);
-  const villagerAt = (x: number, y: number) => {
+  const villagerAt = (x: number, y: number, touch = false) => {
     const { wx, wy } = screenToWorld(x, y);
-    let best = 1.1;
+    // Keep a finger-sized target when the map is zoomed out.
+    const tilePx = sim.map.tileDim * cameraRef.current.zoom;
+    let best = touch ? Math.max(1.1, 22 / tilePx) : 1.1;
     let hit: VillagerRuntime | null = null;
     for (const rt of sim.runtimes.values()) {
       // Include the upper body as well as the feet when tapping a tall figure.
@@ -1431,10 +1434,10 @@ export const VillageView: React.FC<VillageViewProps> = ({
     }
     return hit;
   };
-  const beginMapDrag = (x: number, y: number) => {
+  const beginMapDrag = (x: number, y: number, touch = false) => {
     clearHold();
-    dragRef.current = { active: true, moved: false, lastX: x, lastY: y };
-    pressedVillager.current = visitorView ? villagerAt(x, y)?.id ?? null : null;
+    dragRef.current = { active: true, moved: false, lastX: x, lastY: y, threshold: touch ? 10 : 4 };
+    pressedVillager.current = visitorView ? villagerAt(x, y, touch)?.id ?? null : null;
     const id = pressedVillager.current;
     if (id) {
       holdTimer.current = setTimeout(() => {
@@ -1455,7 +1458,7 @@ export const VillageView: React.FC<VillageViewProps> = ({
     if (!drag.moved) {
       // Keep the starting point until the gesture actually moves, so a slow drag made of
       // short steps still crosses the threshold without turning into a character tap.
-      if (Math.hypot(dx, dy) < 4) return;
+      if (Math.hypot(dx, dy) < drag.threshold) return;
       drag.moved = true;
       clearHold();
       setFollowSelected(false);
@@ -1587,7 +1590,7 @@ export const VillageView: React.FC<VillageViewProps> = ({
       const touch = event.changedTouches.item(0);
       if (!touch || hadPinch || dragRef.current.active) return;
       finger = touch.identifier;
-      mapTouch.current.beginMapDrag(touch.clientX, touch.clientY);
+      mapTouch.current.beginMapDrag(touch.clientX, touch.clientY, true);
     };
     const move = (event: TouchEvent) => {
       ownMapGesture(event);
