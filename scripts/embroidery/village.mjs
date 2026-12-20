@@ -37,6 +37,7 @@ function ridge() {
     else bloom(x, 265, x % 2 ? R : B);
   }
 }
+const roadRadius = 4.1;
 function paths() {
   const points = lanes.flatMap((lane) => curve(lane).map(([x, y]) => [x / pitch, y / pitch]));
   const dist = new Float32Array(cols * rows).fill(99);
@@ -49,8 +50,9 @@ function paths() {
   for (let y = 16; y < rows - 16; y++)
     for (let x = 16; x < cols - 16; x++) {
       const d = dist[x + y * cols];
-      if (d < 4.1) p.set(x, y, d > 3.05 || (d > 1.9 && (x + y) % 3 === 0) ? pathThread : '');
+      if (d < roadRadius) p.set(x, y, d > 3.05 || (d > 1.9 && (x + y) % 3 === 0) ? pathThread : '');
     }
+  return dist;
 }
 function river() {
   for (let j = 15; j < rows - 15; j++) {
@@ -94,7 +96,7 @@ function field(x, y, w, h) {
       for (const s of sides) for (let k = 0; k < 3; k++) p.line(Y, [u, v - k * 2 - 1], [u + 2 * s, v - k * 2 - 3]);
     }
 }
-function gardens() {
+function gardens(roadDistance) {
   p.oval(59, 67, 17, 10, G);
   p.oval(59, 67, 16, 9, '');
   p.oval(59, 67, 14, 8, B);
@@ -120,22 +122,39 @@ function gardens() {
     p.rect(x, y - 4, n * 5, 1, T);
     for (let i = 0; i <= n; i++) p.rect(x + i * 5, y - 6, 1, 7, K);
   }
-  for (const [x, y, n] of [
-    [28, 161, 6],
-    [24, 96, 4],
-    [51, 201, 4],
-    [290, 98, 4],
-    [132, 247, 7],
-    [247, 154, 4],
-    [316, 194, 4],
-    [331, 164, 3],
-    [36, 217, 4],
-    [274, 157, 3],
-    [317, 79, 2],
-    [196, 233, 1],
+  // Short beds follow the verges. Steps are in stitches, with the stems
+  // kept upright even on the bends approaching the mill and smithy.
+  for (const [x, base, n, dx = 7, dy = 0] of [
+    [29, 84, 3],
+    [30, 94, 1],
+    [38, 138, 2, 3, 11],
+    [38, 193, 3, 7, -1],
+    [30, 203, 3],
+    [47, 210, 1],
+    [66, 212, 2, -2, 10],
+    [162, 228, 3, 7, 1],
+    [160, 242, 3, 7, -1],
+    [194, 233, 1],
+    [236, 149, 3, 7, 1],
+    [239, 161, 2],
+    [270, 147, 2],
+    [268, 158, 3],
+    [293, 115, 4],
+    [322, 77, 1],
+    [319, 168, 1],
+    [341, 182, 2, 7, 2],
+    [298, 197, 3],
   ]) {
     for (let i = 0; i < n; i++) {
-      const u = x + i * 7;
+      const u = x + i * dx,
+        y = base + i * dy;
+      // Leave the whole flower, including its leaves, outside the path edging.
+      for (let j = -7; j <= 0; j++) {
+        const reach = j < -3 ? 1 : 3;
+        for (let k = -reach; k <= reach; k++) {
+          if (roadDistance[(y + j) * cols + u + k] < roadRadius) throw new Error(`Flower on road at ${u},${y}`);
+        }
+      }
       p.rect(u, y - 4, 1, 5, K);
       bloom(u, y - 6, [R, Y, B][i % 3], 1);
       for (const s of sides) p.line(G, [u, y], [u + s * 3, y - 3]);
@@ -183,9 +202,9 @@ function dance() {
     }
 }
 ridge();
-paths();
+const roadDistance = paths();
 river();
-gardens();
+gardens(roadDistance);
 trees.forEach(([x, y, r], i) => {
   if (i === 0) {
     fir(at(x) - 9, at(y) - 8, 11);

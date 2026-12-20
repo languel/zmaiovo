@@ -96,12 +96,10 @@ export function shrine() {
   p.diamond(x, y - 36, 5, K);
   p.diamond(x, y - 36, 4, '');
   bloom(x, y - 36, R);
-  for (const s of sides) {
-    const v = x + s * 21;
-    p.oval(v, y - 2, 3, 3, R);
-    p.rect(v - 1, y - 7, 3, 4, R);
-    p.rect(v - 2, y - 7, 5, 1, K);
-    p.rect(v - 2, y - 2, 5, 1, Y);
-    p.set(v, y - 2, K);
-  }
+  const v = x - 21;
+  p.oval(v, y - 2, 3, 3, R);
+  p.rect(v - 1, y - 7, 3, 4, R);
+  p.rect(v - 2, y - 7, 5, 1, K);
+  p.rect(v - 2, y - 2, 5, 1, Y);
+  p.set(v, y - 2, K);
 }
