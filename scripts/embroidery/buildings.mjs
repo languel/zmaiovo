@@ -61,15 +61,8 @@ export function house({ x, y, w, h, kind }) {
   p.diamond(x, e - 3, 4, K);
   p.diamond(x, e - 3, 3, '');
   bloom(x, e - 3, a);
-  if (kind === 'mill') {
-    const u = x + d + 3,
-      v = y - 5;
-    p.oval(u, v, 10, 10, K);
-    p.oval(u, v, 9, 9, Y);
-    p.oval(u, v, 8, 8, '');
-    for (let t = 0; t < 8; t++) p.line(K, [u, v], [u + 9 * Math.sin((t * Math.PI) / 4), v + 9 * Math.cos((t * Math.PI) / 4)]);
-    p.diamond(u, v, 2, R);
-  }
+  // The wheel is stitched separately so its paddles can turn over the water.
+  if (kind === 'mill') p.rect(x + d - 3, y - 6, 7, 3, K);
 }
 export function shrine() {
   const x = well.x / pitch,

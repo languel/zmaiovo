@@ -49,12 +49,25 @@ function wreath(p: Chart, side: boolean, main: string) {
 }
 
 // White shirts carry small bands of red and black at the openings.
-function sleeve(p: Chart, s: number, x: number, shape: 'full' | 'rolled' | 'veil', color: string) {
+function sleeve(p: Chart, s: number, x: number, shape: 'full' | 'rolled' | 'veil', color: string, straight = x === 0) {
   for (let j = 0; j < 21; j++) {
     const y = 21 + j,
-      u = s * (x + round(Math.sin(j * 0.15) * 3) + (shape === 'veil' ? round(j * 0.48) : 0));
-    const r = shape === 'veil' ? 2 + Math.floor(j / 4) : shape === 'rolled' && j >= 11 ? 2 : j < 3 ? 2 : j < 13 ? 3 : 2;
-    const cuff = shape === 'rolled' ? 9 : shape === 'veil' ? 18 : 15;
+      u = s * (straight ? x : x + round(Math.sin(j * 0.15) * 3) + (shape === 'veil' ? round(j * 0.48) : 0));
+    const r =
+      straight && j >= 17
+        ? j === 20
+          ? 1
+          : 2
+        : shape === 'veil'
+          ? 2 + Math.floor(j / 4)
+          : shape === 'rolled' && j >= 11
+            ? 2
+            : j < 3
+              ? 2
+              : j < 13
+                ? 3
+                : 2;
+    const cuff = shape === 'rolled' ? 9 : shape === 'veil' && !straight ? 18 : 15;
     for (let i = -r; i <= r; i++) {
       const k = abs(i) === r;
       const c =
@@ -77,6 +90,15 @@ function sleeve(p: Chart, s: number, x: number, shape: 'full' | 'rolled' | 'veil
     }
     if (j < 6 && j % 2 === 0) p.set(u + s, y, color);
   }
+}
+// Raised arms use a straight cuff and empty hands so the wrist follows
+// the forearm and handheld props stay out of the dance.
+export function danceSleeve(id: Id, variant: number, s: number, x: number) {
+  const p = new Chart();
+  const veil = id === 'samodiva-raina';
+  const trim = veil ? G : id === 'human-visitor' ? [R, G, V, R, B][variant - balkanVariant] : R;
+  sleeve(p, s, x, veil ? 'veil' : id === 'stoyan' ? 'rolled' : 'full', trim, true);
+  return p.sew(3);
 }
 function face(p: Chart, view: FigureView, exp?: Expression, elder = false, spirit = false) {
   if (view === 'back') return;
@@ -169,7 +191,6 @@ function women(parts: Parts, id: Id, view: FigureView, exp?: Expression) {
   // Flared dark overdress, striped wool apron or a light, windblown shift.
   for (let y = 35; y <= 62; y++) {
     const w = (side ? 5 : 7) + Math.floor((y - 35) * (spring ? 0.36 : 0.3));
-    const wind = spring ? round((y - 35) * 0.2) : 0;
     for (let i = -w; i <= w; i++) {
       const a = abs(i),
         r = w - a;
@@ -188,7 +209,7 @@ function women(parts: Parts, id: Id, view: FigureView, exp?: Expression) {
           if (y > 54) c = [W, V, Y, K][y - 55];
         }
       }
-      q.set(i - wind, y, c);
+      q.set(i, y, c);
     }
   }
   if (!spring && !back) {

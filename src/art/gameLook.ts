@@ -811,9 +811,11 @@ export function paintRig(
 
   ctx.save();
   // The skirt swings late; head-on it sways against the weight shift rather than rotating.
-  const skirtSwing = side
-    ? move * Math.sin(stride - 0.9) * 0.07 + still * Math.sin(t * 0.8 + phase) * 0.018
-    : -move * Math.sin(stride - 0.7) * 0.05 + still * Math.sin(t * 0.8 + phase) * 0.018;
+  const skirtSwing = rig.kind === 'samodiva'
+    ? Math.sin(t * 1.65 + phase) * (0.055 + dance * 0.045)
+    : side
+      ? move * Math.sin(stride - 0.9) * 0.07 + still * Math.sin(t * 0.8 + phase) * 0.018
+      : -move * Math.sin(stride - 0.7) * 0.05 + still * Math.sin(t * 0.8 + phase) * 0.018;
   aboutPivot(ctx, waist, skirtSwing, 1 + move * 0.035 * Math.abs(Math.sin(stride - 0.9)), 1);
   drawPart(ctx, rig.parts.skirt, density);
   ctx.restore();

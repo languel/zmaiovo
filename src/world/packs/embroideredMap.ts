@@ -2,7 +2,7 @@ import type { BuildingVariant, FeatureKind, SceneFeature, SceneModel, Terrain } 
 import { balkanLandmarks, BALKAN_MYTH_TILESET_URL } from '../../data/balkanMythMap';
 import { BALKAN_TILESET_WIDTH, BALKAN_TILESET_HEIGHT } from '../../engine/balkanTileset';
 import { mapFromScene } from '../worldScene';
-import { brook, cell, crossings, curve, height, homes, lanes, oak, square, trees, well, width } from './villagePlan';
+import { brook, cell, crossings, curve, height, homes, lanes, oak, square, trees, well, wheel, width } from './villagePlan';
 
 const tile = (v: number) => Math.floor(v / cell);
 const variant: Record<(typeof homes)[number]['kind'], BuildingVariant> = {
@@ -37,6 +37,27 @@ export function createEmbroideredMap() {
       if (col[j] === 'ground' || col[j] === 'dry') col[j] = 'road';
     }
   }
+  // On the flat sampler the entire stitched silhouette is foreground.
+  // Reserve its footprint before pathfinding, including the canopy and eaves.
+  for (let i = 0; i < width / cell; i++)
+    for (let j = 0; j < height / cell; j++) {
+      if (terrain[i][j] === 'water' || terrain[i][j] === 'bridge') continue;
+      const x = (i + 0.5) * cell,
+        y = (j + 0.5) * cell;
+      const covered =
+        y < 204 ||
+        x < 104 ||
+        x > width - 104 ||
+        y > height - 90 ||
+        homes.some((h) => y >= h.y - h.h - 18 && j < Math.round(h.y / cell) && Math.abs(x - h.x) <= h.w / 2 + 12) ||
+        trees.some(
+          ([tx, ty, r]) => y <= ty + 6 && y >= ty - 2 * r - 10 && Math.abs(x - tx) < Math.min(r + 12, 22 + (ty - y) * 0.85),
+        ) ||
+        (y < oak.y - 34 && Math.abs(x - oak.x) < 178) ||
+        (y < well.y && y >= well.y - 188 && Math.abs(x - well.x) <= 100) ||
+        Math.hypot(x - wheel.x, y - wheel.y) < wheel.radius + 16;
+      if (covered) terrain[i][j] = 'wall';
+    }
   for (const { x, y, w, h, kind } of homes) {
     const left = Math.round((x - w * 0.43) / cell),
       top = Math.round((y - h) / cell);

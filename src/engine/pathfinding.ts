@@ -58,6 +58,8 @@ export function findPath(
   if (!isTileWalkable(map, gx, gy)) return [];
 
   const key = (x: number, y: number) => `${x},${y}`;
+  const scene=map.scene?.base?.model;
+  const lanes=scene?.embroidery==='zmaiovo'?scene.terrain:undefined;
   const startKey = key(sx, sy);
   const goalKey = key(gx, gy);
 
@@ -105,7 +107,9 @@ export function findPath(
       if (!isTileWalkable(map, nx, ny)) continue;
       if (nk !== goalKey && blockedDynamic?.has(nk)) continue;
 
-      const tentativeG = current.g + 1;
+      // Prefer the stitched lanes while retaining access to off-road goals.
+      const tile=lanes?.[nx]?.[ny];
+      const tentativeG = current.g + (tile === 'ground' ? 3 : 1);
       const prevG = gScore.get(nk);
       if (prevG === undefined || tentativeG < prevG) {
         cameFrom.set(nk, current.k);

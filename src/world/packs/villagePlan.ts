@@ -13,15 +13,20 @@ export function brook(y: number) {
   const t = Math.max(0, Math.min(1, (y - 116) / 196));
   const upper = 497 + 28 * Math.sin((y - 48) / 57);
   const x = y >= 312 ? lower : upper + (lower - upper) * t * t * (3 - 2 * t);
-  return { x, r: 35 + Math.sin(y / 83) * 6 + Math.cos(y / 33) * 3 };
+  const depth = Math.min(1, Math.max(0, (y - 60) / 620));
+  const scale = 0.54 + 0.46 * depth * (2 - depth);
+  return { x, r: (35 + Math.sin(y / 83) * 6 + Math.cos(y / 33) * 3) * scale };
 }
+
+export const mill = { kind: 'mill', x: 352, y: 932, w: 146, h: 126 } as const;
+export const wheel = { x: mill.x + 72, y: mill.y - 20, radius: 42 };
 
 export const homes = [
   // Centre of the doorstep, width, height to the ridge
   { kind: 'herbs', x: 254, y: 628, w: 170, h: 145 },
   { kind: 'weaver', x: 1140, y: 286, w: 186, h: 162 },
   { kind: 'smithy', x: 1232, y: 630, w: 196, h: 152 },
-  { kind: 'mill', x: 274, y: 958, w: 146, h: 126 },
+  mill,
   { kind: 'inn', x: 1274, y: 951, w: 194, h: 151 },
   { kind: 'cottage', x: 574, y: 941, w: 118, h: 100 },
 ] as const;
@@ -34,19 +39,20 @@ export const lanes: Line[] = [
     [393, 336],
     [513, 336],
     [562, 312],
-    [667, 321],
-    [761, 303],
-    [904, 321],
+    [657, 282],
+    [761, 276],
+    [870, 285],
     [1011, 361],
     [1136, 361],
     [1140, 286],
   ],
   [
     [259, 324],
-    [211, 377],
+    [206, 347],
     [135, 432],
     [119, 563],
-    [173, 634],
+    [147, 636],
+    [176, 655],
     [256, 731],
     [331, 752],
     [485, 752],
@@ -63,9 +69,9 @@ export const lanes: Line[] = [
     [254, 622],
     [256, 731],
     [238, 810],
-    [173, 870],
-    [192, 984],
-    [276, 980],
+    [219, 870],
+    [235, 971],
+    [mill.x, 976],
     [438, 976],
     [545, 975],
     [674, 1000],
@@ -135,7 +141,11 @@ export const lanes: Line[] = [
   ],
   [
     [oak.x, oak.y],
-    [761, 303],
+    [761, 276],
+  ],
+  [
+    [mill.x, mill.y],
+    [mill.x, 976],
   ],
   [
     [574, 941],
@@ -169,7 +179,7 @@ export const trees = [
   [989, 257, 47],
   [1332, 299, 89],
   [1435, 326, 57],
-  [126, 743, 58],
+  [119, 755, 38],
   [336, 477, 52],
   [240, 459, 42],
   [554, 521, 56],
@@ -178,9 +188,9 @@ export const trees = [
   [1303, 466, 46],
   [1432, 722, 59],
   [120, 935, 49],
-  [193, 1040, 43],
-  [378, 883, 30],
+  [202, 1060, 32],
+  [132, 899, 30],
   [826, 954, 30],
-  [1389, 1046, 58],
+  [1389, 1058, 44],
   [1100, 962, 33],
 ] as const;

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { balkanLandmarks } from '../../data/balkanMythMap';
 import { findPath, isTileWalkable } from '../../engine/pathfinding';
 import { zmeyovoPack } from '../packs/zmeyovo';
-import { brook, cell, crossings, homes, oak, square } from '../packs/villagePlan';
+import { brook, cell, crossings, homes, oak, square, trees, wheel } from '../packs/villagePlan';
 
 describe('the embroidered visitor map', () => {
   const { map, cast } = zmeyovoPack.build();
@@ -39,6 +39,41 @@ describe('the embroidered visitor map', () => {
           expect(isTileWalkable(map, i, j), `river at ${i},${j}`).toBe(crossings.includes(y));
       }
     }
+  });
+
+  it('narrows upstream without thinning the lower crossing', () => {
+    expect(brook(60).r).toBeLessThan(brook(crossings[0]).r);
+    expect(brook(crossings[0]).r).toBeLessThan(brook(crossings[2]).r);
+  });
+
+  it('keeps the mill wheel in the current, with a clear approach below it', () => {
+    const water = brook(wheel.y);
+    expect(wheel.x).toBeLessThan(water.x - water.r);
+    expect(wheel.x + wheel.radius).toBeGreaterThan(water.x - water.r);
+    expect(wheel.y + wheel.radius).toBeLessThan(crossings[2] - 16);
+    expect(isTileWalkable(map, Math.floor(wheel.x / cell), Math.floor(wheel.y / cell))).toBe(false);
+  });
+
+  it('keeps walkers off the canopy, eaves and the entire well roof', () => {
+    for (const [x, y, r] of trees) expect(isTileWalkable(map, Math.floor(x / cell), Math.floor((y - r) / cell))).toBe(false);
+    for (const h of homes)
+      for (const edge of [-1, 1])
+        expect(isTileWalkable(map, Math.floor((h.x + edge * h.w * 0.47) / cell), Math.floor((h.y - h.h * 0.56) / cell))).toBe(
+          false,
+        );
+    for (let x = 20; x <= 26; x++) for (let y = 9; y <= 14; y++) expect(isTileWalkable(map, x, y)).toBe(false);
+  });
+
+  it('routes between story places along lanes with only short off-road connections', () => {
+    const terrain = map.scene!.base!.model.terrain;
+    for (const a of balkanLandmarks())
+      for (const b of balkanLandmarks()) {
+        if (a.id === b.id) continue;
+        const route = findPath(map, a, b);
+        expect(route.length).toBeGreaterThan(0);
+        expect(route.filter((p) => terrain[p.x][p.y] === 'ground').length, a.tag + ' to ' + b.tag).toBeLessThanOrEqual(3);
+        if (a.tag === 'BabaHerbhouse' && b.tag === 'SamodivaSpring') expect(route.length).toBeLessThan(25);
+      }
   });
 
   it('keeps houses solid with reachable doorsteps and room to gather at the well', () => {
