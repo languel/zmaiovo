@@ -19,7 +19,7 @@ import {
 } from '../art/gameLook';
 import { stitchedRig, stature } from '../art/needle/rig';
 import { createAppliquePainter } from '../art/figureEdge';
-import { paintCloth, villageCloth } from '../art/villageCloth';
+import { paintCloth, paintFootStitches, villageCloth } from '../art/villageCloth';
 import type { BodyPainter } from '../engine/renderer';
 import { tileSemanticsForMap } from '../world/packs';
 import { Glyph, GlyphButton, GlyphTip } from './Glyph';
@@ -1218,6 +1218,7 @@ export const VillageView: React.FC<VillageViewProps> = ({
               paintFigure(bodyCtx, rig, body.tileX, body.tileY, body.tileDim, motion);
             };
 
+      const groundShadow = visitorView ? paintFootStitches : undefined;
       // Collect deferred Y-sorted character sprites + measure labels and bubbles
       for (const rt of sim.runtimes.values()) {
         const cfg = sim.configs.get(rt.id);
@@ -1231,6 +1232,7 @@ export const VillageView: React.FC<VillageViewProps> = ({
           collector: overlayCollector,
           deferredBodies,
           bodyPainter,
+          groundShadow,
           bodyHeightScale: bodyPainter ? FIGURE_HEIGHT_SCALE * (visitorView ? stature(rt.id) : 1) : 1,
         });
       }
@@ -1241,6 +1243,7 @@ export const VillageView: React.FC<VillageViewProps> = ({
         collector: overlayCollector,
         deferredBodies,
         bodyPainter,
+        groundShadow,
         bodyHeightScale: bodyPainter ? FIGURE_HEIGHT_SCALE : 1,
       });
 

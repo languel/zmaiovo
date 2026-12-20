@@ -612,6 +612,8 @@ export function drawPoiMarkers(
   ctx.restore();
 }
 
+type GroundShadow = (ctx: CanvasRenderingContext2D, x: number, y: number) => void;
+
 export interface VillagerRenderOptions {
   showSpeechBubbles?: boolean;
   showThoughtBubbles?: boolean;
@@ -619,6 +621,7 @@ export interface VillagerRenderOptions {
   theme?: CanvasThemeConfig;
   collector?: CanvasOverlayCollector;
   deferredBodies?: DeferredCanvasDraw[];
+  groundShadow?: GroundShadow;
   /** When set, draws the character's body in place of its sprite sheet (used by art looks). */
   bodyPainter?: BodyPainter;
   /** How tall the drawn body is relative to a sprite-sheet character (art figures are taller). */
@@ -641,6 +644,25 @@ export type BodyPainter = (
     line?: string;
   },
 ) => void;
+
+function drawGroundShadow(
+  ctx: CanvasRenderingContext2D, x: number, y: number, tileDim: number, charScale: number,
+  color: string, paint?: GroundShadow,
+) {
+  if (paint) return paint(ctx, x, y);
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.ellipse(
+    x,
+    y,
+    tileDim * 0.32 * Math.min(1.2, Math.max(0.85, charScale)),
+    tileDim * 0.13 * Math.min(1.15, Math.max(0.85, charScale)),
+    0,
+    0,
+    Math.PI * 2,
+  );
+  ctx.fill();
+}
 
 export function drawVillager(
   ctx: CanvasRenderingContext2D,
@@ -667,19 +689,7 @@ export function drawVillager(
 
   const paintBody = () => {
     ctx.save();
-    // Ground shadow scaled gently with character size
-    ctx.fillStyle = 'rgba(20, 18, 16, 0.28)';
-    ctx.beginPath();
-    ctx.ellipse(
-      px + tileDim / 2,
-      py + tileDim - 2,
-      tileDim * 0.32 * Math.min(1.2, Math.max(0.85, charScale)),
-      tileDim * 0.13 * Math.min(1.15, Math.max(0.85, charScale)),
-      0,
-      0,
-      Math.PI * 2,
-    );
-    ctx.fill();
+    drawGroundShadow(ctx, centerX, py + tileDim - 2, tileDim, charScale, 'rgba(20, 18, 16, 0.28)', options.groundShadow);
 
     // Embroidered diamond selection ring
     if (selected) {
@@ -942,6 +952,7 @@ export function drawVillager(
 export interface PlayerRenderOptions {
   showLabels?: boolean;
   playerSprite?: CustomSpriteSheet | null;
+  groundShadow?: GroundShadow;
   bodyPainter?: BodyPainter;
   bodyHeightScale?: number;
   theme?: CanvasThemeConfig;
@@ -969,18 +980,7 @@ export function drawPlayer(
 
   const paintPlayerBody = () => {
     ctx.save();
-    ctx.fillStyle = 'rgba(35, 67, 107, 0.34)';
-    ctx.beginPath();
-    ctx.ellipse(
-      centerX,
-      py + tileDim - 2,
-      tileDim * 0.32 * Math.min(1.2, Math.max(0.85, charScale)),
-      tileDim * 0.13 * Math.min(1.15, Math.max(0.85, charScale)),
-      0,
-      0,
-      Math.PI * 2,
-    );
-    ctx.fill();
+    drawGroundShadow(ctx, centerX, py + tileDim - 2, tileDim, charScale, 'rgba(35, 67, 107, 0.34)', opts.groundShadow);
 
     const customSprite = opts.playerSprite;
     if (opts.bodyPainter) {

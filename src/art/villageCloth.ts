@@ -1,3 +1,5 @@
+import { Chart } from './needle/chart';
+import { swatch } from './needle/work';
 import { paintCurrent, paintWheel } from './needle/watermill';
 import { paintWildlife } from './needle/flock';
 import { getCachedImage } from '../engine/renderer';
@@ -40,5 +42,22 @@ export function paintCloth(ctx: CanvasRenderingContext2D, cloth: HTMLImageElemen
     ctx.lineTo(a + 5, y - 1);
     ctx.stroke();
   }
+  ctx.restore();
+}
+
+let footStitches: HTMLCanvasElement | undefined;
+
+export function paintFootStitches(ctx: CanvasRenderingContext2D, x: number, y: number) {
+  if (!footStitches) {
+    const chart = new Chart();
+    chart.motif(-3, 0, ['xxx.xxx', '.x..x..'], { x: 'f5e8cd' });
+    const work = chart.sew(4);
+    // Match the narrower path thread used in scripts/embroidery/floss.mjs.
+    for (const strand of work.strands) strand[5] *= 0.68;
+    footStitches = swatch(work, 32, 16, 4);
+  }
+  ctx.save();
+  ctx.globalAlpha *= 0.34;
+  ctx.drawImage(footStitches, x - 16, y - 8, 32, 16);
   ctx.restore();
 }
