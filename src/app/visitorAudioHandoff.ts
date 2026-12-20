@@ -1,6 +1,6 @@
 type SessionMode = 'auto' | 'playback' | 'play-and-record' | 'ambient' | 'transient' | 'transient-solo';
 
-/** Return Safari from browser-owned speech capture to the existing village audio. */
+/** Select the village playback route on entry and restore it after interruptions. */
 export function createVisitorAudioHandoff(options: {
   session: () => { type: SessionMode } | undefined;
   visible: () => boolean;
@@ -21,11 +21,11 @@ export function createVisitorAudioHandoff(options: {
   }
 
   function recover() {
-    if (!usedMic || capturing || !options.visible()) return;
+    if (capturing || !options.visible()) return;
     if (sound) {
       select('playback');
       options.resume();
-    } else {
+    } else if (usedMic) {
       // Ask Safari to leave its capture route, without enabling village audio.
       select('playback');
       select('auto');
@@ -36,7 +36,11 @@ export function createVisitorAudioHandoff(options: {
     playback(on: boolean) {
       sound = on;
       clearTimeout(retry);
-      if (!capturing && usedMic) recover();
+      if (capturing) return;
+      // Run synchronously in the sound button's tap, before creating the
+      // AudioContext. An active Web Audio clock alone does not select media output.
+      if (on) select('playback');
+      else select('auto');
     },
     capture() {
       clearTimeout(retry);
@@ -57,7 +61,7 @@ export function createVisitorAudioHandoff(options: {
     foreground: recover,
     dispose() {
       clearTimeout(retry);
-      if (usedMic) select('auto');
+      if (sound || usedMic) select('auto');
       capturing = false;
     },
   };

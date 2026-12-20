@@ -9,13 +9,33 @@ function create() {
 }
 afterEach(() => vi.useRealTimers());
 
-describe('visitor microphone handoff', () => {
+describe('visitor audio routing', () => {
+  it('selects media playback on the first sound tap and recovers without a microphone', () => {
+    const { session, resume, handoff } = create();
+    handoff.playback(false);
+    expect(session.type).toBe('auto');
+    handoff.playback(true);
+    expect(session.type).toBe('playback');
+    session.type = 'auto';
+    handoff.foreground();
+    expect(session.type).toBe('playback');
+    expect(resume).toHaveBeenCalledOnce();
+    handoff.playback(false);
+    handoff.foreground();
+    expect(session.type).toBe('auto');
+    expect(resume).toHaveBeenCalledOnce();
+    handoff.playback(true);
+    handoff.dispose();
+    expect(session.type).toBe('auto');
+  });
+
   it('restores playback and retries once if Safari returns to capture mode late', () => {
     vi.useFakeTimers();
     const { session, resume, handoff } = create();
     handoff.playback(true);
-    expect(session.type).toBe('auto');
+    expect(session.type).toBe('playback');
     handoff.capture();
+    expect(session.type).toBe('auto');
     session.type = 'play-and-record';
     handoff.release();
     expect(session.type).toBe('playback');

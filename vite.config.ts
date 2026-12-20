@@ -144,6 +144,7 @@ export default defineConfig(({ mode }) => {
     ],
     build: { target: 'esnext', rollupOptions: { input: ['index.html', 'catalog.html'] } },
     worker: { format: 'es' },
-    optimizeDeps: { exclude: ['@huggingface/transformers'] },
+    // Keep Phonon's CPU worker and WASM URLs relative to its package in dev.
+    optimizeDeps: { exclude: ['@huggingface/transformers', 'phonon-webgpu'] },
   };
 });

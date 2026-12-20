@@ -208,8 +208,7 @@ export default function VisitorApp() {
   }, [temporaryKey]);
 
   useEffect(() => {
-    if (!dictation) return;
-    const cancel = () => dictation.cancel();
+    const cancel = () => dictation?.cancel();
     const onVisibility = () => {
       if (document.hidden) cancel();
       else audioHandoff.foreground();
