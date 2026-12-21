@@ -581,7 +581,7 @@ export function isBalkan(id: string, v: number) {
 }
 
 export type SnakeLock = { chart: Chart; side: number; rootY: number; headX: number };
-function enchantress(parts: Parts, look: number, view: FigureView, exp?: Expression, locks?: SnakeLock[]) {
+function enchantress(parts: Parts, look: number, view: FigureView, exp?: Expression, locks?: SnakeLock[] | 'portrait') {
   const { head: p, torso: b } = parts;
   const side = view === 'side',
     back = view === 'back',
@@ -670,7 +670,7 @@ function enchantress(parts: Parts, look: number, view: FigureView, exp?: Express
     const curl = (path: [number, number][]) => {
       // Keep the inner stitches sewn to the scalp. Only the free lengths
       // need separate sprites in the animated rig.
-      const lock = locks ? new Chart() : p;
+      const lock = Array.isArray(locks) ? new Chart() : p;
       const axis = new Chart();
       axis.line(silk, ...path);
       for (const r of [2, 1, 0]) {
@@ -683,9 +683,13 @@ function enchantress(parts: Parts, look: number, view: FigureView, exp?: Express
       }
       const [x, y] = path[path.length - 1];
       lock.motif(s * x, y - 2, ['.kkkk.', 'klllyk', 'ksskkk', '.kkkrr', '......r'], { k: K, l: light, y: Y, s: silk, r: R }, s);
-      locks?.push({ chart: lock, side: s, rootY: path[0][1], headX: x });
+      if (Array.isArray(locks)) locks.push({ chart: lock, side: s, rootY: path[0][1], headX: x });
     };
-    if (wing) {
+    if (locks === 'portrait' && jade) {
+      // Turn both pairs around the cheeks to fit the round portrait.
+      curl([[5, 8], [10, 10], [12, 7], [10, 5], [5, 5], [2, 3], [4, 2]]);
+      curl([[7, 13], [12, 14], [13, 18], [11, 21], [7, 21], [4, 23], [5, 26]]);
+    } else if (wing) {
       curl([
         [3, 8],
         [9, 6],
@@ -843,7 +847,7 @@ function visitor(parts: Parts, look: number, view: FigureView, exp?: Expression)
   }
 }
 
-export function balkanCostume(parts: Parts, id: Id, variant: number, view: FigureView, exp?: Expression, locks?: SnakeLock[]) {
+export function balkanCostume(parts: Parts, id: Id, variant: number, view: FigureView, exp?: Expression, locks?: SnakeLock[] | 'portrait') {
   const look = variant - balkanVariant;
   if (id === 'lamia') enchantress(parts, look, view, exp, locks);
   else if (id === 'kuker-marin') kuker(parts, view);

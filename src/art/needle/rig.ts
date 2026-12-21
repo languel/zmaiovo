@@ -17,6 +17,10 @@ export function stitchedHead(role: string, cast = initialCasting) {
   const { design: id, variant } = actor;
   const person = wardrobe.find((p) => p.id === id);
   if (!person) return;
+  if (id === 'lamia' && variant === balkanVariant) {
+    const portrait = costume(person, variant, 'front', undefined, undefined, 'portrait');
+    return swatch(assembled(portrait, true), 100, 100, 2);
+  }
   const size = id === 'lamia' ? 164 : id === 'kuker-marin' ? 116 : 96;
   return swatch(assembled(costume(person, variant), true), size, size, 1);
 }

@@ -546,7 +546,7 @@ export function costume(
   view: FigureView = 'front',
   exp?: Expression,
   coils?: ReturnType<typeof coilCharts>,
-  locks?: SnakeLock[],
+  locks?: SnakeLock[] | 'portrait',
 ): Costume {
   const parts = Object.fromEntries(bodyParts.map((k) => [k, new Chart()])) as Parts;
   if (isBalkan(person.id, variant)) {

@@ -1,8 +1,9 @@
+import { TrustEdge, trustLabel } from './TrustEdge';
 import { X } from 'lucide-react';
 import { SocialWeb } from './SocialWeb';
 import { useState } from 'react';
 import { titles, CAST, CLAIMS, PEOPLE, type Proposal, type Person } from '../app/social/cast';
-import { stanceLimits, stanceName, type SocialVillage } from '../app/social/simulation';
+import { stanceName, type SocialVillage } from '../app/social/simulation';
 
 const point = (index: number) => {
   const angle = Math.PI * index / 3;
@@ -11,63 +12,74 @@ const point = (index: number) => {
 const stanceLabels = { favor: 'For', consider: 'Unsure', oppose: 'Against' };
 const stanceLabel = (v: number) => stanceLabels[stanceName(v)];
 
-function Trends({ village, idx, selected, select, at, heads }: {
-  village: SocialVillage; idx: number; selected: Person; select: (id: Person) => void;
+function proposalHistory(frames: SocialVillage['trace'], idx: number, plan: Proposal) {
+  const frame = frames[idx];
+  const span = frames.length - 1;
+  const x = (i: number) => span ? i * 100 / span : 50;
+  // Leave gaps while a proposal is off the agenda.
+  const periods: number[][] = [];
+  frames.forEach((f, i) => {
+    if (!f.agenda.includes(plan)) return;
+    if (!frames[i-1]?.agenda.includes(plan)) periods.push([]);
+    periods[periods.length-1].push(i);
+  });
+  const support = frames.map(f => {
+    const counts = { favor: 0, consider: 0, oppose: 0 };
+    for (const person of f.people) counts[stanceName(person.stance[plan])]++;
+    return counts;
+  });
+  const now = support[idx];
+  const summary = `${now.favor} for, ${now.consider} unsure, ${now.oppose} against`;
+  // Centre each step on the turn picked by Math.round in inspect().
+  const shareY = (count: number) => 100 * (1 - count / frame.people.length);
+  const bands = (period: number[], count: (s: typeof now) => number) => {
+    const start = span ? x(Math.max(0, period[0] - .5)) : 0;
+    const end = span ? x(Math.min(span, period[period.length-1] + .5)) : 100;
+    const steps = period.map((i, j) => (j ? `H${x(i - .5)}` : '') + `V${shareY(count(support[i]))}`).join('');
+    return `M${start} 100${steps}H${end}V100Z`;
+  };
+  function villagePlot() {
+    return <>
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img"
+        aria-label={`Village support over time · ${titles[plan]} · ${summary}`}>
+        {periods.map(period => <g key={period[0]}>
+          <path d={bands(period, () => frame.people.length)} fill="#bd6c5e" />
+          <path d={bands(period, s => s.favor + s.consider)} fill="#e7cb8f" />
+          <path d={bands(period, s => s.favor)} fill="#397965" />
+        </g>)}
+      </svg>
+      {span > 0 && <i style={{left:x(idx)+'%', background:`linear-gradient(to top, #12634f ${100-shareY(now.favor)}%, #bc913c 0 ${shareY(now.oppose)}%, #922e24 0)`}} />}
+    </>;
+  }
+  return { villagePlot, now, summary, plan };
+}
+
+function Sentiment({ frames, idx, at, heads }: {
+  frames: SocialVillage['trace']; idx: number;
   at: (turn: number) => void; heads: Map<string, string>;
 }) {
-  const frames = village.trace;
   const frame = frames[idx];
-  const [choice, setChoice] = useState<Proposal>('ration');
-  const plan = frame.agenda.includes(choice) ? choice : frame.agenda[0];
-  const status = frame.plans[plan];
-  const span = frames.length - 1;
-  const x = (i: number) => span ? i * 100 / span : 100;
-  const y = (v: number) => 50 - 42 * v;
-  return <div className="z-trends">
-    <div className="z-topic">
-      <select aria-label="Proposal" value={plan} onChange={e => setChoice(e.target.value as Proposal)}>
-        {frame.agenda.map(id => <option key={id} value={id}>{titles[id]}</option>)}
-      </select>
-      <small>{status.enacted ? 'Active' : status.names.length ? 'Pledged' : 'Discussing'}</small>
-    </div>
-    {frame.people.map(({ id, stance }, j) => {
-      const value = stance[plan];
-      const name = CAST[id].name;
-      // Leave gaps while a proposal is absent. A single observation is a dot.
-      const segments: string[][] = [];
-      frames.forEach((f, i) => {
-        if (!f.agenda.includes(plan)) return;
-        if (!frames[i-1]?.agenda.includes(plan)) segments.push([]);
-        segments[segments.length-1].push(x(i) + ',' + y(f.people[j].stance[plan]));
-      });
-      return <div key={id} className="z-stance" data-mood={stanceName(value)} data-chosen={selected === id}>
-        <button type="button" title={name} aria-label={name} aria-pressed={selected === id} onClick={() => select(id)}>
-          <img src={heads.get(id)} alt="" />
-        </button>
-        <div className="z-plot" onClick={e => {
-          const r = e.currentTarget.getBoundingClientRect();
-          const index = Math.round((e.clientX-r.left)/r.width*span);
-          if (frames[index]?.agenda.includes(plan)) { at(frames[index].turn); select(id); }
-        }}>
-          <svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label={name+' · '+titles[plan]+' · '+stanceLabel(value)}>
-            <defs>
-              <linearGradient id={'belief-'+id} gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="0" y2="100">
-                <stop offset={y(stanceLimits.favor)/100} stopColor="#12634f"/>
-                <stop offset={y(stanceLimits.favor)/100} stopColor="#795411"/>
-                <stop offset={y(stanceLimits.oppose)/100} stopColor="#795411"/>
-                <stop offset={y(stanceLimits.oppose)/100} stopColor="#922e24"/>
-              </linearGradient>
-            </defs>
-            <path d="M0 50H100" stroke="var(--z-seam)" strokeDasharray="3 4" vectorEffect="non-scaling-stroke"/>
-            {segments.map((points,i) => <polyline key={i} points={points.length === 1 ? points[0]+' '+points[0] : points.join(' ')}
-              fill="none" stroke={`url(#belief-${id})`} strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke"/>)}
-          </svg>
-          <span style={{left:x(idx)+'%', top:y(value)+'%'}} />
-        </div>
-        <strong>{stanceLabel(value)}</strong>
-      </div>;
-    })}
-    <div className="z-time-key"><span>{span ? 'Earlier' : 'Opening'}</span><b>{CAST[selected].name}</b><span>Latest</span></div>
+  function inspect(e: React.MouseEvent<HTMLDivElement>, proposal: Proposal) {
+    const r = e.currentTarget.getBoundingClientRect();
+    const index = Math.round((e.clientX-r.left)/r.width*(frames.length - 1));
+    if (frames[index]?.agenda.includes(proposal)) at(frames[index].turn);
+  }
+  const rows = frame.agenda.map(id => proposalHistory(frames, idx, id))
+    .sort((a,b) => b.now.favor - a.now.favor || a.now.oppose - b.now.oppose);
+  return <div className="z-polls">
+    {rows.map(({plan, summary, now, villagePlot}) => <div key={plan}>
+      <h3>{titles[plan]}</h3>
+      <div className="z-support" title={summary}>
+        <div className="z-plot" onClick={e => inspect(e, plan)}>{villagePlot()}</div>
+        <strong>
+          {(['oppose', 'consider', 'favor'] as const).map(mood => <span key={mood}>
+            {now[mood]} {stanceLabels[mood].toLowerCase()}
+            <span className="z-voters">{frame.people.filter(p => stanceName(p.stance[plan]) === mood).map(({id}) =>
+              <img key={id} src={heads.get(id)} alt={CAST[id].name} title={CAST[id].name} />)}</span>
+          </span>)}
+        </strong>
+      </div>
+    </div>)}
   </div>;
 }
 
@@ -87,13 +99,14 @@ export function SocialHistory({ village, heads, close, rate, setRate, brain, bus
   const events = village.lines.slice(previous?.end ?? Math.max(0, current.end - 2), current.end);
   const at = (t: number) => seek(t === village.turn ? undefined : t);
   return <section id="z-history" className="z-history" aria-label="Psychohistory">
-    <header><h2>Psychohistory</h2><button className="z-history-close" aria-label="Close Psychohistory" onClick={close}><X aria-hidden="true" /></button></header>
-    <div className="z-playback">
-      {['Trust','Beliefs','Network'].map(name => <button key={name} aria-pressed={tab === name} onClick={() => setTab(name)}>{name}</button>)}
+    <header><h2>Psychohistory</h2>
       <select aria-label="Story pace" value={rate} onChange={e => setRate(Number(e.target.value))}>
         <option value={0}>Story pace</option>
         {[1,2,5,10,100].map(n => <option key={n} value={n}>{n}×</option>)}
       </select>
+      <button className="z-history-close" aria-label="Close Psychohistory" onClick={close}><X aria-hidden="true" /></button></header>
+    <div className="z-playback">
+      {['Trust','Sentiment','Network'].map(name => <button key={name} aria-pressed={tab === name} onClick={() => setTab(name)}>{name}</button>)}
     </div>
     <p>{brain}{rate > 0 && ' · silent'}{busy ? ' · performing…' : ''} · {current.phase}</p>
     {history.some(frame => frame.phase !== history[0].phase) && <nav aria-label="Story phases">{history.map((frame, i) => frame.phase !== history[i - 1]?.phase &&
@@ -104,16 +117,15 @@ export function SocialHistory({ village, heads, close, rate, setRate, brain, bus
       <button onClick={() => seek(undefined)}>{turn === undefined ? 'Live' : 'Latest'}</button>
     </label>
     {tab === 'Network' && <SocialWeb frame={current} heads={heads} selected={selected} select={select}/>}
-    {tab === 'Beliefs' ? <Trends heads={heads} village={village} idx={idx} selected={selected} select={select} at={at}/> : null}
+    {tab === 'Sentiment' && <Sentiment frames={history} idx={idx} heads={heads} at={at}/>}
     <div>{events.length ? events.map(l => <p key={l.id}><b>{l.speaker}{l.listener && ' → ' + l.listener}</b> {l.text} {l.brain && <small>· {l.brain}</small>}</p>) : 'Listening'}</div>
     {tab === 'Trust' && <>
     <svg viewBox="0 0 440 267" aria-label="Trust from the selected villager to each other person">
       {PEOPLE.map((id, i) => {
         if (id === selected) return null;
         const [a,b] = point(i);
-        const trust = person.trust[id] ?? .76;
-        return <line key={id} x1={x} y1={y} x2={a} y2={b} stroke={trust < .7 ? '#922e24' : '#326854'}
-          strokeWidth={1+4*trust} strokeDasharray={person.trust[id] === undefined ? '2 5' : '7 2'} />;
+        return <TrustEdge key={id} from={selected} to={id} x={x} y={y} a={a} b={b}
+          value={person.trust[id]} />;
       })}
       {PEOPLE.map((id, i) => {
         const [a,b] = point(i);
@@ -121,11 +133,11 @@ export function SocialHistory({ village, heads, close, rate, setRate, brain, bus
           onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(id); } }} transform={`translate(${a} ${b})`}>
           <circle r="23" stroke={id === selected ? '#922e24' : '#9d7d61'} strokeWidth={id === selected ? 3 : 1}/>
           <image href={heads.get(id)} x="-19" y="-19" width="38" height="38"/>
-          <text y="38" textAnchor="middle">{CAST[id].name}{id !== selected && ' ' + Math.round(100*(person.trust[id] ?? .76))}</text>
+          <text y="38" textAnchor="middle">{CAST[id].name}{id !== selected && ' ' + trustLabel(person.trust[id])}</text>
         </g>;
       })}
     </svg>
-    <p>Trust from {CAST[selected].name} · dotted lines use the default of 76</p></>}
+    <p>Trust from {CAST[selected].name} · thicker = stronger · 76* default</p></>}
     <h3>{CAST[selected].name}</h3><p>{person.objective}</p>
     {current.agenda.map(plan => {
       const value = person.stance[plan];
