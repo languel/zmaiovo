@@ -2,7 +2,22 @@
 
 Zmaiovo is the visitor-facing piece. Keep the public build small and immediately usable: an embroidered village in drought, a human visitor who can join or overhear a scene, and the Loom recording what was actually said. The authoring tools and research environment stay in [seloai](https://github.com/languel/seloai). Use [the studio reference](docs/SELOAI-STUDIO-REFERENCE.md) only for inherited engine and editor context.
 
-## Initial proof
+## December 21 • Submission checkpoint
+
+The social village from `soicalsim` builds on the cast and map in `3759a98`. The force graph and evolving proposals landed at `68e4c71`. The visitor app uses this system by default. The older impasse branch is reference material. Leave the current cloth and cast intact.
+
+**Record one encounter first.** Use [The first jar](docs/FIRST-JAR-WALKTHROUGH.md) for the shot list, lines and turn numbers. Start with the village. The Scribe introduces the drought and invites the Traveler to speak to anyone. Let the argument unfold. Show the Traveler proposing a single row of beans, the two promises, the red thread and the change in trust. Reveal Network briefly near the end. Return to the village for the last shot.
+
+- **Entry** — The plain URL is the visitor experience. The [recording URL](http://localhost:5184/?debug=network&seed=27) also starts on the cloth. Open Psychohistory beside Cast to see the graph. Reset closes the panel, restores story pace and starts a fresh visit.
+- **Reproducibility** — Story Sim, seed 27, quiet entry and manual stepping. Leave dialogue untouched until turn 7. The red thread appears at turn 15 on the bean route. Free conversation, different interventions and model-driven choices may change the sequence.
+- **What to improve next** — Watch the recording for a clear connection between the Traveler’s choice, consent and trust. Tune pacing after the scene reads clearly. Liquid Omni can confuse speakers, repeat itself or miss an intention. Inspect fallback labels before describing any line as improvised.
+- **Release status** — A local merge does not publish Pages. Check the remote commit, workflow and deployed bundle separately before using the public link. Recording, upload and submission are still pending.
+
+### Implementation map
+
+[Social village notes](docs/SOCIAL-VILLAGE.md) cover the rules and scenarios. In `src/app/social/`, `cast.ts` holds beliefs and trust, `scene.ts` the opening, `agenda.ts` the emerging proposals, `simulation.ts` the legal moves and history, and `brain.ts` the roles and output checks. In `src/components/`, `SocialHistory.tsx` owns the inspector and controls, `SocialWeb.tsx` draws Network and `useSocialWeb.ts` handles forces and gestures. The shared welcome lives in `src/app/visitorChronicle.ts`.
+
+## Historical notes • Initial proof
 
 - **v0.0.1** (December 19, 2026) points to **b26134a**, the reviewed layout before dictation: a map and shared Loom, floating composer, independent chat bubble and stitched-cross toggles, and map-only Spectate. The source tag is the baseline; the [public preview](https://languel.github.io/zmaiovo/) follows main.
 - Six villagers, a dry well guarded by Lamia, the Scribe as the single in-world guide, default whole-village listening with one public conversation audible at a time. Light Voice synthesizes output on device after its first download. Quiet entry and typed dialogue work without a key.
@@ -25,11 +40,10 @@ Zmaiovo is the visitor-facing piece. Keep the public build small and immediately
 
 ## Dialogue comparison
 
-See [provider setup and comparison procedure](docs/BRAIN-COMPARISON.md). Keep browser Omni opt-in; do not expose private provider routes in the public build. The selected brain receives only an explicit visitor turn, not autonomous village traffic.
+See [provider setup and comparison procedure](docs/BRAIN-COMPARISON.md). Keep browser Omni opt-in; do not expose private provider routes in the public build. A loaded on-device brain handles autonomous turns and direct replies. Remote automatic turns require a separate opt-in and may incur charges.
 
 ## Build, verify, and go next
 
 1. `pnpm install --frozen-lockfile`; `pnpm dev --host 127.0.0.1 --port 5184`. Before push: `pnpm test --maxWorkers=2 --minWorkers=1` and `pnpm build`. Main deploys `dist` via GitHub Actions under `/zmaiovo/`; verify the new bundle and test the public URL.
 2. Cold-open Safari on a physical phone, enter quietly, open Talk to the Scribe, then tap Lamia to check that the recipient changes. It should open without the system keyboard. Tap the mic, confirm permission, speak, then pause; verify that exactly one turn and reply appear in the Loom without a second tap. Press Return to send a typed turn. Test denial, silence, cancellation, leaving the page, and fallback typing. The automated test exercises simulated browser recognition and UI, not recognition accuracy or physical Safari capture.
 3. Tap the text field. Native typing briefly trades screen area for the keyboard, so only the essentials should appear in the composer during typing. Check that the map is still visible, that sending returns to the full view on a phone, and that scroll-back, the Loom toggle, and Spectate preserve drafts/history. Compare with dictation before investing in a custom keyboard; an in-page keyboard can overlay the map but covers some of it and loses native typing features.
-4. Next phase, once scoped: start with one stronger well exchange, then enrich village detail in the linen/embroidery style. Aim for one legible encounter from conversation to Loom. Test private GPT-Live separately before recording or calling it a working demo. Do not expose Pratt or OpenAI keys or make a hosted model the public default.

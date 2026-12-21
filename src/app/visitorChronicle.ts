@@ -4,8 +4,8 @@ import { EVERYONE_ID, type ChatMessage, type Conversation } from '../engine/type
 /** One authored opening, shared by the entry card, Scribe’s voice, and the Loom. */
 export const VISITOR_PROLOGUE = [
   'Traveler, welcome to Zmaiovo. The well is down to a trickle. By dawn it fills just one jar.',
-  'Lamia asks for a sacrifice. She won’t say what counts. At the mill, Stoyan wants to bring water from the river. Tsveta keeps her garden gate shut.',
-  'I’m the Scribe. Stay and listen, or ask Tsveta what it would take to open that gate.',
+  'Lamia asks for a sacrifice. She won’t say what counts. The river still turns the mill wheel. At the well, six neighbours argue over who gets the first pour.',
+  'I’m the Scribe. I’ll keep their words in the Loom. Stay and listen, or speak to anyone you like.',
 ].join('\n\n');
 
 export interface ChronicleLine {

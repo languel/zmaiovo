@@ -2,9 +2,17 @@
 
 An embroidered village in drought. Enter the village and talk to the Scribe, a villager, or Everyone. Tap a figure to select them, or hold to follow them with the camera. Drag or pinch to take the camera back.
 
-Zmaiovo is the visitor-facing piece. The editor, model controls and research work stay in [seloai](https://github.com/languel/seloai). The starting village and engine come from seloai's `v0.4.0-studio` baseline (commit `156bd4a`). This repo starts with the extracted visitor build rather than importing the research history.
+Zmaiovo is the visitor-facing piece. The world editor and broader research tools stay in [seloai](https://github.com/languel/seloai). The starting village and engine come from seloai's `v0.4.0-studio` baseline (commit `156bd4a`). This repo starts with the extracted visitor build rather than importing the research history.
 
 **Initial proof:** [v0.0.1](https://github.com/languel/zmaiovo/tree/v0.0.1) · [Public preview](https://languel.github.io/zmaiovo/) · [Handoff and next steps](HANDOFF.md)
+
+## The first jar
+
+By dawn the well fills one jar. Six neighbours disagree about what to do next. Listen until someone asks for help, or approach anyone and carry their words across the village. A promise lasts one round. Trust and memory carry into the next.
+
+The village opens first. For recording, add `?debug=network` to the URL, enter and open **Psychohistory** beside Cast. The graph shares the live visit with the Loom. Close it to return to the cloth.
+
+[Two-minute video walkthrough](docs/FIRST-JAR-WALKTHROUGH.md) · [World rules and Psychohistory](docs/SOCIAL-VILLAGE.md) · [Dialogue brains](docs/BRAIN-COMPARISON.md)
 
 ## Run locally
 

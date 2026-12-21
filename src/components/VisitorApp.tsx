@@ -80,7 +80,7 @@ function newVisit() {
 
 export default function VisitorApp() {
   const [{ sim, cast, social, settings: initial }, setVisit] = useState(newVisit);
-  const [historyOpen, setHistoryOpen] = useState(() => ['history','network'].includes(new URLSearchParams(location.search).get('debug') ?? ''));
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [speed, setSpeed] = useState(0);
   const rate = historyOpen ? speed : 0;
   const [paused, setPaused] = useState(false);
@@ -576,6 +576,8 @@ export default function VisitorApp() {
     activeVisit.current = nextVisit.sim;
     nextVisit.sim.updateSettings(keptSettings);
     nextVisit.sim.openWithAuthoredPrologue(VISITOR_PROLOGUE);
+    setHistoryOpen(false);
+    setSpeed(0);
     setPaused(false);
     setTurn(0);
     setPerforming(false);

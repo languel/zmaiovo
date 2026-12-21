@@ -45,10 +45,12 @@ After the opening, the engine favors a reply from the listener on the same topic
 
 ## Rehearsal and Psychohistory
 
+See the [recording plan](FIRST-JAR-WALKTHROUGH.md) for one complete take. Every URL opens on the village. The debug parameter enables the inspector button in a production build and selects the tab that appears when you open it.
+
 1. Enter quietly with the default seed 27. Pause and step to turn seven, or wait for Tsveta’s question.
 2. Choose **Water one row of beans** and follow the offer and two commitments. At turn 15 look for the red thread. Ask the Scribe what to do with the well water, then ask what happens next.
 3. Reset, choose **Ask Rada to count** and ask the same questions. The Scribe knows that the tally is already in place.
-4. Open the network icon beside Cast on the local preview, or enter with `?debug=history`. Click a portrait to see whom that villager trusts. Select a phase or scrub through the last 240 turns to compare objectives, claims, belief changes, witnesses and pledges. Inspection leaves the simulation running. Pause to hold the current turn.
+4. Open Psychohistory beside Cast on the local preview or use `?debug=history` and open the inspector. Click a portrait to see whom that villager trusts. Select a phase or scrub through the last 240 turns to compare objectives, claims, belief changes, witnesses and pledges. Inspection leaves the simulation running. Pause to hold the current turn.
 
 In Psychohistory, select **Beliefs** for synchronized plots of the current objectives. Tap a plot to inspect a turn. The dashed line is the pledge threshold. Green bands mark active agreements. Speed controls set the delay between turns, skipping village speech audio at accelerated rates. Inference takes additional time. Closing the panel returns to story pace.
 
@@ -56,4 +58,4 @@ A loaded on-device model handles the village, narration and direct replies. Remo
 
 See [roles and claims](../src/app/social/cast.ts), [the opening](../src/app/social/scene.ts), [turn rules](../src/app/social/simulation.ts) and [paired runs](../src/app/social/simulation.test.ts).
 
-Open **Network** with `?debug=network`. Select a portrait to inspect trust and inclination. Select a proposal to compare its supporters and opponents. The dotted purple curves show trust, solid green lines show support and dashed red lines show opposition. Drag the cloth to pan. Pinch, scroll or use the zoom controls. Drag a node to pin it, double-click to release it, or reset the view to free all nodes.
+Use `?debug=network` and open **Psychohistory** to reveal Network. Select a portrait to inspect trust and inclination. Select a proposal to compare its supporters and opponents. The dotted purple curves show trust, solid green lines show support and dashed red lines show opposition. Drag the cloth to pan. Pinch, scroll or use the zoom controls. Drag a node to pin it, double-click to release it, or reset the view to free all nodes.
