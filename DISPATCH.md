@@ -57,3 +57,24 @@ Local folder on the Mac is ~/Movies/Zmaiovo-v0.0.3. Cut-03/Review.html is curren
 Challenge announcement https://community.openai.com/t/community-challenge-build-a-playable-world-with-gpt-6-3-astra/1441068
 Guidelines https://gpt-6-3-astra-worlds.openai.chatgpt.site/guidelines
 Submission https://gpt-6-3-astra-worlds.openai.chatgpt.site/submit
+
+## Owner update and cloud inventory
+
+The owner reports starting the YouTube transfer. Leave Studio in their hands. Do not start or cancel any upload. An earlier private draft was also seen at https://youtu.be/e54AvJl5MnQ. It may be the same upload. Verify the chosen video with the owner before using any link. They found the long description too wordy. The chaptered text in the package is reference copy only. Suggested replacement pending their review
+
+> A village stitched from Bulgarian folklore, where every word leaves a thread and every promise changes the story.
+>
+> Play Zmaiovo
+> https://languel.github.io/zmaiovo/
+>
+> Made for the OpenAI Astra Worlds Challenge.
+
+Private Drive folder https://drive.google.com/drive/folders/1ONwGdcoySD6M4d2emnOTrG9sUMa1OBTQ
+Source snapshot https://drive.google.com/file/d/1ztsWz6uhcXw8I-isMIQO97JTMLZKDQ0u/view
+Current non-video kit https://drive.google.com/file/d/12Uaz8BHjrpq_Tkb_P5RNF7gnaSQnBd6q/view
+
+The source and non-video kit were confirmed remotely. Large archive transfers are separate. Check Drive for completed files and compare Archive-SHA256.txt by basename before relying on them. Zmaiovo-Cut-03.zip is the full current package. Cut 01 and 02 are historical references. The source ZIP alone suffices for story work. No film downloads needed.
+
+Suggested first task for the cloud session
+
+> Read DISPATCH.md on codex/story-lab. In a private task branch, reproduce seed 27 and compare the same scene with no intervention. Find the earliest point where the visible behaviour stops making sense given what the speaker knows. Propose or implement one small continuity fix with a regression test. Keep the outcome open. Report the trace and branch back to dispatch. Leave main, Pages, Studio and the submission untouched.
