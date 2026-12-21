@@ -25,7 +25,8 @@ const PLANS = ['ration', 'trial', ...extraPlans] as const;
 const MODES = ['reason', 'rumor', 'omen', 'hope', 'fable', 'bargain'] as const;
 const threshold = .53;
 const between = (n: number) => Math.max(-1, Math.min(1, n));
-const stanceName = (n: number): Stance => n < -.32 ? 'oppose' : n > .40 ? 'favor' : 'consider';
+export const stanceLimits = { oppose: -.32, favor: .40 };
+export const stanceName = (n: number): Stance => n < stanceLimits.oppose ? 'oppose' : n > stanceLimits.favor ? 'favor' : 'consider';
 const beats: Record<Beat, Partial<Record<Beat, number>>> = {
   listen: { appeal: 1.4, relay: 1.15, offer: 1.15, commit: 1, listen: .7 },
   appeal: { listen: 1, appeal: .70, relay: 1.2, offer: 1.12, commit: 1.15 },

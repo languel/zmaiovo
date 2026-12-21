@@ -107,7 +107,7 @@ export default function VisitorApp() {
   }, [sim, paused, trails, rate]);
   const [composerCover, setComposerCover] = useState(0);
   const [atLatest, setAtLatest] = useState(true);
-  const loomVisible = entered && loomOpen;
+  const loomVisible = entered && loomOpen && !historyOpen;
   const composerVisible = entered && composerOpen;
   const [waiting, setWaiting] = useState(false);
   const [notice, setNotice] = useState('');
@@ -411,7 +411,7 @@ export default function VisitorApp() {
   };
 
   const openComposer = () => {
-    flushSync(() => { setComposerOpen(true); });
+    flushSync(() => { setHistoryOpen(false); setComposerOpen(true); });
     if (!window.matchMedia('(pointer: coarse)').matches) inputRef.current?.focus({ preventScroll: true });
   };
 
@@ -733,12 +733,17 @@ export default function VisitorApp() {
             <button ref={openComposerButton} type="button" aria-label="Chat" title={composerVisible ? 'Hide chat' : 'Show chat'} aria-controls="z-composer" aria-expanded={composerVisible}
               onClick={composerVisible ? closeComposer : openComposer}><span className="z-control-glyph" aria-hidden="true"><MessageCircle /></span></button>
             <button type="button" aria-label="Loom" title={loomVisible ? 'Hide Loom' : 'Show Loom'} aria-controls="z-loom" aria-expanded={loomVisible} onClick={() => {
+              setHistoryOpen(false);
               setLoomOpen(!loomVisible);
             }}><span className="z-control-glyph z-loom-glyph" aria-hidden="true">✣</span></button>
           </div> : <div />}
           <div className="z-tools">
             {entered &&
-              <button type="button" aria-label="Network" title="Network · Psychohistory" aria-pressed={historyOpen} onClick={() => setHistoryOpen(!historyOpen)}><Network aria-hidden="true" /></button>}
+              <button type="button" aria-label="Network" title={historyOpen ? 'Hide Psychohistory' : 'Show Psychohistory'}
+                aria-controls={historyOpen ? 'z-history' : undefined} aria-expanded={historyOpen} onClick={() => {
+                  if (!historyOpen && composerVisible) closeComposer();
+                  setHistoryOpen(!historyOpen);
+                }}><span className="z-control-glyph" aria-hidden="true"><Network /></span></button>}
             <button type="button" className="z-audio" aria-label={sound ? 'Turn sound off' : 'Turn sound on'} aria-pressed={sound} onClick={() => entered ? setPlayback(!sound, !welcomeSpoken.current) : enter(true)}>
               {sound ? <Volume2 aria-hidden="true" /> : <VolumeX aria-hidden="true" />}
             </button>
@@ -756,7 +761,6 @@ export default function VisitorApp() {
               sidebarOpen={false} visitorView casting={casting} visitorSpeakerId={speakerId} onVisitorSpeakerChange={setSpeakerId}
               onUpdateSettings={updateSettings} onOpenMonitor={() => undefined} />
             {historyOpen && entered && <SocialHistory key={`history-${visitNumber}`} heads={loomHeads} village={social} rate={rate} setRate={setSpeed} busy={performing}
-              paused={paused} togglePause={() => setPaused(value => !value)}
               brain={villageLane ? BRAIN_LABELS[villageLane.id] : 'Story Sim'} close={() => setHistoryOpen(false)} />}
             {!entered ? (
               <div className="z-entry">

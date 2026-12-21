@@ -1,3 +1,4 @@
+import { Maximize } from 'lucide-react';
 import { useState } from 'react';
 import { CAST, PEOPLE, titles, type Person, type Proposal } from '../app/social/cast';
 import { useSocialWeb, type Frame } from './useSocialWeb';
@@ -8,7 +9,7 @@ export function SocialWeb({ frame, heads, selected, select }: {
   const [focus, setFocus] = useState<Proposal>();
   const topic = focus && frame.agenda.includes(focus) ? focus : undefined;
   const actor = frame.people[PEOPLE.indexOf(selected)];
-  const {svg, view, zoom, reset, nodes, drag, handlers, release} = useSocialWeb(frame);
+  const {svg, view, zoom, frameAll, reset, nodes, drag, handlers, release} = useSocialWeb(frame);
   const {x,y} = nodes.get(selected)!;
   const button = (id: Person | Proposal, label: string, action: () => void) => ({
     role: 'button', tabIndex: 0, 'aria-label': label, 'data-node': id,
@@ -23,6 +24,7 @@ export function SocialWeb({ frame, heads, selected, select }: {
       <button aria-label="Zoom out" onClick={() => zoom(.8)}>−</button>
       <button aria-label="Reset network" title="Reset view and release all nodes" onClick={reset}>Reset · {Math.round(view.k*100)}%</button>
       <button aria-label="Zoom in" onClick={() => zoom(1.25)}>+</button>
+      <button aria-label="Frame all" title="Frame all" onClick={frameAll}><Maximize aria-hidden="true" /></button>
     </div>
     <svg ref={svg} {...handlers} viewBox="0 0 640 500" aria-label="Villagers, trust and shared objectives">
       <g transform={`translate(${view.x} ${view.y}) scale(${view.k})`}>

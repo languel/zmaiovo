@@ -9,14 +9,16 @@ type Body = Point & { id: Id; home: Point; vx: number; vy: number; pinned: boole
 const initial = { x: 0, y: 0, k: 1 };
 const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
 
-function sync(nodes: Map<Id, Body>, frame: Frame) {
+// Keep the SVG centre fixed so pinch, wheel and button zoom share an origin.
+type Room = { x: number; y: number };
+function sync(nodes: Map<Id, Body>, frame: Frame, room: Room) {
   const ids = [...frame.people.map(p => p.id), ...frame.agenda];
   for (const id of nodes.keys()) if (!ids.includes(id)) nodes.delete(id);
   ids.forEach((id,i) => {
     const j = i - frame.people.length;
     const role = j < 0;
-    const home = role ? { x: i < 3 ? 92 : 548, y: 80 + (i%3)*155 }
-      : { x: 320, y: 250 + (j-(frame.agenda.length-1)/2)*92 };
+    const home = role ? { x: i < 3 ? 92-room.x : 548+room.x, y: 235 + (i%3-1)*(155+room.y) }
+      : { x: 320, y: 250 + (j-(frame.agenda.length-1)/2)*(92+room.y/2) };
     const existing = nodes.get(id);
     if (existing) existing.home = home;
     else nodes.set(id, {id, home, ...home, vx: 0, vy: 0, role, pinned:false});
@@ -24,7 +26,7 @@ function sync(nodes: Map<Id, Body>, frame: Frame) {
 }
 
 // Damped springs for social ties, with rectangular clearance for portraits and captions.
-function tick(nodes: Map<Id, Body>, frame: Frame) {
+function tick(nodes: Map<Id, Body>, frame: Frame, room: Room) {
   const all = [...nodes.values()];
   for (const a of all) {
     a.vx += (a.home.x-a.x)*.012;
@@ -63,8 +65,8 @@ function tick(nodes: Map<Id, Body>, frame: Frame) {
       if (!b.pinned) b[axis] += push*(a.pinned?1:.5);
     }
     for (const n of all) if (!n.pinned) {
-      n.x = clamp(n.x,94,546);
-      n.y = clamp(n.y,42,n.role?422:465);
+      n.x = clamp(n.x,94-room.x,546+room.x);
+      n.y = clamp(n.y,42-room.y,(n.role?422:465)+room.y);
     }
   }
   return motion;
@@ -72,33 +74,63 @@ function tick(nodes: Map<Id, Body>, frame: Frame) {
 
 export function useSocialWeb(frame: Frame) {
   const svg = useRef<SVGSVGElement>(null);
-  const [nodes] = useState(() => { const n = new Map<Id, Body>(); sync(n,frame); return n; });
+  const [room, setRoom] = useState<Room>({ x: 0, y: 0 });
+  useEffect(() => {
+    const observer = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect;
+      if (!width || !height) return;
+      // Use some of the extra space either side of the 640 × 500 viewBox.
+      setRoom({
+        x: clamp((500 * width / height - 640) * .38, 0, 210),
+        y: clamp((640 * height / width - 500) * .38, 0, 185),
+      });
+    });
+    observer.observe(svg.current!);
+    return () => observer.disconnect();
+  }, []);
+  const [nodes] = useState(() => { const n = new Map<Id, Body>(); sync(n,frame,room); return n; });
   const [, draw] = useReducer(n => n+1,0);
   const [revision,wake] = useReducer(n => n+1,0);
   const view = useRef({...initial});
   const points = useRef(new Map<number, Point>());
   const drag = useRef<{id?:Id; start:Point; moved:boolean}>({start:{x:0,y:0},moved:false});
   useEffect(() => {
-    sync(nodes,frame);
+    sync(nodes,frame,room);
     let raf = 0, remaining = 110;
     const run = () => {
-      const energy = tick(nodes,frame);
+      const energy = tick(nodes,frame,room);
       draw();
       if (--remaining && energy > .15) raf = requestAnimationFrame(run);
     };
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      for(let i=0;i<80;i++) tick(nodes,frame);
+      for(let i=0;i<80;i++) tick(nodes,frame,room);
       draw();
     } else run();
     return () => cancelAnimationFrame(raf);
-  }, [nodes, frame, revision]);
+  }, [nodes, frame, revision, room]);
 
   function point(e: {clientX:number; clientY:number}) {
     return new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.current!.getScreenCTM()!.inverse());
   }
+  function frameAll() {
+    const el = svg.current;
+    const bounds = el?.querySelector('g')?.getBBox();
+    const matrix = el?.getScreenCTM();
+    if (!el || !matrix || !bounds?.width || !bounds.height) return;
+    // The SVG can be letterboxed. Fit in screen pixels with room for label strokes.
+    const k = Math.min(4, (el.clientWidth - 32) / (bounds.width * matrix.a),
+      (el.clientHeight - 32) / (bounds.height * matrix.d));
+    if (k <= 0) return;
+    view.current = {
+      x: 320 - (bounds.x + bounds.width / 2) * k,
+      y: 250 - (bounds.y + bounds.height / 2) * k,
+      k,
+    };
+    draw();
+  }
   function zoom(factor:number, from:Point={x:320,y:250}, to=from) {
     const v = view.current;
-    const k = clamp(v.k*factor,.45,4);
+    const k = clamp(v.k*factor,Math.min(v.k,.45),4);
     view.current = {x:to.x-(from.x-v.x)*k/v.k,y:to.y-(from.y-v.y)*k/v.k,k};
     draw();
   }
@@ -148,7 +180,7 @@ export function useSocialWeb(frame: Frame) {
     for (const n of nodes.values()) n.pinned=false;
     wake();
   }
-  return {svg,view:view.current,zoom,reset,nodes,drag,
+  return {svg,view:view.current,zoom,frameAll,reset,nodes,drag,
     handlers:{onPointerDown:down,onPointerMove:move,onPointerUp:up,onPointerCancel:up},
     release:(id:Id)=>{const n=nodes.get(id); if(n) n.pinned=false; wake();}};
 }
