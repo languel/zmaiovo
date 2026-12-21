@@ -1,3 +1,4 @@
+import { canJoin, extraPlans, initiatives, isInitiative, type Initiative } from './agenda';
 import { firstJar, type Phase } from './scene';
 import { isPerson, village, needs, CAST, CLAIMS, PEOPLE, PROPOSALS, type Claim, type Mode, type Person, type Proposal } from './cast';
 
@@ -18,7 +19,7 @@ type Mind = {
   previous: Beat;
 };
 
-const PLANS = ['ration', 'trial'] as const;
+const PLANS = ['ration', 'trial', ...extraPlans] as const;
 const MODES = ['reason', 'rumor', 'omen', 'hope', 'fable', 'bargain'] as const;
 const threshold = .53;
 const between = (n: number) => Math.max(-1, Math.min(1, n));
@@ -35,7 +36,7 @@ function openingMind(person: Person): Mind {
   return {
     trust: { ...CAST[person].trust },
     stance: { ...CAST[person].opening },
-    committed: { ration: false, trial: false },
+    committed: { ration: false, trial: false, dew: false, revolt: false, recount: false },
     heard: new Set((Object.keys(CLAIMS) as Claim[]).filter((claim) => CLAIMS[claim].source === person)),
     previous: 'listen',
   };
@@ -45,7 +46,7 @@ const firsthand: Record<Claim, string> = {
   'river-danger': 'Take water from the river without my blessing and see what follows it home.',
   'river-speaks': 'I heard the water spirit. It had terms of its own.',
   'old-rite': 'I rang the bells at the river before she ever came here.',
-  'narrow-bed': 'You may ask me for one bed, Stoyan. Leave the rest of the garden out of it.',
+  'narrow-bed': 'You may ask me for one row of beans, Stoyan. Leave the rest of the garden out of it.',
 };
 
 const voices: Record<Person, Partial<Record<Mode, [string, string]>>> = {
@@ -71,13 +72,13 @@ const voices: Record<Person, Partial<Record<Mode, [string, string]>>> = {
   },
   tsveta: {
     reason: ['A jar for indigo is a jar I can’t take to the beans.', 'Wet soil is something I can see. I can’t measure what a promise will cost.'],
-    bargain: ['I’ll count jars if everyone knows when her turn comes.', 'One bed, not the whole garden. I need that said back to me.'],
+    bargain: ['I’ll count jars if everyone knows when her turn comes.', 'One row of beans, not the whole garden. I need that said back to me.'],
     hope: ['I want to finish the blue border and still have beans in August.', 'I can spare the corner where the beans didn’t come up. That is not the same as giving you the garden.'],
   },
   stoyan: {
     reason: ['We could dig a ditch in the time we spend waiting here.', 'The millrace is higher than the beans. All I need is a spade and your leave.'],
     hope: ['We can keep taking turns at the well, but I’d rather not leave our children counting drops.', 'Imagine coming home with mud on your shoes instead of dust.'],
-    bargain: ['Give me one jar and I won’t hold up the line.', 'One bed, and no one drinks from it. I can work with that.'],
+    bargain: ['Give me one jar and I won’t hold up the line.', 'One row of beans, and no one drinks from it. I can work with that.'],
   },
 };
 
@@ -97,8 +98,12 @@ export class SocialVillage {
   get tally() { return this.accomplished.ration; }
   private trialDue: number | null = null;
   private log: Line[] = [];
-  private accomplished: Record<Proposal, boolean> = { ration: false, trial: false };
+  private accomplished: Record<Proposal, boolean> = { ration: false, trial: false, dew: false, revolt: false, recount: false };
 
+  private topics = new Set<Proposal>(['ration', 'trial']);
+  get agenda() { return [...this.topics]; }
+  private priority?: Initiative;
+  private harvest?: string;
   private opening = 0;
   private asked = false;
   private expired = new Set<Proposal>();
@@ -107,6 +112,9 @@ export class SocialVillage {
   private focus?: { listener: Person; speaker: Person; plan: Proposal };
   get waitingForTraveler() { return this.asked && !this.guarantee && !this.tally && !this.minds.stoyan.heard.has('narrow-bed'); }
   get phase(): Phase {
+    if (this.topics.has('recount')) return 'The chipped jar';
+    if (this.accomplished.revolt) return 'The bells';
+    if (this.accomplished.dew) return 'Morning dew';
     if (this.accomplished.trial) return this.tally ? 'Two waters' : 'A trial';
     if (this.tally) return 'The tally';
     if (this.waitingForTraveler) return 'The last drop';
@@ -115,11 +123,15 @@ export class SocialVillage {
     return this.opening < 3 ? 'The miller’s proposal' : 'At the well';
   }
   objective(person: Person) {
+    if (this.topics.has('recount') && !this.accomplished.recount && canJoin(person,'recount')) return 'Find who carried the chipped jar twice.';
+    if (this.accomplished.dew && person === 'samodiva-raina') return this.harvest ?? 'Measure the water caught overnight.';
+    if (this.accomplished.revolt && person === 'kuker-marin') return 'Keep the square together while someone finds water.';
     if (this.reopen.has('trial') && (person === 'stoyan' || person === 'tsveta')) return 'Decide whether the last watering warrants another turn.';
     if (person === 'stoyan' && this.minds.stoyan.heard.has('narrow-bed'))
-      return this.accomplished.trial ? 'See whether the beans recover.' : this.guarantee ? 'Keep the promise to water one bed.' : 'Offer Tsveta one watering without digging.';
+      return this.accomplished.trial ? 'See whether the beans recover.' : this.guarantee ? 'Keep the promise to water one row of beans.' : 'Offer Tsveta one watering without digging.';
     if (person === 'tsveta' && this.guarantee)
-      return this.accomplished.trial ? 'Compare both rows of beans.' : 'Decide whether to lend one bed.';
+      return this.accomplished.trial ? 'Compare both rows of beans.' : 'Decide whether to let Stoyan water one row of beans.';
+    if (person === 'baba-rada' && this.accomplished.recount) return 'Keep the tally by household. The same jar may serve two neighbours.';
     if (person === 'baba-rada' && this.tally && this.renew.ration! - this.count <= 24) return 'Find out who brought the chipped jar back.';
     if (person === 'baba-rada' && this.tally) return 'Listen for the same jar coming back twice.';
     if (this.minds[person].committed.ration && !this.tally) return person === 'lamia' ? 'Find someone to count the jars.' : 'Get Lamia’s consent to count the jars.';
@@ -127,7 +139,7 @@ export class SocialVillage {
   }
   private snapshot() {
     return {
-      turn: this.count, phase: this.phase, plans: this.publicPlans, end: this.log.length,
+      turn: this.count, agenda: this.agenda, phase: this.phase, plans: this.publicPlans, end: this.log.length,
       people: PEOPLE.map(id => ({
         id, objective: this.objective(id), trust: { ...this.minds[id].trust },
         stance: { ...this.minds[id].stance }, claims: [...this.minds[id].heard],
@@ -151,6 +163,15 @@ export class SocialVillage {
   private lastTopic?: Proposal;
   answer(question: string) {
     const follow = /\b(then|next|after that|what happens|what now|and if)\b/i.test(question);
+    if (/\b(dew|rain|raina|linen)\b/i.test(question)) this.lastTopic = 'dew';
+    else if (/\b(bells|marin|revolt|resist|refuse)\b/i.test(question)) this.lastTopic = 'revolt';
+    else if (/chipped|recount/i.test(question)) this.lastTopic = 'recount';
+    else if (!follow) this.lastTopic = undefined;
+    if (this.lastTopic && isInitiative(this.lastTopic)) {
+      if (this.lastTopic === 'dew') return this.harvest ?? (this.accomplished.dew ? 'The cloth is out. We’ll measure what it catches at dawn.' : 'Raina needs a neighbour with linen to help collect dew and rain.');
+      if (this.lastTopic === 'revolt') return this.accomplished.revolt ? 'Marin has company in the square. Refusing tribute has yet to fill a single jar.' : 'Marin wants the village to refuse tribute. Ask him what happens when the jars run dry.';
+      return this.accomplished.recount ? initiatives.recount.start : this.topics.has('recount') ? 'Rada needs a witness to check who used the same jar.' : 'Nobody is checking the count just now.';
+    }
     const river = /\b(river|beans|garden|canal|ditch|bed|stoyan|tsveta)\b/i.test(question);
     const well = /\b(well|jar|water|share|tally|count|ration)\b/i.test(question);
     if (/\b(sacrifice|tribute|offering|halla|bless)\b/i.test(question)) {
@@ -162,15 +183,16 @@ export class SocialVillage {
     if (this.lastTopic === 'trial') {
       if (this.reopen.has('trial')) return 'Tsveta agreed to one watering. Ask her whether the beans have earned Stoyan another turn.';
       if (this.accomplished.trial) return this.trialDue === null
-        ? 'The soil held the water. The question now is whether Tsveta will lend the bed a second time. Nobody has tested the water for drinking.'
-        : 'Stoyan has watered one bed. Give the earth a little time, then look for Tsveta’s red thread.';
+        ? 'The soil held the water. The question now is whether Tsveta will let Stoyan water the beans a second time. Nobody has tested the water for drinking.'
+        : 'Stoyan has watered one row of beans. Give the earth a little time, then look for Tsveta’s red thread.';
       if (this.guarantee) return 'Stoyan promised to leave the channel undug. Both he and Tsveta must give their word before a single jar moves.';
-      if (this.hasHeard('stoyan', 'narrow-bed')) return 'Stoyan knows the limit now. Listen for him to promise one bed and leave the spade behind.';
+      if (this.hasHeard('stoyan', 'narrow-bed')) return 'Stoyan knows the limit now. Listen for him to promise one row of beans and leave the spade behind.';
       return this.travelerKnows.has('narrow-bed') ? 'Take Tsveta’s condition to Stoyan. He still thinks she means to bar the gate entirely.'
         : 'Ask Tsveta how much ground she can risk. The miller needs her leave before he brings water.';
     }
     if (!this.lastTopic) return this.describe();
     const keepers = this.publicPlans.ration.names.filter(name => name !== 'Lamia');
+    if (this.tally && this.accomplished.recount) return initiatives.recount.start;
     if (this.tally && this.renew.ration! - this.count <= 24)
       return 'Rada heard the chipped jar return. The count is still running, but a notch alone cannot tell her who took a second share.';
     if (this.tally) return follow
@@ -190,7 +212,7 @@ export class SocialVillage {
     if (!isPerson(id)) return;
     const view = this.viewFor(id);
     const lines = voices[id];
-    const opinions = PLANS.map((plan, i) => {
+    const opinions = (['ration','trial'] as const).map((plan, i) => {
       const stance = this.minds[id].stance[plan];
       return Math.sign(stance) === Math.sign(CAST[id].opening[plan])
         ? Object.values(lines).map(pair => pair[i]) : [];
@@ -202,7 +224,7 @@ export class SocialVillage {
     ];
     return {
       context: ['The well gives a trickle. River safety is unknown.', view.objective,
-        'Sharing the well: ' + view.stance.ration + '. A river trial: ' + view.stance.trial + '.',
+        this.agenda.map(plan => PROPOSALS[plan] + ' — ' + view.stance[plan]).join('. '),
         ...view.remembered, ...view.scene.slice(-2).map(l => l.speaker + ' said “' + l.text + '”'),
         'Speak from what you know. Do not invent events or agree on anyone else’s behalf.'].join(' '),
       replies: [...replies.filter(t => !this.log.slice(-10).some(l => l.text === t)), 'Give me a moment to think that over.'],
@@ -214,11 +236,11 @@ export class SocialVillage {
       ? pledged.join(' and ') + (pledged.length > 1 ? ' have' : ' has') + ' agreed to a tally. The other side has yet to agree.'
       : 'Nobody has secured a turn for every household.';
     const bed = this.reopen.has('trial') ? 'Ask Tsveta to consider watering the beans again.' : this.accomplished.trial ? 'Tsveta has agreed to one watering.' :
-      this.guarantee ? 'Stoyan has offered to carry one jar. The bed is Tsveta’s to lend.' :
+      this.guarantee ? 'Stoyan has offered to carry one jar. Tsveta decides whether he waters her beans.' :
       this.minds.stoyan.heard.has('narrow-bed') ? 'Stoyan knows Tsveta’s terms. He still has to make an offer.' :
-      this.travelerKnows.has('narrow-bed') ? 'You have Tsveta’s terms. Tell Stoyan she’ll risk a single bed.' :
+      this.travelerKnows.has('narrow-bed') ? 'You have Tsveta’s terms. Tell Stoyan she’ll risk a single row of beans.' :
       'Tsveta needs water for the dye bath and the garden. Ask her what she can risk.';
-    return [tally, bed, this.markedBed ? 'The earth held water. No one knows if it is safe to drink.' : ''].join(' ').trim();
+    return [tally, bed, ...extraPlans.filter(plan => this.accomplished[plan]).map(plan => plan === 'dew' && this.harvest ? this.harvest : initiatives[plan].start), this.markedBed ? 'The earth held water. No one knows if it is safe to drink.' : ''].join(' ').trim();
   }
   get turn() { return this.count; }
   get lines(): readonly Line[] { return this.log; }
@@ -228,6 +250,7 @@ export class SocialVillage {
     if (this.accomplished.ration && this.accomplished.trial) return 'two-waters experiment';
     if (this.accomplished.trial) return 'river trial';
     if (this.accomplished.ration) return 'shared trickle';
+    if (this.accomplished.dew || this.accomplished.revolt || this.accomplished.recount) return this.phase;
     return 'impasse';
   }
   get publicPlans() {
@@ -291,17 +314,33 @@ export class SocialVillage {
         mind.committed[plan] = false;
         mind.stance[plan] = (mind.stance[plan] + CAST[person].opening[plan]) / 2;
       }
+      if (isInitiative(plan)) {
+        this.topics.delete(plan);
+        this.event(initiatives[plan].end);
+        continue;
+      }
       this.event(plan === 'ration'
         ? 'The last jar leaves the well. A new line forms. Who will keep the next tally?'
-        : 'The bed dries. Tsveta leaves the red thread in place. She gave her word for one watering.');
+        : 'The bean row dries. Tsveta leaves the red thread in place. She gave her word for one watering.');
     }
     if (this.renew.ration === this.count + 24) {
       this.event('Baba Rada hears the same chipped rim a second time. Someone has brought a neighbour’s jar.');
       this.shift('baba-rada', 'ration', -.24);
+      this.topics.add('recount');
+      this.reopen.delete('recount');
+      this.shift('tsveta', 'recount', .22);
+      this.topics.add('revolt');
+      this.reopen.delete('revolt');
+      this.shift('kuker-marin', 'revolt', .15);
     }
     if (this.renew.trial === this.count + 18) {
       this.say('tsveta', 'stoyan', 'The beans on your side of the thread have lifted their heads. The other row is still bent.');
       this.shift('tsveta', 'trial', .1);
+      if (!this.topics.has('dew')) {
+        this.topics.add('dew');
+        this.reopen.delete('dew');
+        this.say('samodiva-raina','tsveta','Leave a sheet out for the dew. Let’s see how the other row does with that.');
+      }
     }
     if (this.trialDue !== null && this.count >= this.trialDue) {
       this.trialDue = null;
@@ -313,6 +352,37 @@ export class SocialVillage {
       this.event(repeat ? 'The soil holds the water again. Stoyan lays his spade down outside the gate.' : 'The soil holds the water. Tsveta ties a red thread to the fence. Nobody can say yet whether the river is safe to drink.');
     }
     const did = (id: Person, plan: Proposal) => this.minds[id].committed[plan];
+    for (const plan of extraPlans) {
+      const { lead, allies, start } = initiatives[plan];
+      if (!this.topics.has(plan) || this.accomplished[plan] || !did(lead, plan) || !allies.some(id => did(id, plan))) continue;
+      this.accomplished[plan] = true;
+      this.renew[plan] = this.count + 24;
+      this.event(start);
+      if (plan === 'dew') this.harvest = undefined;
+      if (plan === 'revolt') {
+        this.shift('lamia', 'ration', -.35);
+        this.shift('tsveta', 'dew', .25);
+        this.shift('stoyan', 'trial', .18);
+        this.topics.add('dew');
+        this.reopen.delete('dew');
+      }
+      if (plan === 'recount') {
+        this.shift('baba-rada', 'ration', .32);
+        this.shift('tsveta', 'revolt', -.22);
+      }
+    }
+    if (this.renew.dew === this.count + 20) {
+      const rain = this.next() < .45;
+      this.harvest = rain ? 'Rain rattles on the tiles. The jars under the eaves fill enough for Tsveta’s dye bath.' : 'Raina wrings the sheet into a cup. Three fingers of dew. The beans still need water.';
+      this.event(this.harvest);
+      this.shift('tsveta', 'trial', rain ? -.26 : .32);
+      this.shift('tsveta', 'dew', rain ? .2 : -.24);
+      this.shift('stoyan', 'dew', rain ? .38 : -.14);
+    }
+    if (this.renew.revolt === this.count + 21) {
+      this.say('baba-rada','kuker-marin','I can hear the whole square behind you, Marin. Which one of them is bringing water?');
+      this.shift('kuker-marin', 'dew', .28);
+    }
     if (!this.accomplished.ration && did(village.well.keeper, 'ration') && village.tallyKeepers.some(id => did(id, 'ration'))) {
       this.accomplished.ration = true;
       this.renew.ration = this.count + 36;
@@ -324,7 +394,7 @@ export class SocialVillage {
       this.accomplished.trial = true;
       this.renew.trial = this.count + 36;
       this.trialDue = this.count + 4;
-      this.event('Stoyan carries river water to one marked bed with Tsveta’s consent. The water is not for drinking and no channel has been dug.');
+      this.event('Stoyan carries river water to one row of beans with Tsveta’s consent. The water is not for drinking and no channel has been dug.');
     }
     this.record();
   }
@@ -334,11 +404,11 @@ export class SocialVillage {
     const moves: Turn[] = [{ id: 'listen', beat: 'listen', weight: .75 }];
     if (!this.reopen.has('trial') && person === 'stoyan' && !this.guarantee && mind.heard.has('narrow-bed')) {
       moves.push({ id: 'offer-one-bed', beat: 'offer', target: 'tsveta', weight: 9,
-        text: this.markedBed ? 'Shall we water the row with the red thread again?' : 'One marked bed, no channel, and no one drinks from it. Tsveta, I’ll stop at that.' });
+        text: this.markedBed ? 'Shall we water the row with the red thread again?' : 'One row of beans, no channel, and no one drinks from it. Tsveta, I’ll stop at that.' });
     }
-    for (const proposal of PLANS) {
+    for (const proposal of this.topics) {
       if (this.accomplished[proposal]) continue;
-      const role = proposal === 'ration' ? ['lamia', 'baba-rada', 'tsveta'].includes(person) : person === 'stoyan' || (person === 'tsveta' && this.guarantee);
+      const role = isInitiative(proposal) ? canJoin(person, proposal) : proposal === 'ration' ? ['lamia', 'baba-rada', 'tsveta'].includes(person) : person === 'stoyan' || (person === 'tsveta' && this.guarantee);
       if (!this.reopen.has(proposal) && role && mind.stance[proposal] >= threshold && !mind.committed[proposal]) {
         moves.push({ id: 'commit-' + proposal, beat: 'commit', proposal, weight: this.guarantee && proposal === 'trial' ? 7 : 4.1 });
       }
@@ -352,7 +422,7 @@ export class SocialVillage {
         for (const mode of MODES) {
           const base = voice.modes[mode];
           if (!base || !this.fresh(this.key(person, '*', proposal + mode), 15)) continue;
-          const text = voices[person][mode]?.[proposal === 'ration' ? 0 : 1];
+          const text = isInitiative(proposal) ? initiatives[proposal][direction > 0 ? 'yes' : 'no'] : voices[person][mode]?.[proposal === 'ration' ? 0 : 1];
           if (!text) continue;
           moves.push({ id: [mode, proposal, target].join('-'), beat: 'appeal', mode, proposal, target, direction,
             weight: .22 * base * (.35 + Math.abs(own)) * (.25 + useful), text });
@@ -389,7 +459,7 @@ export class SocialVillage {
       name, motive, history, voice, turn: this.count,
       trust: { ...mind.trust },
       witnessed: this.observations.has(person) ? ['The soil held water.'] : [],
-      stance: { ration: stanceName(mind.stance.ration), trial: stanceName(mind.stance.trial) },
+      stance: { dew: stanceName(mind.stance.dew), revolt: stanceName(mind.stance.revolt), recount: stanceName(mind.stance.recount), ration: stanceName(mind.stance.ration), trial: stanceName(mind.stance.trial) },
       objective: this.objective(person),
       remembered: [...mind.heard].map((claim) => CLAIMS[claim].account),
       scene: this.log.filter((line) => line.kind === 'event' || line.speaker === name || line.listener === name || (!line.listener && !line.privateToTraveler)).slice(-8),
@@ -406,6 +476,7 @@ export class SocialVillage {
     if (negotiating) this.opening = firstJar.length + 1;
     if (this.opening < firstJar.length) {
       const [person, target, plan, mode, direction, text] = firstJar[this.opening++];
+      this.topics.add(plan);
       this.apply(person, { id: 'opening', beat: 'appeal', weight: 1, target, proposal: plan, mode, direction, text });
       return;
     }
@@ -414,7 +485,7 @@ export class SocialVillage {
       this.count++;
       this.asked = true;
       this.event('The last drop falls. The handle cracks. For a moment nobody moves.');
-      this.say('tsveta', undefined, 'Traveler, hold the jar. Shall we ask Lamia to let Rada count the shares, or hear what the miller would risk on one bed?');
+      this.say('tsveta', undefined, 'Traveler, hold the jar. Everyone has a different answer. Whose idea should we try first?');
       this.resolve();
       return;
     }
@@ -428,6 +499,15 @@ export class SocialVillage {
       if (remaining === 1) this.say('tsveta', 'stoyan', 'Give me your hand. Feel down here, under the crust.');
       this.resolve();
       return;
+    }
+    if (this.priority) {
+      const plan = this.priority;
+      const {lead, allies} = initiatives[plan];
+      for (const id of [lead, ...allies]) {
+        const pledge = this.offers(id).find(move => move.id === 'commit-' + plan);
+        if (pledge && !this.accomplished[plan]) { this.apply(id, pledge); return; }
+      }
+      this.priority = undefined;
     }
     const pending = PEOPLE.filter(id => this.hasPendingTrialBeat(id));
     const readyToCount = !this.reopen.has('ration') && !this.tally && this.minds.lamia.stance.ration >= threshold &&
@@ -474,6 +554,7 @@ export class SocialVillage {
   }
   private wording(person: Person, move: Turn) {
     if (move.claim) return CLAIMS[move.claim].source === person ? firsthand[move.claim] : CLAIMS[move.claim].account;
+    if (move.proposal && isInitiative(move.proposal)) return move.text!;
     if (move.id === 'opening' || !move.proposal || Math.sign(CAST[person].opening[move.proposal]) === move.direction) return move.text!;
     return move.proposal === 'trial'
       ? (move.direction! > 0 ? 'Let him carry one jar. I want to see what grows.' : 'Leave the river where it is. I won’t risk the garden today.')
@@ -503,11 +584,17 @@ export class SocialVillage {
       this.say(person, 'tsveta', text!);
     } else if (move.beat === 'commit' && proposal) {
       mind.committed[proposal] = true;
+      if (isInitiative(proposal)) {
+        const initiative = initiatives[proposal];
+        this.say(person, undefined, initiative.lead === person ? initiative.pledge : initiative.join);
+        this.resolve();
+        return;
+      }
       const sentence = proposal === 'ration'
         ? (person === 'lamia' ? 'I will let you count what rises. Don’t mistake a tally for the sacrifice.' : person === 'baba-rada' ? 'I’ll count by ear. Set each jar down on the stone.' : 'I’ll knot a thread for each household that draws water.')
-        : (person === 'stoyan' ? 'I’ll leave my spade here and bring the jar myself.' : 'I’ll lend the marked bed. The rest stays mine to tend.');
+        : (person === 'stoyan' ? 'I’ll leave my spade here and bring the jar myself.' : 'I’ll let Stoyan water one row of beans. The rest stays mine to tend.');
       const renewed = proposal === 'trial'
-        ? (person === 'stoyan' ? 'I can make another trip on the same terms.' : 'You kept your word. The same bed, then.')
+        ? (person === 'stoyan' ? 'I can make another trip on the same terms.' : 'You kept your word. The same row, then.')
         : (person === 'lamia' ? 'One more round. Leave the stick where I can see it.' : person === 'baba-rada' ? 'I’ll listen for the first jar again.' : 'I’ve cut a fresh length of thread for the count.');
       this.say(person, undefined, this.expired.has(proposal) ? renewed : sentence);
     }
@@ -516,10 +603,15 @@ export class SocialVillage {
   }
   talk(move: TravelerMove): boolean {
     if (move.type === 'intervene') {
-      if (!this.waitingForTraveler) return false;
+      if (!this.waitingForTraveler || !this.topics.has(move.proposal)) return false;
       this.asked = false;
       this.count++;
-      if (move.proposal === 'trial') {
+      if (isInitiative(move.proposal)) {
+        const { lead, allies, ask } = initiatives[move.proposal];
+        this.priority = move.proposal;
+        this.say('traveler', lead, ask);
+        this.persuade('traveler', allies[0], move.proposal, 'hope', 1);
+      } else if (move.proposal === 'trial') {
         this.say('traveler', 'tsveta', 'Tell him where to stop. I’ll see that he hears you.');
         this.say('tsveta', 'stoyan', firsthand['narrow-bed']);
         this.travelerKnows.add('narrow-bed');
@@ -540,23 +632,30 @@ export class SocialVillage {
       this.say('traveler', target, CLAIMS[move.claim].account);
       this.hearClaim('traveler', target, move.claim);
       this.say(target, undefined, move.claim === 'narrow-bed' && target === 'stoyan'
-        ? 'One bed? That is a different conversation. Let me think what I can promise.'
+        ? 'One row of beans? That is a different conversation. Let me think what I can promise.'
         : 'I hear you. That doesn’t make it settled.', true);
     } else if (move.type === 'ask') {
       const key = this.key('traveler', target, 'ask');
       if (!this.fresh(key, 5)) return false;
       this.count++;
       this.mark(key);
+      if (target === 'samodiva-raina' || target === 'kuker-marin') {
+        const plan = target === 'samodiva-raina' ? 'dew' : 'revolt';
+        this.topics.add(plan);
+        this.reopen.delete(plan);
+      }
       this.say('traveler', target, move.text || 'What would you need before you gave your word?');
       const known = (Object.keys(CLAIMS) as Claim[]).find((claim) => CLAIMS[claim].source === target);
       if (known) this.travelerKnows.add(known);
-      const stateReply = target === 'tsveta' && this.guarantee
+      const stateReply = target === 'samodiva-raina' && this.accomplished.dew ? this.harvest ? 'Come measure what we gathered before anyone spends a drop.' : 'Help me keep the cloth stretched till dawn.'
+        : target === 'kuker-marin' && this.accomplished.revolt ? 'They heard the bells. Now they’re asking me for water.'
+        : target === 'tsveta' && this.guarantee
         ? this.markedBed ? 'I want to see how the other row fares before I give him another turn.' : 'Let me watch the soil before we speak of a second jar.'
         : target === 'stoyan' && this.guarantee ? 'Let Tsveta judge the roots. No channel until she’s ready.'
         : target === 'baba-rada' && this.tally ? 'Quiet, so I can hear the rims. Every jar has its own note.' : undefined;
       this.say(target, undefined, stateReply ?? (needs[target] + (known && target !== 'tsveta' ? ' ' + firsthand[known] : '')), true);
     } else {
-      if (this.accomplished[move.proposal]) return false;
+      if (!this.topics.has(move.proposal) || this.accomplished[move.proposal]) return false;
       const key = this.key('traveler', target, move.proposal);
       if (!this.fresh(key, 10)) return false;
       this.count++;

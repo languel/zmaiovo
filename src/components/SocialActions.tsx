@@ -12,7 +12,7 @@ export function SocialActions({ target, village, disabled, onMove }: {
   const [proposal, setProposal] = useState<Proposal>();
   const [mode, setMode] = useState<Mode>('reason');
   const claims = village.knownClaims.filter(claim => !village.hasHeard(target, claim));
-  const plans = (Object.keys(PROPOSALS) as Proposal[]).filter(plan => !village.publicPlans[plan].enacted);
+  const plans = village.agenda.filter(plan => !village.publicPlans[plan].enacted);
   return <fieldset disabled={disabled} className="z-social" aria-label="Village conversation">
     {proposal && plans.includes(proposal) ? <>
       <select aria-label="Approach" value={mode} onChange={e => setMode(e.target.value as Mode)}>

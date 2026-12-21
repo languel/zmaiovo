@@ -44,7 +44,7 @@ describe('village brain', () => {
     const start = village.lines.length;
     village.step();
     await perform(village, start, async system => system.includes('You are the Scribe')
-      ? 'The jar fills and its handle splits.' : 'Traveler, should we count shares with Rada or test one bed?', 'Omni');
+      ? 'The jar fills and its handle splits.' : 'Traveler, whose plan shall we try first?', 'Omni');
     expect(village.lines.slice(start).map(l=>l.brain)).toEqual(['Omni','Omni']);
     expect(village.waitingForTraveler).toBe(true);
   });

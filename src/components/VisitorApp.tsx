@@ -80,7 +80,7 @@ function newVisit() {
 
 export default function VisitorApp() {
   const [{ sim, cast, social, settings: initial }, setVisit] = useState(newVisit);
-  const [historyOpen, setHistoryOpen] = useState(() => new URLSearchParams(location.search).get('debug') === 'history');
+  const [historyOpen, setHistoryOpen] = useState(() => ['history','network'].includes(new URLSearchParams(location.search).get('debug') ?? ''));
   const [speed, setSpeed] = useState(0);
   const rate = historyOpen ? speed : 0;
   const [paused, setPaused] = useState(false);
@@ -731,6 +731,7 @@ export default function VisitorApp() {
               sidebarOpen={false} visitorView casting={casting} visitorSpeakerId={speakerId} onVisitorSpeakerChange={setSpeakerId}
               onUpdateSettings={updateSettings} onOpenMonitor={() => undefined} />
             {historyOpen && entered && <SocialHistory key={visitNumber} heads={loomHeads} village={social} rate={rate} setRate={setSpeed} busy={performing}
+              paused={paused} togglePause={() => setPaused(value => !value)}
               brain={villageLane ? BRAIN_LABELS[villageLane.id] : 'Story Sim'} close={() => setHistoryOpen(false)} />}
             {!entered ? (
               <div className="z-entry">
@@ -773,7 +774,9 @@ export default function VisitorApp() {
               ) : <p className="z-empty">The story begins when you enter the village.</p>}
                 {social.waitingForTraveler && !composerVisible && <div className="z-choice">
                   <button disabled={performing || waiting} onClick={() => void advance({ type: 'intervene', proposal: 'ration' })}>Ask Rada to count</button>
-                  <button disabled={performing || waiting} onClick={() => void advance({ type: 'intervene', proposal: 'trial' })}>Hear the miller</button>
+                  <button disabled={performing || waiting} onClick={() => void advance({ type: 'intervene', proposal: 'trial' })}>Water one row of beans</button>
+                  <button disabled={performing || waiting} onClick={() => void advance({ type: 'intervene', proposal: 'dew' })}>Collect dew with Raina</button>
+                  <button disabled={performing || waiting} onClick={() => void advance({ type: 'intervene', proposal: 'revolt' })}>Refuse tribute with Marin</button>
                 </div>}
                 <div aria-hidden="true" style={{ height: composerCover }} />
               </section>

@@ -237,3 +237,24 @@ html:has(.zmaiovo), body:has(.zmaiovo), #root:has(> .zmaiovo) { overflow: hidden
 .z-plot svg { height: 52px; min-width: 0; cursor: crosshair; overflow: visible; }
 .z-trends p, .z-history small { color: var(--z-muted); font-size: .83rem; }
 @media(max-width: 550px) { .z-trends { font-size: .77rem; } .z-trends > div { grid-template-columns: 22% 1fr 1fr; } }
+.z-history .z-playback { flex-wrap: wrap; }
+.z-playback [role=group] { display: flex; gap: .25rem; margin-left: auto; }
+.z-history .z-playback button { padding-inline: .42rem; }
+.z-history .z-web svg { max-width: 38rem; }
+.z-history .z-web text { font-size: 16px; }
+.z-web g:focus-visible rect { stroke: var(--z-red); stroke-dasharray: 4 2; stroke-width: 3; }
+.z-web p span:first-of-type { color: #67467f; }
+.z-web p span:nth-of-type(2) { color: #206854; }
+.z-web p span:last-of-type { color: #aa3225; }
+.z-history .z-trends { display: grid; column-gap: .6rem; overflow-x: auto; }
+.z-history .z-trends > div { display: grid; grid-column: 1/-1; grid-template-columns: subgrid; gap: inherit; }
+.z-trends p { grid-column: 1/-1; }
+.z-trends > div > :first-child { position: sticky; left: 0; z-index: 1; background: var(--z-linen); }
+@media(max-width: 620px) { .z-playback [role=group] { margin-left: 0; } }
+.z-web-tools { display: flex; justify-content: center; gap: .35rem; }
+.z-web-tools button { min-width: 36px; }
+.z-history .z-web svg { touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; overflow: hidden; max-width: 42rem; }
+.z-web svg:active, .z-web svg:active g { cursor: grabbing; }
+.z-web svg > g { cursor: grab; }
+.z-web image { pointer-events: none; }
+.z-history .z-web text { font-size: 17px; }
