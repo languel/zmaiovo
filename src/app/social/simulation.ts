@@ -7,6 +7,7 @@ type Beat = 'listen' | 'appeal' | 'relay' | 'offer' | 'commit';
 type Turn = { id: string; beat: Beat; weight: number; target?: Person; proposal?: Proposal; mode?: Mode; claim?: Claim; direction?: number; text?: string };
 export type Line = { source?: import('../../engine/types').ChatMessage['source']; brain?: string; id: number; from?: Person | 'traveler'; to?: Person; speaker: string; listener?: string; privateToTraveler?: boolean; text: string; kind: 'speech' | 'event' };
 export type TravelerMove =
+  | { type: 'send'; request: import('./walks').Request; text: string }
   | { type: 'intervene'; proposal: Proposal }
   | { type: 'ask'; target: Person; text?: string }
   | { type: 'relay'; target: Person; claim: Claim }
@@ -123,6 +124,7 @@ export class SocialVillage {
     return this.opening < 3 ? 'The miller’s proposal' : 'At the well';
   }
   objective(person: Person) {
+    if (this.request?.speaker === person) return 'Find ' + CAST[this.request.listener].name + ' and ask about ' + this.request.topic + '.';
     if (this.topics.has('recount') && !this.accomplished.recount && canJoin(person,'recount')) return 'Find who carried the chipped jar twice.';
     if (this.accomplished.dew && person === 'samodiva-raina') return this.harvest ?? 'Measure the water caught overnight.';
     if (this.accomplished.revolt && person === 'kuker-marin') return 'Keep the square together while someone finds water.';
@@ -137,6 +139,50 @@ export class SocialVillage {
     if (this.minds[person].committed.ration && !this.tally) return person === 'lamia' ? 'Find someone to count the jars.' : 'Get Lamia’s consent to count the jars.';
     return CAST[person].motive;
   }
+  get agreement() { return this.tally && this.accomplished.trial && this.markedBed; }
+
+  destination(id: Person) {
+    if (this.guarantee && (id === 'tsveta' || id === 'stoyan')) return 'garden';
+    if (this.minds[id].committed.ration) return 'well';
+    if (this.minds[id].committed.revolt) return 'square';
+    if (this.minds[id].committed.dew) return 'spring';
+  }
+
+  // History entries are append-only. Keep the proposed changes private until arrival.
+  preview(): SocialVillage {
+    const { log, trace, ...state } = this;
+    const next = new SocialVillage(this.seed);
+    Object.assign(next, structuredClone(state), { log: log.slice(), trace: trace.slice() });
+    return next;
+  }
+
+  commit(next: SocialVillage) {
+    Object.assign(this, next, {lastTopic:this.lastTopic});
+  }
+
+  private request?: import('./walks').Request;
+  get hasRequest() { return !!this.request; }
+
+  private visit({speaker,listener,topic}: import('./walks').Request) {
+    this.count++;
+    this.request = undefined;
+    const birds = /\b(swallows?|birds?)\b/i.test(topic);
+    this.say(speaker,listener,CAST[listener].name + ', what do you make of ' + topic + '?');
+    if (birds && listener === 'samodiva-raina') {
+      this.say(listener,speaker,'The swallows left before dawn. Spread linen over the grass tonight. Even without rain we can catch the dew.');
+      this.topics.add('dew');
+      this.persuade(listener,speaker,'dew','hope',1);
+    } else {
+      const claim = (Object.keys(CLAIMS) as Claim[]).find(c => this.minds[listener].heard.has(c) &&
+        (c === 'narrow-bed' ? /beans?|garden|row|bed/i : c === 'old-rite' ? /bells?|rite/i : /river|water|canal/i).test(topic));
+      if (claim) {
+        this.say(listener,speaker,CLAIMS[claim].account);
+        if (!this.minds[speaker].heard.has(claim)) this.hearClaim(listener,speaker,claim);
+      } else this.say(listener,speaker,'What have you heard about ' + topic + '? ' + needs[listener]);
+    }
+    this.resolve();
+  }
+
   private snapshot() {
     return {
       turn: this.count, agenda: this.agenda, phase: this.phase, plans: this.publicPlans, end: this.log.length,
@@ -302,6 +348,7 @@ export class SocialVillage {
   }
   // An agreement lasts for one round of use. Memory and trust survive its expiry.
   private resolve() {
+    const alreadyAgreed = this.agreement;
     for (const plan of PLANS) {
       if (this.renew[plan] !== this.count) continue;
       this.expired.add(plan);
@@ -396,6 +443,7 @@ export class SocialVillage {
       this.trialDue = this.count + 4;
       this.event('Stoyan carries river water to one row of beans with Tsveta’s consent. The water is not for drinking and no channel has been dug.');
     }
+    if (!alreadyAgreed && this.agreement) this.event('The jars have an order and the bean row holds water. The neighbours call one another to the square for a dance.');
     this.record();
   }
   private offers(person: Person): Turn[] {
@@ -472,6 +520,7 @@ export class SocialVillage {
     return this.guarantee && !this.minds[person].committed.trial && this.minds[person].stance.trial >= threshold;
   }
   step(choose?: (person: Person, options: string[]) => Promise<number>) {
+    if (this.request) return this.visit(this.request);
     const negotiating = this.minds.stoyan.heard.has('narrow-bed') || this.tally || this.guarantee;
     if (negotiating) this.opening = firstJar.length + 1;
     if (this.opening < firstJar.length) {
@@ -602,6 +651,15 @@ export class SocialVillage {
     this.resolve();
   }
   talk(move: TravelerMove): boolean {
+    if (move.type === 'send') {
+      this.count++;
+      this.request = move.request;
+      const {speaker,listener,topic} = move.request;
+      this.say('traveler', speaker, move.text);
+      this.say(speaker, undefined, 'I’ll find ' + CAST[listener].name + ' and ask about ' + topic + '.', true);
+      this.resolve();
+      return true;
+    }
     if (move.type === 'intervene') {
       if (!this.waitingForTraveler || !this.topics.has(move.proposal)) return false;
       this.asked = false;

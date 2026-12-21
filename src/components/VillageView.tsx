@@ -1308,6 +1308,20 @@ export const VillageView: React.FC<VillageViewProps> = ({
           threadColourRef.current.set(key, colour);
           return colour;
         };
+        if (sim.socialWalks?.showTrails) {
+          ctx.save();
+          ctx.lineWidth = 2.1;
+          ctx.lineCap = 'round';
+          ctx.setLineDash([5, 5]);
+          ctx.globalAlpha = .74;
+          for (const [id, points] of sim.socialWalks.trails) {
+            ctx.strokeStyle = colourFor(id);
+            ctx.beginPath();
+            for (const p of points) ctx.lineTo((p.x + .5) * td, (p.y + 1) * td - 4);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
         const speakers: WovenSpeaker[] = [];
         const obstacles: WovenObstacle[] = [];
         const headOf = (x: number, y: number, h: number): [number, number] => [(x + 0.5) * td, (y + 1) * td - 4 - h * 0.8];

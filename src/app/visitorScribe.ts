@@ -2,10 +2,10 @@ export const SCRIBE_ID = 'narrator';
 
 export const VISITOR_HELP = [
   { title: 'Talk', text: 'Tap a villager to pick who to talk to, then tap the speech bubble to write. Press Return to send, or tap the mic and speak. It sends when you pause. Ask the Scribe for help, or choose Everyone to address the village.' },
-  { title: 'Intervene', text: 'Ask a villager what they need. Carry their words to someone else or make a case in your own way. Pause the village to follow one turn at a time.' },
+  { title: 'Intervene', text: 'Ask a villager what they need. Carry their words to someone else or make a case in your own way. Try “Stoyan, talk to Samodiva about the swallows.” He’ll go and find her.' },
   { title: 'Listen', text: 'By default you hear the whole village, one conversation at a time. Hold a villager to follow; drag or pinch to stop.' },
   { title: 'Read', text: 'Tap the stitched cross to show or hide the Loom. It keeps the Scribe’s telling and every conversation from your visit.' },
-  { title: 'Spectate', text: 'Tap the corner glyph to give the map the whole screen. Tap it again to bring back the story.' },
+  { title: 'Watch', text: 'Pause or resume at the top left. Hide chat with the speech bubble and the Loom with the cross. Turn on Villager thread trails in Settings to trace each walk.' },
 ] as const;
 
 /** The Scribe knows the actual visitor controls, also when no model is connected. */

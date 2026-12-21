@@ -70,8 +70,8 @@ export function SocialHistory({ village, heads, close, rate, setRate, brain, bus
       {['Trust','Beliefs','Network'].map(name => <button key={name} aria-pressed={tab === name} onClick={() => setTab(name)}>{name}</button>)}
       <div role="group" aria-label="Simulation speed">
         <button type="button" aria-pressed={paused} onClick={togglePause}>{paused ? 'Resume' : 'Pause'}</button>
-        {[0,1,2,5,10].map(n => <button key={n} aria-pressed={rate === n} onClick={() => setRate(n)}
-          title={n ? n + ' turns per second, silent' : 'Story pace'}>{n ? n + '/s' : 'Story pace'}</button>)}
+        {[0,1,2,5,10,100].map(n => <button key={n} aria-pressed={rate === n} onClick={() => setRate(n)}
+          title={n ? n + '× story speed, silent' : 'Story pace'}>{n ? n + '×' : 'Story pace'}</button>)}
       </div>
     </div>
     <p>{brain}{rate > 0 && ' · silent'}{busy ? ' · performing…' : ''} · {current.phase}</p>

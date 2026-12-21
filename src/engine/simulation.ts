@@ -794,6 +794,7 @@ export class VillageSimulation {
   }
 
   // Social visits own their facts. Dialogue can describe water without releasing Lamia.
+  socialWalks?: import('../app/social/walks').VillageWalks;
   socialScene?: { readonly tally: boolean; readonly markedBed: boolean; describe(): string; briefing(): string; roleBrief(id: string): { context: string; replies: string[] } | undefined };
 
   async playSocialTurn(lines: readonly { source?: ChatMessage['source']; from?: string; to?: string; text: string }[], direct: boolean, silent = false) {
@@ -953,7 +954,8 @@ export class VillageSimulation {
       if (otherId === selfId) return false;
       const curDist = Math.hypot(curX - ox, curY - oy);
       const nextDist = Math.hypot(nx - ox, ny - oy);
-      return nextDist < CHAR_COLLISION_RADIUS && nextDist < curDist;
+      const radius = this.socialWalks?.passing.has(selfId) ? .32 : CHAR_COLLISION_RADIUS;
+      return nextDist < radius && nextDist < curDist;
     };
 
     if (check(this.player.x, this.player.y, this.player.id)) {
@@ -1082,6 +1084,7 @@ export class VillageSimulation {
     const dt = clampedRaw * this.speedMultiplier;
     this.simTimeMs += dt * 1000;
     this.tickCount++;
+    this.socialWalks?.update();
     this.resolveDueSimTimers();
 
     if (this.speedMultiplier !== 1) {
@@ -1103,7 +1106,10 @@ export class VillageSimulation {
       const busyTalking = rt.state === 'conversing' || rt.state === 'thinking' || rt.state === 'speaking';
       if (rt.path.length > 0 && (!busyTalking || (rt.walkAndTalk && rt.state !== 'conversing'))) {
         if (!busyTalking) rt.state = 'walking';
-        const hasMore = this.advanceVillagerPath(rt, cfg.speed, dt);
+        // Keep collision and corner checks at walking scale even in fast Psychohistory.
+        const steps = this.socialWalks ? Math.max(1, Math.ceil(dt / .1)) : 1;
+        let hasMore = true;
+        for (let i = 0; i < steps && hasMore; i++) hasMore = this.advanceVillagerPath(rt, cfg.speed, dt / steps);
         if (!hasMore && rt.path.length === 0) {
           if (!busyTalking) rt.state = 'idle';
           rt.lastMoveAt = now;
@@ -1832,6 +1838,8 @@ export class VillageSimulation {
       }
     }
 
+    if (this.socialWalks) return;
+
     // 2. Westworld-style ongoing world-session motivation -> physical pathing
     for (const rt of runtimesList) {
       if (rt.state !== 'idle' || rt.activeConversationId || rt.path.length > 0 || rt.errand) continue;
@@ -2519,6 +2527,7 @@ export class VillageSimulation {
       }
     }
     if (this.socialScene) lines.push(this.socialScene.describe());
+    if (this.socialWalks) lines.push(this.socialWalks.describe());
     if (this.wellWater) lines.push(this.wellWater === 'flowing' ? 'The well flows again: the water has come back.' : 'The well has run dry.');
     const pois = this.map.pointsOfInterest ?? [];
     if (pois.length > 0) {
@@ -2939,8 +2948,10 @@ export class VillageSimulation {
     };
 
     try {
+      const social = this.socialScene?.roleBrief(speakerCfg.id);
+      if (social && this.socialWalks) social.context += ' ' + this.socialWalks.describe();
       const res = await this.mind.generateVillagerReply({
-        social: this.socialScene?.roleBrief(speakerCfg.id),
+        social,
         world: this.world,
         cast: this.castPronouns(),
         villager: speakerCfg,
@@ -3189,7 +3200,7 @@ export class VillageSimulation {
           world: this.world,
           cast: this.castPronouns(),
           prompt: userText,
-          social: this.socialScene && (guidance ?? this.socialScene.briefing()),
+          social: this.socialScene && [guidance ?? this.socialScene.briefing(), this.socialWalks?.describe()].filter(Boolean).join(' '),
           guidance,
           sceneContext: guidance ?? this.socialScene?.describe() ?? this.buildSceneContext(),
           history: conv.messages.slice(0, -1),

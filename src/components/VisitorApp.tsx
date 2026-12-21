@@ -1,12 +1,13 @@
+import { VillageWalks, requestMeeting } from '../app/social/walks';
 import { perform, rolePrompt } from '../app/social/brain';
 import { SocialHistory } from './SocialHistory';
-import { Network, Pause, Play, StepForward } from 'lucide-react';
+import { Network, Pause, Play } from 'lucide-react';
 import { SocialVillage, type TravelerMove } from '../app/social/simulation';
 import { CAST, isPerson } from '../app/social/cast';
 import { SocialActions } from './SocialActions';
 import { useEffect, useMemo, useRef, useState, useLayoutEffect, type FormEvent } from 'react';
 import { flushSync } from 'react-dom';
-import { ArrowDown, ArrowRight, Check, ChevronDown, CircleHelp, Maximize2, MessageCircle, Mic, Minimize2, Minus, RotateCcw, Settings2, Square, UserRound, Volume2, VolumeX } from 'lucide-react';
+import { ArrowDown, ArrowRight, Check, ChevronDown, CircleHelp, MessageCircle, Mic, RotateCcw, Settings2, Square, UserRound, Volume2, VolumeX } from 'lucide-react';
 import { getAudioContext, resumeExistingPlayback } from '../ai/audioPipeline';
 import { brainRouter } from '../ai/brainRouter';
 import { chatWithExternalApi } from '../ai/localApiClient';
@@ -75,6 +76,7 @@ function newVisit() {
   const sim = createBrowserSimulation(pack.map, cast, [], settings, pack.context, { timers: 'sim' });
   sim.holdStory = true;
   sim.socialScene = social;
+  sim.socialWalks = new VillageWalks(sim, social);
   return { sim, cast, settings, social };
 }
 
@@ -97,11 +99,17 @@ export default function VisitorApp() {
   const [loomOpen, setLoomOpen] = useState(true);
   const [draft, setDraft] = useState('');
   const [composerOpen, setComposerOpen] = useState(false);
-  const [spectating, setSpectating] = useState(false);
+  const [trails, setTrails] = useState(false);
+  const [pending, setPending] = useState<{ next: SocialVillage; direct: boolean }>();
+  useLayoutEffect(() => {
+    sim.paused = paused;
+    sim.socialWalks!.showTrails = trails;
+    sim.speedMultiplier = rate || 1;
+  }, [sim, paused, trails, rate]);
   const [composerCover, setComposerCover] = useState(0);
   const [atLatest, setAtLatest] = useState(true);
-  const loomVisible = entered && !spectating && loomOpen;
-  const composerVisible = entered && !spectating && composerOpen;
+  const loomVisible = entered && loomOpen;
+  const composerVisible = entered && composerOpen;
   const [waiting, setWaiting] = useState(false);
   const [notice, setNotice] = useState('');
   const [micStage, setMicStage] = useState<DictationStage>('idle');
@@ -404,7 +412,7 @@ export default function VisitorApp() {
   };
 
   const openComposer = () => {
-    flushSync(() => { setSpectating(false); setComposerOpen(true); });
+    flushSync(() => { setComposerOpen(true); });
     if (!window.matchMedia('(pointer: coarse)').matches) inputRef.current?.focus({ preventScroll: true });
   };
 
@@ -481,32 +489,45 @@ export default function VisitorApp() {
         let source: import('../engine/types').ChatMessage['source'];
         const think = async (role: string, task: string) => {
           if (activeVisit.current !== sim || !model) throw new Error('Visit ended');
-          const result = await brainRouter.socialText(role, task, model);
+          const result = await brainRouter.socialText(role + '\n' + sim.socialWalks!.describe(), task, model);
           if (!result) throw new Error('Brain unavailable');
           source = result.source;
           return result.text;
         };
+        const next = !move && pending ? pending.next : social.preview();
+        const direct = !!move || !!pending?.direct;
         if (move) {
-          if (!social.talk(move)) {
+          if (!next.talk(move)) {
             setNotice('Give them a little time, or ask someone else.');
             return;
           }
           setNotice('');
-          if (move.type === 'ask' && move.text) setDraft('');
+          if ((move.type === 'send' || move.type === 'ask') && move.text) setDraft('');
           if (composerVisible) { closeComposer(); setLoomOpen(true); }
-        } else {
-          await social.step(model ? async (person, options) => {
+        } else if (!pending) {
+          await next.step(model ? async (person, options) => {
             const prompt = options.map((option,i) => (i+1) + '. ' + option).join('\n');
-            const answer = await think(rolePrompt(social, person), 'Choose your next move. Reply with one number only.\n' + prompt);
+            const answer = await think(rolePrompt(social, person), 'Choose your next move and whom to seek out. A distant listener costs walking time. Reply with one number only.\n' + prompt);
             return Number(answer.trim().match(/^([1-5])(?:[.)]|$)/)?.[1]) - 1;
           } : undefined);
-          // Automatic playback skips quiet time, manual stepping preserves every turn.
-          for (let i = 0; !paused && !rate && !model && i < 36 && social.lines.length === before; i++) social.step();
         }
-        if (model) await perform(social, before, think, BRAIN_LABELS[brain], () => source, !remote);
+        if (activeVisit.current !== sim) return;
+        const walks = sim.socialWalks!;
+        if (move || !pending) walks.plan(next.lines.slice(before));
+        if (!walks.ready || (sim.paused && !direct)) {
+          setPending({ next, direct });
+          return;
+        }
+        setPending(undefined);
+        social.commit(next);
+        if (model && move?.type !== 'send') await perform(social, before, think, BRAIN_LABELS[brain], () => source, !remote);
         if (activeVisit.current !== sim) return;
         setTurn(social.turn);
-        await sim.playSocialTurn(social.lines.slice(before), !!move, !!rate);
+        try {
+          await sim.playSocialTurn(social.lines.slice(before), direct, !!rate);
+        } finally {
+          walks.release();
+        }
       });
     } catch {
       if (activeVisit.current === sim) setNotice('The voice paused. You can keep reading the Loom.');
@@ -519,12 +540,14 @@ export default function VisitorApp() {
     if (!entered || paused || composerVisible || waiting || micActive || performing) return;
     // Give each line a reading beat after speech, and the Traveler time to answer.
     const words = social.lines.at(-1)?.text.split(/\s+/).length ?? 0;
-    const delay = rate ? 1000 / rate : social.waitingForTraveler ? 20000 : !turn || sim.modelSettings.enableOmniTts ? 1250 : Math.min(7500, Math.max(3100, words * 245));
+    const beat = social.hasRequest ? 450 : social.waitingForTraveler ? 20000 : !turn || sim.modelSettings.enableOmniTts ? 1250 : Math.min(8500, Math.max(3600, words * 270));
+    const delay = pending ? (rate ? 16 : 100) : beat / (rate || 1);
     const timer = window.setInterval(() => {
-      if (!document.hidden && !document.querySelector('dialog[open]') && !welcomePending.current) void advance();
+      if (!pending && !social.hasRequest && sim.socialWalks!.celebrating) return;
+      if ((!pending || sim.socialWalks!.ready) && !document.hidden && !document.querySelector('dialog[open]') && !welcomePending.current) void advance();
     }, delay);
     return () => window.clearInterval(timer);
-  }, [sim, entered, paused, composerVisible, waiting, micActive, turn, performing, sound, rate, brain, !!villageLane, remotePlay]);
+  }, [sim, pending, entered, paused, composerVisible, waiting, micActive, turn, performing, sound, rate, brain, !!villageLane, remotePlay]);
 
   function enter(on: boolean) {
     setEntered(true);
@@ -594,7 +617,7 @@ export default function VisitorApp() {
     setLastReply('');
     setComposerOpen(false);
     setLoomOpen(true);
-    setSpectating(false);
+    setPending(undefined);
     readingLatest.current = true;
     scrollIntentUntil.current = 0;
     setAtLatest(true);
@@ -615,6 +638,12 @@ export default function VisitorApp() {
     if (!entered || !line || submitting.current) return;
     if (window.matchMedia('(pointer: coarse)').matches) inputRef.current?.blur();
     setMicNote('');
+    const request = requestMeeting(originalDraft.trim(),targetId);
+    if (request) {
+      if (socialBusy.current) setNotice('Let this voice finish, then ask again.');
+      else await advance({ type: 'send', request, text: originalDraft.trim() });
+      return;
+    }
     if (brain === 'story' && isPerson(targetId) && /\b(what (?:do you need|would you need|do you want|would it take)|what are your terms)\b/i.test(line)) {
       if (socialBusy.current) setNotice('Let this voice finish, then ask again.');
       else await advance({ type: 'ask', target: targetId, text: line });
@@ -623,7 +652,7 @@ export default function VisitorApp() {
     const toScribe = targetId === SCRIBE_ID;
     const toEveryone = targetId === EVERYONE_ID;
     const targetName = names.get(targetId) ?? speakerName;
-    const authoredAnswer = toScribe ? answerVisitorScribe(line, isWholeMapEavesdrop(sim.modelSettings.proximityRadiusTiles)) : undefined;
+    const authoredAnswer = toScribe ? sim.socialWalks!.whereabouts(line) ?? answerVisitorScribe(line, isWholeMapEavesdrop(sim.modelSettings.proximityRadiusTiles)) : undefined;
     const socialAnswer = toScribe && !authoredAnswer ? social.answer(line) ?? (brain === 'story' ? social.describe() : undefined) : undefined;
     const lane = (authoredAnswer || socialAnswer) && !selectedLane ? { id: 'story' as const } : selectedLane;
     if (!lane) {
@@ -696,12 +725,9 @@ export default function VisitorApp() {
       <div className="z-cloth">
         <header className="z-header">
           {entered ? (
-            <button type="button" className="z-spectate" aria-label={spectating ? 'Show conversation' : 'Spectate'} aria-pressed={spectating} title={spectating ? 'Show conversation' : 'Spectate'} onClick={() => {
-              if (!spectating) { dictation?.cancel(); setMicNote(''); inputRef.current?.blur(); }
-              setSpectating(!spectating);
-            }}>
-              {spectating ? <Minimize2 aria-hidden="true" /> : <><Maximize2 aria-hidden="true" /><span aria-hidden="true">✣</span></>}
-            </button>
+              <button className="z-play" type="button" aria-label={paused ? 'Resume village' : 'Pause village'} title={paused ? 'Resume village' : 'Pause village'} onClick={() => setPaused(!paused)}>
+                {paused ? <Play /> : <Pause />}
+              </button>
           ) : <span className="z-mark" aria-hidden="true">✣</span>}
           <h1 className="sr-only">Zmaiovo: A village in drought</h1>
           {entered ? <div className="z-story-tools" role="group" aria-label="Story controls">
@@ -709,7 +735,6 @@ export default function VisitorApp() {
               onClick={composerVisible ? closeComposer : openComposer}><span className="z-control-glyph" aria-hidden="true"><MessageCircle /></span></button>
             <button type="button" aria-label="Loom" title={loomVisible ? 'Hide Loom' : 'Show Loom'} aria-controls="z-loom" aria-expanded={loomVisible} onClick={() => {
               setLoomOpen(!loomVisible);
-              setSpectating(false);
             }}><span className="z-control-glyph z-loom-glyph" aria-hidden="true">✣</span></button>
           </div> : <div />}
           <div className="z-tools">
@@ -732,7 +757,7 @@ export default function VisitorApp() {
             <VillageView key={visitNumber} sim={sim} villagers={cast} settings={settings} aestheticSettings={AESTHETIC}
               sidebarOpen={false} visitorView casting={casting} visitorSpeakerId={speakerId} onVisitorSpeakerChange={setSpeakerId}
               onUpdateSettings={updateSettings} onOpenMonitor={() => undefined} />
-            {historyOpen && entered && <SocialHistory key={visitNumber} heads={loomHeads} village={social} rate={rate} setRate={setSpeed} busy={performing}
+            {historyOpen && entered && <SocialHistory key={`history-${visitNumber}`} heads={loomHeads} village={social} rate={rate} setRate={setSpeed} busy={performing}
               paused={paused} togglePause={() => setPaused(value => !value)}
               brain={villageLane ? BRAIN_LABELS[villageLane.id] : 'Story Sim'} close={() => setHistoryOpen(false)} />}
             {!entered ? (
@@ -783,10 +808,6 @@ export default function VisitorApp() {
                 <div aria-hidden="true" style={{ height: composerCover }} />
               </section>
             {loomVisible ? <div className="z-dock" ref={dock}>
-              <button type="button" aria-label={paused ? 'Resume village' : 'Pause village'} title={paused ? 'Resume village' : 'Pause village'} onClick={() => setPaused(!paused)}>
-                {paused ? <Play /> : <Pause />}
-              </button>
-              {paused && <button type="button" aria-label="Step village" disabled={performing} onClick={() => void advance()}><StepForward /> {turn}</button>}
               <button type="button" className="z-dock-talk" aria-controls="z-composer" aria-expanded={composerVisible} disabled={composerVisible} onClick={openComposer}>
                 <MessageCircle aria-hidden="true" /> {waiting ? 'Waiting for a reply…' : `Talk to ${speakerName}`}
               </button>
@@ -805,7 +826,6 @@ export default function VisitorApp() {
                   </select>
                   <ChevronDown aria-hidden="true" />
                 </div>
-                <button type="button" className="z-minimize" aria-label="Minimize chat" onClick={closeComposer}><Minus aria-hidden="true" /></button>
               </div>
               {isPerson(speakerId) && <SocialActions key={speakerId} target={speakerId} village={social} disabled={performing || waiting || micActive}
                 onMove={move => void advance(move)} />}
@@ -956,6 +976,10 @@ export default function VisitorApp() {
                 setMusicOn(event.target.checked);
                 villageMusic.setEnabled(sound && event.target.checked, { remember: false });
               }} /><span className="z-check-stitch" aria-hidden="true"><Check /></span>
+            </span></label>
+            <label className="z-setting"><span>Villager thread trails</span><span className="z-setting-check">
+              <input type="checkbox" checked={trails} onChange={event => setTrails(event.target.checked)} />
+              <span className="z-check-stitch" aria-hidden="true"><Check /></span>
             </span></label>
             <label className="z-setting"><span>Larger story text</span><span className="z-setting-check">
               <input type="checkbox" checked={largeText} onChange={(event) => setLargeText(event.target.checked)} />
