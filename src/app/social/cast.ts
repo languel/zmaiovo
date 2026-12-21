@@ -10,7 +10,7 @@ export const CAST: Record<Person, {
   hears: Partial<Record<Mode, number>>; trust: Partial<Record<Person, number>>;
 }> = {
   lamia: {
-    name: 'Lamia', motive: 'Keep the well and its terms under her care.',
+    name: 'Lamia', motive: 'Demand tribute for keeping the Halla away. Insist that only you can bless the river.',
     history: 'She has left a trickle and demanded a sacrifice. She claims to have held back storms and to be able to bless the river.',
     voice: 'Measured, intimate; speaks as if she remembers more winters than the village does.',
     opening: { ration: .34, trial: -.82 }, modes: { omen: 1.3, bargain: 1.2, rumor: .55, fable: .8 },
@@ -24,17 +24,17 @@ export const CAST: Record<Person, {
     hears: { fable: 1.35, omen: 1.2, hope: .65 }, trust: { lamia: .32, tsveta: 1, 'baba-rada': .9 },
   },
   'baba-rada': {
-    name: 'Baba Rada', motive: 'Be heard before the village mistakes haste for courage.',
+    name: 'Baba Rada', motive: 'Warn the next person you meet about a fresh bad omen. Keep count at the well.',
     history: 'Blind, she reads sounds and changes in familiar routines as signs; her observations and her interpretations can part company.',
     voice: 'Spare and concrete. Names the thing she noticed before saying what it might mean.',
     opening: { ration: .56, trial: -.25 }, modes: { omen: 1.4, fable: .95, rumor: .85 },
     hears: { omen: 1.3, rumor: 1.12, reason: .8 }, trust: { tsveta: 1, 'samodiva-raina': .87 },
   },
   'samodiva-raina': {
-    name: 'Samodiva Raina', motive: 'Have the river heard, not treated as a ditch or an enemy.',
+    name: 'Samodiva Raina', motive: 'Persuade the households to catch morning dew and rain in jars instead of diverting the river.',
     history: 'She claims she can speak to the water spirit. No one else can verify what she heard.',
     voice: 'Oracular about the river, plain about what she actually saw.',
-    opening: { ration: .05, trial: .18 }, modes: { hope: 1.25, rumor: 1.05, fable: 1.1 },
+    opening: { ration: .05, trial: -.18 }, modes: { hope: 1.25, rumor: 1.05, fable: 1.1 },
     hears: { hope: 1.3, fable: 1.2, bargain: .9 }, trust: { 'baba-rada': .91, lamia: .62 },
   },
   tsveta: {
@@ -45,19 +45,19 @@ export const CAST: Record<Person, {
     hears: { reason: 1.25, bargain: 1.38, hope: 1.05, rumor: .68 }, trust: { stoyan: .81, 'baba-rada': .98 },
   },
   stoyan: {
-    name: 'Stoyan', motive: 'Find a route from the river so the village need not depend on the well.',
-    history: 'Craftsman and miller in this pass; knows how to make the wheel turn, not whether the water is fit to drink.',
+    name: 'Stoyan', motive: 'Win a gardener’s support for a canal from the mill so the village can stop paying tribute.',
+    history: 'Miller who can lay out a ditch, knows how to make the wheel turn, not whether the water is fit to drink.',
     voice: 'Practical, sometimes overeager; sketches with the things at hand.',
     opening: { ration: -.38, trial: .77 }, modes: { reason: 1.4, hope: 1.15, bargain: 1.2 },
     hears: { reason: 1.3, bargain: 1.22, omen: .6 }, trust: { tsveta: 1, lamia: .55, 'kuker-marin': .7 },
   },
 };
 
-export type Claim = 'river-danger' | 'river-speaks' | 'three-pulls' | 'narrow-bed';
+export type Claim = 'river-danger' | 'river-speaks' | 'old-rite' | 'narrow-bed';
 export const CLAIMS: Record<Claim, { source: Person; title: string; account: string }> = {
   'river-danger': { source: 'lamia', title: 'Lamia’s warning', account: 'Lamia says the river is dangerous unless she blesses it.' },
   'river-speaks': { source: 'samodiva-raina', title: 'Raina’s account', account: 'Raina says she heard the water spirit, and that it did not offer the river without terms.' },
-  'three-pulls': { source: 'kuker-marin', title: 'The fable of the cart', account: 'The eagle, crab and pike all pull and the cart stays where it is.' },
+  'old-rite': { source: 'kuker-marin', title: 'Marin’s memory', account: 'Marin says they rang the bells at the river long before Lamia came.' },
   'narrow-bed': { source: 'tsveta', title: 'Tsveta’s condition', account: 'Tsveta would consider testing one garden bed, not risking the whole garden.' },
 };
 
@@ -76,7 +76,7 @@ export const needs: Record<Person, string> = {
   lamia: 'Count the trickle, if you wish. Who will answer for the last jar?',
   'baba-rada': 'Let me hear each jar strike the stone. I can keep the count myself.',
   'kuker-marin': 'Before she came, we took the bells to the river. I want that path open again.',
-  'samodiva-raina': 'Leave the reeds where they are. I can hear the water through them.',
+  'samodiva-raina': 'Put a jar under every eave. I’ll show you how to wring the dew from a sheet.',
   tsveta: 'One bed, not the whole garden. If he means that, I’ll listen.',
   stoyan: 'A bed whose keeper says yes. I can bring the water, but I can’t lend someone else’s soil.',
 };

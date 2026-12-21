@@ -11,9 +11,9 @@ The village starts in equilibrium. Everyone has a reason to wait. A promise can 
 | Lamia | Keeps the well and leaves a trickle. The sacrifice remains undefined. | She listens to Baba Rada more readily than Marin. She can allow a tally. |
 | Kuker Marin | Wants the old rites back. Resists both Lamia and the miller. | He trusts Tsveta and listens for familiar fables and signs. |
 | Baba Rada | Reads the village by ear. She can hear a jar return. | She trusts Tsveta. She or Tsveta can keep the count. |
-| Samodiva Raina | Speaks for the water spirit. The river may have terms of its own. | She listens to Baba Rada. Her account carries different weight with Marin. |
+| Samodiva Raina | Wants every household to catch rain and collect dew. Claims to speak for the water spirit. | She listens to Baba Rada. Her account carries different weight with Marin. |
 | Tsveta | Needs water for dye and beans. Controls access to the garden. | A limited offer from Stoyan can win her consent. Following through earns trust. |
-| Stoyan | Operates the mill. Wants an alternative to the well. | He trusts Tsveta. Hearing her limit lets him offer one jar. |
+| Stoyan | Wants to cut a canal from the mill and end the tribute. | He trusts Tsveta. Hearing her limit lets him offer one jar. |
 
 The cast picker assigns performers to these roles. Changing a performer preserves the role’s history and promises.
 
@@ -31,13 +31,21 @@ Lamia and either tally keeper can agree to share the trickle. A notched stick ap
 
 Stoyan can promise one bed once he hears Tsveta’s terms. Both must commit. Four turns after watering, the earth holds water and Tsveta ties a red thread. At eighteen turns she compares the beans. When the bed dries, the thread stays and consent must be renewed.
 
-## Rehearsal
+## Scene structure
 
-1. Open the default visit with seed 27. Enter quietly and pause before the first turn.
-2. Open Chat, choose Tsveta and ask what she needs. Choose Stoyan and share her condition.
-3. Step to turn 18 or resume. Watch for the offer, two promises and the red thread on the garden fence.
-4. Reset and watch the same opening without intervening. By turn 18 the garden is still closed.
+The first six speeches are authored. Each changes the listener’s stance using the same persuasion rules as an autonomous turn. Stoyan’s case for a canal makes Tsveta more open to a trial. Her question about feeding her family makes him hesitate. Their scores are distinct from their public promises.
 
-The visitor app runs the seeded rules locally. Use the conversation actions to affect the simulation. Free-form chat is still available. The default story brain recognizes a direct question such as “What do you need?” but arbitrary conversation does not create binding agreements.
+The full jar brings the argument to a decision. Tsveta asks the Traveler to intervene. An earlier introduction between her and Stoyan can bypass this scene. Otherwise the Traveler has twenty seconds during automatic play. Silence leaves the next move to the village.
 
-See [roles and claims](../src/app/social/cast.ts), [turn rules](../src/app/social/simulation.ts) and [paired runs](../src/app/social/simulation.test.ts).
+After the opening, the engine favors a reply from the listener on the same topic. An offer and its commitments take priority, and a first watering gets time to show its result. Autonomous appeals and relays cannot reuse a spoken line for 48 turns. Renewing a lapsed agreement requires a fresh argument. In automatic playback, quiet turns pass quickly.
+
+## Rehearsal and Psychohistory
+
+1. Enter quietly with the default seed 27. Pause and step to turn seven, or wait for Tsveta’s question.
+2. Choose **Hear the miller** and follow the offer and two commitments. At turn 15 look for the red thread. Ask the Scribe what to do with the well water, then ask what happens next.
+3. Reset, choose **Ask Rada to count** and ask the same questions. The Scribe knows that the tally is already in place.
+4. Open the network icon beside Cast on the local preview, or enter with `?debug=history`. Click a portrait to see whom that villager trusts. Select a phase or scrub through the last 240 turns to compare objectives, claims, belief changes, witnesses and pledges. Inspection leaves the simulation running. Pause to hold the current turn.
+
+The village runs locally with authored lines and seeded choices. A selected language model voices its own text in direct conversations. It receives the speaker’s current objective and local knowledge. Water advice and its immediate follow-up come directly from the simulation in every brain mode. Ordinary generated dialogue cannot create a binding agreement. Use the intervention controls for that.
+
+See [roles and claims](../src/app/social/cast.ts), [the opening](../src/app/social/scene.ts), [turn rules](../src/app/social/simulation.ts) and [paired runs](../src/app/social/simulation.test.ts).

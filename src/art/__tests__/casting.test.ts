@@ -13,7 +13,7 @@ describe('village casting', () => {
     expect(mix.lamia.name).toBe('Zora');
     expect(mix['human-visitor'].name).toBe('Dobrina');
     expect(mix.tsveta.name).toBe('Malina');
-    expect(mix.stoyan.name).toBe('Stoyan Yunak');
+    expect(mix.stoyan.name).toBe('Stoyan');
   });
 
   it('round trips every named performer in every role without losing the story or duplicating actors', () => {

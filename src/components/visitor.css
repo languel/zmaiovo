@@ -210,3 +210,17 @@ html:has(.zmaiovo), body:has(.zmaiovo), #root:has(> .zmaiovo) { overflow: hidden
 .z-social :disabled { opacity: .55; }
 .z-dock button[aria-label] { justify-content: center; min-width: 40px; }
 .z-dock .z-dock-talk { margin-right: auto; }
+
+.z-choice { display: flex; gap: .35rem; flex-wrap: wrap; margin-top: .8rem; }
+.z-choice button, .z-history button { color: var(--z-red); border: 1px dashed var(--z-seam); padding: .4rem .6rem; min-height: 36px; }
+.z-history { position: absolute; inset: 0; z-index: 4; background: var(--z-weave), var(--z-linen); padding: .9rem; overflow: auto; font-size: .92rem; line-height: 1.32; }
+.z-history > * { max-width: 40rem; margin: 0 auto .5rem; }
+.z-history :is(header, nav, label, .z-belief) { display: flex; align-items: center; gap: .5rem; justify-content: space-between; }
+.z-history nav { justify-content: start; flex-wrap: wrap; }
+.z-history h2, .z-history h3 { color: var(--z-red); font-weight: bold; font-size: 1.2rem; }
+.z-history [aria-pressed=true] { background: var(--z-red); color: white; }
+.z-history input { flex: 1; min-width: 4rem; }
+.z-history svg { width: 100%; max-width: 29rem; display: block; }
+.z-history g { cursor: pointer; fill: var(--z-paper); }
+.z-history text { fill: var(--z-ink); font: bold 13px Georgia, serif; paint-order: stroke; stroke: var(--z-linen); stroke-width: 4px; }
+.z-belief { border-block-start: 1px dashed var(--z-seam); padding-top: .4rem; flex-wrap: wrap; }

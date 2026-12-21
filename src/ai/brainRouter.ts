@@ -462,6 +462,7 @@ class BrainRouter {
   }
 
   async generateVillagerReply(params: {
+    social?: { context: string; replies: string[] };
     villager: VillagerConfig;
     runtime: VillagerRuntime;
     partnerName: string;
@@ -519,7 +520,8 @@ class BrainRouter {
           ? `Counter, question, or complicate what ${partnerName} just said—reveal a subtle detail, doubt, wager, or local rumor.`
           : `Steer the moment toward a decision: make a pact, warn ${partnerName}, change the subject sharply, or commit to what you'll do next.`;
 
-    const systemPrompt = greetings
+    const socialReply = () => params.social?.replies.find(line => !isTextTooSimilar(line, avoidLines, .5)) ?? params.social?.replies[0];
+    const systemPrompt = params.social ? `You are ${villager.name}. ${villager.identity} ${params.social.context} Answer in one short sentence in your own voice.` : greetings
       ? [
           `You are ${villager.name} in the ${describeSetting(world)}, on an ordinary moment before anything has happened.`,
           `Who you are (keep implicit—NEVER recite your job title or copy this bio): ${villager.identity}`,
@@ -558,7 +560,7 @@ class BrainRouter {
       const compact = [
         { role: 'system' as const, content: [
           `You are ${villager.name}, speaking to a traveler in ${placeName(world)}.`,
-          world.premise?.slice(0, 240),
+          params.social?.context ?? world.premise?.slice(0, 240),
           villager.identity.replace(/#([A-Za-z]+)/g, '$1').slice(0, 240),
           'Answer the traveler directly in one short sentence in your own voice. Only speak dialogue.',
         ].filter(Boolean).join(' ') },
@@ -647,7 +649,7 @@ class BrainRouter {
             const repeated = isTextTooSimilar(rawCleanText, avoidLines, 0.58);
             const source = repeated ? 'story-sim' as const : 'lfm3-omni' as const;
             const cleanText = repeated
-              ? synthesizeStorySimReply(villager, partnerName, history, avoidLines, world, greetings)
+              ? socialReply() ?? synthesizeStorySimReply(villager, partnerName, history, avoidLines, world, greetings)
               : rawCleanText;
 
             this.lastMetrics.lastOmniLatencyMs = res.durationMs;
@@ -796,7 +798,7 @@ class BrainRouter {
         if (retry && !isTextTooSimilar(retry.text, avoidLines, 0.58)) {
           routed = retry;
         } else {
-          const fresh = synthesizeStorySimReply(villager, partnerName, history, avoidLines, world, greetings);
+          const fresh = socialReply() ?? synthesizeStorySimReply(villager, partnerName, history, avoidLines, world, greetings);
           runtime.recentUtterances = pushRing(runtime.recentUtterances, fresh);
           return { ...routed, source: 'story-sim', text: fresh };
         }
@@ -808,7 +810,7 @@ class BrainRouter {
     // Story-Sim deterministic persona fallback (instant, zero VRAM)
     const started = performance.now();
     await this.delay(180);
-    const reply = synthesizeStorySimReply(villager, partnerName, history, avoidLines, world, greetings);
+    const reply = socialReply() ?? synthesizeStorySimReply(villager, partnerName, history, avoidLines, world, greetings);
     runtime.recentUtterances = pushRing(runtime.recentUtterances, reply);
     const durationMs = Math.round(performance.now() - started);
     this.log({
@@ -1042,6 +1044,7 @@ class BrainRouter {
    * Direct response when the user addresses @Scribe / @Narrator.
    */
   async generateNarratorReply(params: {
+    social?: string;
     prompt: string;
     sceneContext: string;
     history: ChatMessage[];
@@ -1082,7 +1085,10 @@ class BrainRouter {
       { role: 'user', content: params.prompt },
     ];
 
-    const compact = params.settings.compactVisitorPrompt
+    const compact = params.social ? [
+      { role: 'system' as const, content: 'You are the Scribe. Answer in one short sentence using only this village record. No new events, rituals or predictions. Say when something is unknown. ' + params.social },
+      { role: 'user' as const, content: params.prompt },
+    ] : params.settings.compactVisitorPrompt
       ? [
         { role: 'system' as const, content: [
           `You are ${narratorName} speaking to a traveler in ${placeName(params.world ?? GENERIC_WORLD_CONTEXT)}.`,
@@ -1098,13 +1104,20 @@ class BrainRouter {
 
     try {
       const routed = await this.runTextBrain(compact, params.settings, {
-        maxTokens: 125,
-        temperature: params.settings.compactVisitorPrompt ? .35 : .78,
-        onChunk: params.onChunk,
+        maxTokens: params.social ? 58 : 125,
+        temperature: params.social || params.settings.compactVisitorPrompt ? .35 : .78,
+        onChunk: params.social ? undefined : params.onChunk,
         logLabel: `DM (${narratorName})`,
         sanitizeName: narratorName,
         allowOmniFallback: true,
       });
+      if (routed && params.social) {
+        const sentence = routed.text.match(/^[^.!?]+[.!?]/)?.[0]?.trim();
+        const previous = params.history.filter(m => m.scribeReply).slice(-3).map(m => m.text);
+        if (!sentence || sentence.split(/\s+/).length > 38 || /\b(\w+(?:\s+\w+){3})\b.*\b\1\b/i.test(sentence) || isTextTooSimilar(sentence, previous, .72))
+          return { ...routed, source: 'story-sim', text: params.sceneContext };
+        return { ...routed, text: sentence };
+      }
       if (routed) return routed;
     } catch (err) {
       if (params.settings.inferenceMode === 'strict-webgpu' || params.settings.inferenceMode === 'local-api') {

@@ -5,6 +5,47 @@ import { SocialVillage } from './simulation';
 const step = (story: SocialVillage, n: number) => { for (let i = 0; i < n; i++) story.step(); };
 
 describe('Zmaiovo social village', () => {
+  it('lets the same dilemma turn on the Traveler’s advice', () => {
+    for (const proposal of ['trial', 'ration'] as const) {
+      const v = new SocialVillage(27);
+      step(v, 7);
+      expect(v.waitingForTraveler).toBe(true);
+      expect(v.trace[7].phase).toBe('The last drop');
+      expect(v.trace[2].people[5].stance.trial).toBeLessThan(v.trace[1].people[5].stance.trial);
+      expect(v.talk({ type: 'intervene', proposal })).toBe(true);
+      expect(v.talk({ type: 'intervene', proposal })).toBe(false);
+      step(v, 7);
+      expect(v.publicPlans[proposal].enacted).toBe(true);
+      expect(v.markedBed).toBe(proposal === 'trial');
+      expect(v.tally).toBe(proposal === 'ration');
+      expect(v.trace[7].plans[proposal].enacted).toBe(false);
+      if (proposal === 'trial') {
+        expect(v.trace[9].plans.trial.names).toEqual([]);
+        expect(v.trace[11].plans.trial.enacted).toBe(true);
+      }
+    }
+  });
+
+  it('keeps the Scribe’s advice distinct from a pledge and from the outcome', () => {
+    const v = new SocialVillage(27);
+    v.talk({ type: 'appeal', target: 'tsveta', mode: 'bargain', proposal: 'ration' });
+    expect(v.takeCandidate('tsveta', 1, 'commit-ration')).toBe(true);
+    expect(v.answer('What should we do with the water left in the well?')).toContain('Tsveta has offered');
+    expect(v.answer('and what happens then?')).toMatch(/^If Lamia agrees/);
+    expect(v.turn).toBe(2);
+    expect(v.tally).toBe(false);
+    expect(v.briefing()).toContain('Tsveta');
+  });
+
+  it('does not recycle spoken lines by changing listeners', () => {
+    for (let seed = 1; seed <= 30; seed++) {
+      const v = new SocialVillage(seed);
+      step(v, 36);
+      const spoken = v.lines.filter(l => l.from).map(l => l.text);
+      expect(new Set(spoken).size, 'seed ' + seed).toBe(spoken.length);
+    }
+  });
+
   it('starts with a trickle and no commitments', () => {
     const story = new SocialVillage(27);
     expect(story.outcome).toBe('impasse');
@@ -63,6 +104,7 @@ describe('Zmaiovo social village', () => {
     step(story, 32);
     expect(story.publicPlans.trial).toEqual({ enacted: false, names: [] });
     expect(story.markedBed).toBe(true);
+    expect(story.viewFor('stoyan').candidates.some(c => c.id === 'offer-one-bed')).toBe(false);
     expect(story.viewFor('tsveta').trust.stoyan).toBeGreaterThan(trust);
   });
 

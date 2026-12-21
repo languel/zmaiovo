@@ -10,7 +10,7 @@ const names: Record<Role, string[]> = {
   lamia: ['Zora', 'Vesna', 'Luna', 'Lamia', 'Iskra', 'Ruzha', 'Vela'],
   'baba-rada': ['Baba Yana', 'Baba Dena', 'Baba Mila', 'Baba Rada'],
   'kuker-marin': ['Kuker Petar', 'Kuker Boril', 'Kuker Vasil', 'Kuker Marin'],
-  stoyan: ['Ognyan', 'Todor', 'Zlatan', 'Stoyan Yunak'],
+  stoyan: ['Ognyan', 'Todor', 'Zlatan', 'Stoyan'],
   'samodiva-raina': ['Slava', 'Lilia', 'Kalina', 'Samodiva Raina'],
   tsveta: ['Elena', 'Malina', 'Nevena', 'Tsveta Vezachka'],
   'human-visitor': ['Asen', 'Boyan', 'Ivo', 'Nikola', 'Dara', 'Rosa', 'Dimitar', 'Dobrina'],
@@ -46,7 +46,7 @@ export function readCasting(params: URLSearchParams): Casting {
   for (const { id } of wardrobe) {
     const value = params.get(id);
     if (!value) continue;
-    const actor = performers.find(p => p.key === value || (p.design === id && String(p.variant) === value));
+    const actor = performers.find(p => p.key === (value === 'stoyan-yunak' ? 'stoyan' : value) || (p.design === id && String(p.variant) === value));
     if (actor) cast = assign(cast, id, actor);
   }
   return cast;

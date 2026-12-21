@@ -1,4 +1,5 @@
-import { Pause, Play, StepForward } from 'lucide-react';
+import { SocialHistory } from './SocialHistory';
+import { Network, Pause, Play, StepForward } from 'lucide-react';
 import { SocialVillage, type TravelerMove } from '../app/social/simulation';
 import { CAST, isPerson } from '../app/social/cast';
 import { SocialActions } from './SocialActions';
@@ -55,7 +56,7 @@ function newVisit() {
   const pack = findWorldPack(DEFAULT_WORLD_PACK_ID)!.build();
   const social = new SocialVillage(Number(new URLSearchParams(location.search).get('seed')) || 27);
   const cast = (pack.cast ?? []).map(person => isPerson(person.id) ? {
-    ...person, role: person.id === 'stoyan' ? 'Miller and craftsman' : person.role,
+    ...person, ...(person.id === 'stoyan' ? { name: 'Stoyan', role: 'Miller' } : {}),
     identity: CAST[person.id].history, plan: CAST[person.id].motive, voiceStyle: CAST[person.id].voice,
   } : person);
   pack.context.premise = VISITOR_PROLOGUE;
@@ -78,6 +79,7 @@ function newVisit() {
 
 export default function VisitorApp() {
   const [{ sim, cast, social, settings: initial }, setVisit] = useState(newVisit);
+  const [historyOpen, setHistoryOpen] = useState(() => new URLSearchParams(location.search).get('debug') === 'history');
   const [paused, setPaused] = useState(false);
   const [turn, setTurn] = useState(0);
   const [visitNumber, setVisitNumber] = useState(0);
@@ -415,6 +417,7 @@ export default function VisitorApp() {
 
   function setPlayback(on: boolean, welcome = false, visit = sim) {
     const epoch = ++audioChoiceEpoch.current;
+    welcomePending.current = false;
     audioHandoff.playback(on);
     setSound(on);
     updateSettings({ enableOmniTts: on && phononEngine.isReady() }, visit);
@@ -430,6 +433,7 @@ export default function VisitorApp() {
     } catch {
       setNotice('Music is unavailable in this browser.');
     }
+    if (welcome && !welcomeSpoken.current) welcomePending.current = true;
     // Open the village immediately. Do not queue browser speech while the local voice loads.
     void phononEngine.load().then(async () => {
       if (audioChoiceEpoch.current !== epoch) return;
@@ -452,6 +456,7 @@ export default function VisitorApp() {
         }
       }
     }).catch(() => {
+      if (audioChoiceEpoch.current === epoch) welcomePending.current = false;
       // The voice status below offers a retry; the music and typed story still work.
       if (audioChoiceEpoch.current === epoch) updateSettings({ enableOmniTts: false }, visit);
     });
@@ -473,7 +478,11 @@ export default function VisitorApp() {
           setNotice('');
           if (move.type === 'ask' && move.text) setDraft('');
           if (composerVisible) { closeComposer(); setLoomOpen(true); }
-        } else social.step();
+        } else {
+          social.step();
+          // Automatic playback skips quiet time, manual stepping preserves every turn.
+          for (let i = 0; !paused && i < 36 && social.lines.length === before; i++) social.step();
+        }
         setTurn(social.turn);
         await sim.playSocialTurn(social.lines.slice(before), !!move);
       });
@@ -485,12 +494,15 @@ export default function VisitorApp() {
   }
 
   useEffect(() => {
-    if (!entered || paused || composerVisible || waiting || micActive) return;
+    if (!entered || paused || composerVisible || waiting || micActive || performing) return;
+    // Give each line a reading beat after speech, and the Traveler time to answer.
+    const words = social.lines.at(-1)?.text.split(/\s+/).length ?? 0;
+    const delay = social.waitingForTraveler ? 20000 : !turn || sim.modelSettings.enableOmniTts ? 1250 : Math.min(7500, Math.max(3100, words * 245));
     const timer = window.setInterval(() => {
       if (!document.hidden && !document.querySelector('dialog[open]') && !welcomePending.current) void advance();
-    }, 4500);
+    }, delay);
     return () => window.clearInterval(timer);
-  }, [sim, entered, paused, composerVisible, waiting, micActive]);
+  }, [sim, entered, paused, composerVisible, waiting, micActive, turn, performing, sound]);
 
   function enter(on: boolean) {
     setEntered(true);
@@ -588,8 +600,8 @@ export default function VisitorApp() {
     const toEveryone = targetId === EVERYONE_ID;
     const targetName = names.get(targetId) ?? speakerName;
     const authoredAnswer = toScribe ? answerVisitorScribe(line, isWholeMapEavesdrop(sim.modelSettings.proximityRadiusTiles)) : undefined;
-    const socialAnswer = toScribe && brain === 'story' ? social.describe() : undefined;
-    const lane = authoredAnswer ? { id: 'story' as const } : selectedLane;
+    const socialAnswer = toScribe && !authoredAnswer ? social.answer(line) ?? (brain === 'story' ? social.describe() : undefined) : undefined;
+    const lane = authoredAnswer || socialAnswer ? { id: 'story' as const } : selectedLane;
     if (!lane) {
       setDraft(originalDraft);
       setNotice('Set up the story brain in Settings. Draft kept.');
@@ -679,6 +691,8 @@ export default function VisitorApp() {
             }}><span className="z-control-glyph z-loom-glyph" aria-hidden="true">✣</span></button>
           </div> : <div />}
           <div className="z-tools">
+            {entered && (import.meta.env.DEV || new URLSearchParams(location.search).has('debug')) &&
+              <button type="button" aria-label="Psychohistory" title="Psychohistory" aria-pressed={historyOpen} onClick={() => setHistoryOpen(!historyOpen)}><Network /></button>}
             <CastPicker cast={casting} onChange={setCasting} onOpen={() => dictation?.cancel()} />
             <button type="button" className="z-audio" aria-label={sound ? 'Turn sound off' : 'Turn sound on'} aria-pressed={sound} onClick={() => entered ? setPlayback(!sound, !welcomeSpoken.current) : enter(true)}>
               {sound ? <Volume2 aria-hidden="true" /> : <VolumeX aria-hidden="true" />}
@@ -696,6 +710,7 @@ export default function VisitorApp() {
             <VillageView key={visitNumber} sim={sim} villagers={cast} settings={settings} aestheticSettings={AESTHETIC}
               sidebarOpen={false} visitorView casting={casting} visitorSpeakerId={speakerId} onVisitorSpeakerChange={setSpeakerId}
               onUpdateSettings={updateSettings} onOpenMonitor={() => undefined} />
+            {historyOpen && entered && <SocialHistory key={visitNumber} heads={loomHeads} village={social} close={() => setHistoryOpen(false)} />}
             {!entered ? (
               <div className="z-entry">
                 <div className="z-entry-paper">
@@ -735,6 +750,10 @@ export default function VisitorApp() {
                   ))}
                 </ol>
               ) : <p className="z-empty">The story begins when you enter the village.</p>}
+                {social.waitingForTraveler && !composerVisible && <div className="z-choice">
+                  <button disabled={performing || waiting} onClick={() => void advance({ type: 'intervene', proposal: 'ration' })}>Ask Rada to count</button>
+                  <button disabled={performing || waiting} onClick={() => void advance({ type: 'intervene', proposal: 'trial' })}>Hear the miller</button>
+                </div>}
                 <div aria-hidden="true" style={{ height: composerCover }} />
               </section>
             {loomVisible ? <div className="z-dock" ref={dock}>

@@ -794,7 +794,7 @@ export class VillageSimulation {
   }
 
   // Social visits own their facts. Dialogue can describe water without releasing Lamia.
-  socialScene?: { readonly tally: boolean; readonly markedBed: boolean; describe(): string };
+  socialScene?: { readonly tally: boolean; readonly markedBed: boolean; describe(): string; briefing(): string; roleBrief(id: string): { context: string; replies: string[] } | undefined };
 
   async playSocialTurn(lines: readonly { from?: string; to?: string; text: string }[], direct: boolean) {
     if (!lines.length) return;
@@ -2940,6 +2940,7 @@ export class VillageSimulation {
 
     try {
       const res = await this.mind.generateVillagerReply({
+        social: this.socialScene?.roleBrief(speakerCfg.id),
         world: this.world,
         cast: this.castPronouns(),
         villager: speakerCfg,
@@ -3187,7 +3188,8 @@ export class VillageSimulation {
           world: this.world,
           cast: this.castPronouns(),
           prompt: userText,
-          sceneContext: this.buildSceneContext(),
+          social: this.socialScene?.briefing(),
+          sceneContext: this.socialScene?.describe() ?? this.buildSceneContext(),
           history: conv.messages.slice(0, -1),
           settings: replySettings ?? this.modelSettings,
           onChunk: (chunk) => {

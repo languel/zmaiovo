@@ -32,7 +32,7 @@ export const wardrobe = [
   },
   {
     id: 'stoyan',
-    name: 'Stoyan Yunak',
+    name: 'Stoyan',
     looks: ['Forge fire', 'Indigo waistcoat', 'Sun hammer'],
     refs: [3, 9, 10, 11],
     colors: [sapphire, scarlet, gold],
