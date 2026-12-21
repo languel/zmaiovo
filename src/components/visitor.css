@@ -67,7 +67,7 @@ html:has(.zmaiovo), body:has(.zmaiovo), #root:has(> .zmaiovo) { overflow: hidden
 .z-loom[hidden], .z-panel[hidden] { display: none; }
 .z-world[data-loom="false"] .z-panel { position: absolute; inset: 0 0 0 auto; width: max(18rem, 32vw); max-width: 100%; border: 0; pointer-events: none; }
 .z-world[data-loom="false"] .z-compose { pointer-events: auto; }
-.z-loom-head { margin-bottom: .75rem; color: var(--z-muted); }
+.z-loom-head { display: flex; align-items: center; gap: .5rem; margin-bottom: .75rem; color: var(--z-muted); }
 .z-loom h2 { color: var(--z-ink); font-size: 1.25rem; line-height: 1.1; font-weight: 700; }
 .z-loom-head p { font-size: .87rem; }
 .z-dock { min-width: 0; display: flex; min-height: 44px; justify-content: space-between; gap: .4rem; padding-inline: .6rem; border-top: 1px dashed var(--z-red); }
