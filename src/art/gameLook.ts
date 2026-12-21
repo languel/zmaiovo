@@ -809,6 +809,37 @@ export function paintRig(
     }
   }
 
+  // Breathing lifts the chest; the head and arms ride on it.
+  const chest = 1 + still * 0.022 * breath + talk * 0.01 * Math.sin(t * 6.5);
+  const neckRise = (chest - 1) * (neck[1] - waist[1]);
+  const back = rig.view === 'back';
+  const drawArms = () => {
+    // Side-on, the near arm swings against the near (right) leg. Head-on an arm swinging
+    // forward foreshortens, so it shortens a little and turns in rather than flapping out.
+    // Walking, the arms swing with the stride; standing, they hang and drift a little.
+    const swing = move * step * (side ? 0.55 : back ? 0.075 : 0.22);
+    const reachL = side ? 1 : 1 - move * Math.max(0, -step) * 0.14;
+    const reachR = side ? 1 : 1 - move * Math.max(0, step) * 0.14;
+    const drift = still * Math.sin(t * 1.1 + phase) * 0.035;
+    // Dancing, the raised arms take over and sway with the beat.
+    const raised = rig.danceArms && dance > 0.5 ? rig.danceArms : null;
+    const sway = raised ? Math.sin(beat) * 0.12 : 0;
+    // Talking, the speaking hand comes up and moves with the words, now and then both.
+    const gesture = raised ? 0 : talk * (-0.55 - 0.3 * Math.sin(t * 4.6 + phase));
+    const otherHand = raised ? 0 : talk * Math.max(0, Math.sin(t * 1.3 + phase * 2)) * (0.35 + 0.2 * Math.sin(t * 5.1));
+    ctx.save();
+    ctx.translate(0, neckRise);
+    aboutPivot(ctx, shoulderLeft, raised ? sway : -swing + drift + otherHand, 1, raised ? 1 : reachL);
+    drawPart(ctx, raised ? raised.left : rig.parts.armLeft, density);
+    ctx.restore();
+
+    ctx.save();
+    ctx.translate(0, neckRise);
+    aboutPivot(ctx, shoulderRight, raised ? sway : swing - drift + gesture, 1, raised ? 1 : reachR);
+    drawPart(ctx, raised ? raised.right : rig.parts.armRight, density);
+    ctx.restore();
+  };
+  if (back) drawArms();
   ctx.save();
   // The skirt swings late; head-on it sways against the weight shift rather than rotating.
   const skirtSwing = rig.kind === 'samodiva'
@@ -820,9 +851,6 @@ export function paintRig(
   drawPart(ctx, rig.parts.skirt, density);
   ctx.restore();
 
-  // Breathing lifts the chest; the head and arms ride on it.
-  const chest = 1 + still * 0.022 * breath + talk * 0.01 * Math.sin(t * 6.5);
-  const neckRise = (chest - 1) * (neck[1] - waist[1]);
   ctx.save();
   aboutPivot(ctx, waist, 0, 1, chest);
   drawPart(ctx, rig.parts.torso, density);
@@ -839,31 +867,7 @@ export function paintRig(
   drawPart(ctx, rig.parts.head, density);
   ctx.restore();
 
-  // Side-on, the near arm swings against the near (right) leg. Head-on an arm swinging
-  // forward foreshortens, so it shortens a little and turns in rather than flapping out.
-  // Walking, the arms swing with the stride; standing, they hang and drift a little.
-  const swing = move * step * (side ? 0.55 : 0.22);
-  const reachL = side ? 1 : 1 - move * Math.max(0, -step) * 0.14;
-  const reachR = side ? 1 : 1 - move * Math.max(0, step) * 0.14;
-  const drift = still * Math.sin(t * 1.1 + phase) * 0.035;
-  // Dancing, the raised arms take over and sway with the beat.
-  const raised = rig.danceArms && dance > 0.5 ? rig.danceArms : null;
-  const sway = raised ? Math.sin(beat) * 0.12 : 0;
-  // Talking, the speaking hand comes up and moves with the words, now and then both.
-  const gesture = raised ? 0 : talk * (-0.55 - 0.3 * Math.sin(t * 4.6 + phase));
-  const otherHand = raised ? 0 : talk * Math.max(0, Math.sin(t * 1.3 + phase * 2)) * (0.35 + 0.2 * Math.sin(t * 5.1));
-  ctx.save();
-  ctx.translate(0, neckRise);
-  aboutPivot(ctx, shoulderLeft, raised ? sway : -swing + drift + otherHand, 1, raised ? 1 : reachL);
-  drawPart(ctx, raised ? raised.left : rig.parts.armLeft, density);
-  ctx.restore();
-
-  ctx.save();
-  ctx.translate(0, neckRise);
-  aboutPivot(ctx, shoulderRight, raised ? sway : swing - drift + gesture, 1, raised ? 1 : reachR);
-  drawPart(ctx, raised ? raised.right : rig.parts.armRight, density);
-  ctx.restore();
-
+  if (!back) drawArms();
   ctx.restore();
 }
 

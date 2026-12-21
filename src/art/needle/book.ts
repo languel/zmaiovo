@@ -1,4 +1,5 @@
-import { balkanVariant, balkanLooks, isBalkan, lamiaLooks, visitorLooks } from './balkan';
+import { balkanVariant, balkanLooks, lamiaLooks, visitorLooks } from './balkan';
+import { assign, ensemble, performerFor, readCasting, writeCasting } from './casting';
 import { sampler } from './sampler';
 import type { FigureView } from '../figures';
 import { assembled, costume, wardrobe, type Character } from './costumes';
@@ -68,33 +69,33 @@ const book = el('collection'),
 const seed = el('seed') as HTMLInputElement;
 const ground = select('ground'),
   view = select('view');
-const chosen = new URLSearchParams(location.search);
+let chosen = readCasting(new URLSearchParams(location.search));
 const visit = el('visit') as HTMLAnchorElement;
-let collection = location.hash === '#needlework' ? needle : location.hash === '#balkan' ? balkan : cast;
+let collection = location.hash === '#needlework' ? needle
+  : location.hash === '#cast' || (!location.hash && new URLSearchParams(location.search).get('cast') === 'classic') ? cast : balkan;
 let current: Sample, work: Work;
 
 function outfit() {
   const url = new URL('./', location.href);
+  writeCasting(url.searchParams, chosen);
   for (const { id } of wardrobe) {
-    const choice = Number(chosen.get(id));
-    if (choice === 1 || choice === 2 || isBalkan(id, choice)) url.searchParams.set(id, String(choice));
+    const choice = chosen[id];
     for (const b of document.querySelectorAll<HTMLButtonElement>(`button[data-person="${id}"]`)) {
-      const wearing = Number(b.dataset.variant) === choice;
+      const wearing = choice.design === id && Number(b.dataset.variant) === choice.variant;
       b.ariaPressed = String(wearing);
       b.textContent = wearing ? '✓ Worn' : 'Wear';
     }
   }
-  if (collection === balkan) url.searchParams.set('cast', 'balkan');
   visit.href = url.href;
   history.replaceState(
     null,
     '',
-    location.pathname + url.search + (collection === needle ? '#needlework' : collection === balkan ? '#balkan' : ''),
+    location.pathname + url.search + (collection === needle ? '#needlework' : collection === balkan ? '#balkan' : '#cast'),
   );
 }
 function wear(sample: Sample) {
   if (!sample.person) return;
-  chosen.set(sample.person.id, String(sample.variant));
+  chosen = assign(chosen, sample.person.id, performerFor(sample.person.id, sample.variant!));
   outfit();
 }
 function sampleSeed() {
@@ -102,8 +103,8 @@ function sampleSeed() {
 }
 function preview() {
   const { person, width, height, refs, group, name } = current;
-  el('name').textContent = name;
-  el('detail').textContent = group + '   ·   Ref. ' + refs.join(', ');
+  el('name').textContent = person ? performerFor(person.id, current.variant!).name : name;
+  el('detail').textContent = (person ? name + ' · ' : '') + group + '   ·   Ref. ' + refs.join(', ');
   el('preview').dataset.ground = ground.value;
   work = current.make(sampleSeed(), view.value.toLowerCase() as FigureView);
   el('preview').replaceChildren(swatch(work, width, height, 4));
@@ -148,6 +149,8 @@ function render() {
         });
     }
     el('allBalkan').onclick = () => {
+      chosen = ensemble();
+      outfit();
       location.href = visit.href;
     };
     outfit();
@@ -171,7 +174,7 @@ function render() {
         '<button class="cloth" aria-label="Inspect ' +
         name +
         '"></button><figcaption class="caption"><button>' +
-        name +
+        (person ? performerFor(person.id, variant!).name + ' · ' : '') + name +
         '</button></figcaption>';
       const plate = fig.querySelector('button')!;
       plate.dataset.ground = sample.night ? 'Night' : 'Linen';

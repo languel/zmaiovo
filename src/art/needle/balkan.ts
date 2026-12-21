@@ -49,10 +49,13 @@ function wreath(p: Chart, side: boolean, main: string) {
 }
 
 // White shirts carry small bands of red and black at the openings.
-function sleeve(p: Chart, s: number, x: number, shape: 'full' | 'rolled' | 'veil', color: string, straight = x === 0) {
+function sleeve(p: Chart, s: number, x: number, shape: 'full' | 'rolled' | 'veil', color: string, pose: FigureView | 'raised') {
   for (let j = 0; j < 21; j++) {
     const y = 21 + j,
-      u = s * (straight ? x : x + round(Math.sin(j * 0.15) * 3) + (shape === 'veil' ? round(j * 0.48) : 0));
+      flare = shape === 'veil' ? round(j * 0.48) : 0,
+      bend = pose === 'back' ? round(j * 0.24) + flare : pose === 'front' ? round(Math.sin(j * 0.15) * 3) + flare : 0,
+      u = s * (x + bend);
+    const straight = pose === 'side' || pose === 'raised';
     const r =
       straight && j >= 17
         ? j === 20
@@ -101,7 +104,7 @@ export function danceSleeve(id: Id, variant: number, s: number, x: number) {
   }
   const veil = id === 'samodiva-raina';
   const trim = veil ? G : id === 'human-visitor' ? [R, G, V, R, B][variant - balkanVariant] : R;
-  sleeve(p, s, x, veil ? 'veil' : id === 'stoyan' ? 'rolled' : 'full', trim, true);
+  sleeve(p, s, x, veil ? 'veil' : id === 'stoyan' ? 'rolled' : 'full', trim, 'raised');
   return p.sew(3);
 }
 function face(p: Chart, view: FigureView, exp?: Expression, elder = false, spirit = false) {
@@ -269,7 +272,7 @@ function women(parts: Parts, id: Id, view: FigureView, exp?: Expression) {
   p.oval(side ? -2 : 0, 12, side ? 5 : 6, 8, elder ? S : K);
   for (const s of sides) {
     const arm = s === 1 ? parts.armRight : parts.armLeft;
-    if (!side || s === 1) sleeve(arm, s, side ? 0 : 9, spring ? 'veil' : 'full', spring ? G : R);
+    if (!side || s === 1) sleeve(arm, s, side ? 0 : 9, spring ? 'veil' : 'full', spring ? G : R, view);
     if (side && s === 1) continue;
     if (elder) {
       // A head kerchief tied under the chin and trailing over the shoulder.
@@ -293,8 +296,8 @@ function women(parts: Parts, id: Id, view: FigureView, exp?: Expression) {
   }
   womanFace(p, view, exp, elder);
   if (elder) {
-    p.oval(side ? -1 : 0, 7, 8, side ? 3 : 4, W);
-    p.rect(-6, 9, side ? 11 : 13, 1, S);
+    p.oval(side ? -1 : 0, back ? 7 : 5, 8, back ? 4 : 3, W);
+    p.rect(-6, back ? 9 : 8, side ? 11 : 13, 1, S);
     if (back) p.oval(0, 14, 7, 9, W);
     if (!side)
       for (let i = 0; i < 5; i++) {
@@ -342,7 +345,7 @@ function men(parts: Parts, id: Id, view: FigureView, exp?: Expression) {
   for (const s of sides) {
     if (side && s < 0) continue;
     const arm = s > 0 ? parts.armRight : parts.armLeft;
-    sleeve(arm, s, side ? 0 : 10, smith ? 'rolled' : 'full', R);
+    sleeve(arm, s, side ? 0 : 10, smith ? 'rolled' : 'full', R, view);
     if (!smith) {
       // Open wool cloak with split trailing panels.
       for (let y = 19; y < 55; y++) {
@@ -451,7 +454,7 @@ function kuker(parts: Parts, view: FigureView) {
     }
     if (!side || s > 0) {
       const arm = s > 0 ? parts.armRight : parts.armLeft;
-      kukerSleeve(arm, s, side ? 0 : 13, !side);
+      kukerSleeve(arm, s, side ? 0 : 13, view === 'front');
     }
     // Paired curved ram horns above a carved, elongated wooden mask.
     const w = side ? 12 : 17;
@@ -791,7 +794,7 @@ function visitor(parts: Parts, look: number, view: FigureView, exp?: Expression)
     }
   }
   h.cells.clear();
-  sleeve(h, 1, side ? 0 : 9, 'full', main);
+  sleeve(h, 1, side ? 0 : 9, 'full', main, view);
   p.cells.clear();
   p.oval(side ? -2 : 0, 12, side ? 5 : 7, 9, hood ? O : K);
   for (const s of sides) {

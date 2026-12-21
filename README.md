@@ -23,7 +23,9 @@ A separate [private OpenAI pilot](docs/OPENAI-LIVE-DEMO.md) uses GPT-Live 1.2 fo
 
 ### Pattern book
 
-Open [the cast](http://127.0.0.1:5184/catalog.html) and choose **Wear** under any number of characters, then **View village**. The URL keeps that combination. Click a figure to see its front, side and back against linen, dark cloth or the village. In [Needlework](http://127.0.0.1:5184/catalog.html#needlework), change the seed to vary a motif. Reference numbers follow the original scan order. All stitches are generated in code.
+The village opens with the Balkan cast. Open **Cast** in the header, pick a role and choose a performer. **All performers** lets any of the 35 figures play any role. Choosing someone already on the map trades their roles. Story decisions, voices and dialogue stay with the roles. **Copy cast link** saves the lineup in a URL, for example `?cast=balkan&human-visitor=dara&stoyan=ognyan`. Use `?cast=classic` for the original ensemble. Numeric wardrobe links still work.
+
+Open [the classic cast](http://127.0.0.1:5184/catalog.html#cast) and choose **Wear** under any number of characters, then **View village**. The URL keeps that combination. Click a figure to see its front, side and back against linen, dark cloth or the village. In [Needlework](http://127.0.0.1:5184/catalog.html#needlework), change the seed to vary a motif. Reference numbers follow the original scan order. All stitches are generated in code.
 
 PNG preserves thread relief on transparency. SVG gives each stitch its own path. JSON stores ordered `[x0, y0, x1, y1, hex, width]` strands measured from the centre of the swatch, with positive Y pointing down. The generators in `src/art/needle` supply both the pattern book and the animated cast.
 

@@ -403,7 +403,7 @@ function villager(parts: Parts, person: Character, v: number, view: FigureView, 
     if (!side || s === 1) {
       const u = side ? 0 : w;
       for (let j = 0; j < 20; j++) {
-        const a = s * (u + Math.round(3 * Math.sin(j * 0.15))),
+        const a = s * (u + Math.round(back ? j * 0.2 : 3 * Math.sin(j * 0.15))),
           y = 21 + j;
         const tone = j < 4 ? d : j === 5 || j === 14 ? Y : j > 12 ? c : j % 4 === 0 ? trim : wide ? dark : C;
         arm.rect(a - 2, y, 5, 1, dark);

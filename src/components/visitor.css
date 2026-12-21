@@ -42,8 +42,8 @@ html:has(.zmaiovo), body:has(.zmaiovo), #root:has(> .zmaiovo) { overflow: hidden
 .z-mark { justify-self: start; padding-inline: .25rem; color: var(--z-red); font-size: 1.45rem; line-height: 1; }
 .z-story-tools, .z-tools { display: flex; align-items: center; }
 .z-tools { justify-self: end; }
-.z-header button { min-height: 44px; padding: 0 .42rem; }
-.z-header :is(.z-story-tools, .z-tools) button { color: var(--z-red); width: 44px; display: grid; place-items: center; }
+.z-header > button, .z-header :is(.z-story-tools, .z-tools) > button { min-height: 44px; padding: 0 .42rem; }
+.z-header :is(.z-story-tools, .z-tools) > button { color: var(--z-red); width: 44px; display: grid; place-items: center; }
 .z-story-tools button[aria-expanded="true"] .z-control-glyph { background: #922e2419; outline: 1px solid #922e2459; }
 .z-control-glyph { display: grid; place-items: center; width: 1.9rem; height: 1.9rem; border-radius: 4px; }
 .z-control-glyph svg { width: 1.14rem; height: 1.14rem; }

@@ -8,6 +8,8 @@ import { omniEngine } from '../ai/omniEngine';
 import { setDip } from '../ai/mixer';
 import { phononEngine } from '../ai/phononEngine';
 import { setPhononRoster } from '../ai/phononVoiceRecipe';
+import { CastPicker } from './CastPicker';
+import { actorFor, initialCasting } from '../art/needle/casting';
 import { stitchedHead } from '../art/needle/rig';
 import { createBrowserSimulation } from '../app/browserSimulation';
 import { startMusicEar } from '../app/musicEar';
@@ -144,6 +146,7 @@ export default function VisitorApp() {
       id: brain, model: 'liquid-omni', baseUrl: HOSTED_OMNI, accessCode: hostedCode.current, omniVoice,
     } : undefined) :
     privateBrains.lane(brain);
+  const [casting, setCasting] = useState(initialCasting);
   const [speakerId, setSpeakerId] = useState(SCRIBE_ID);
   const [pendingSpeaker, setPendingSpeaker] = useState('');
   const [chronicle] = useState(() => new VisitorChronicle());
@@ -151,17 +154,20 @@ export default function VisitorApp() {
   const welcomeSpoken = useRef(false);
   const names = useMemo(() => new Map([
     [SCRIBE_ID, initial.narratorName], [EVERYONE_ID, 'Everyone'],
-    ...cast.map(({ id, name }) => [id, name] as const),
-  ]), [cast, initial.narratorName]);
+    ...cast.map(({ id, name }) => {
+      const actor = actorFor(casting, id);
+      return [id, actor && actor.name !== name ? actor.name + ' as ' + name : name] as const;
+    }),
+  ]), [cast, casting, initial.narratorName]);
   const loomHeads = useMemo(() => {
     const heads = new Map<string, string>();
     if (!entered) return heads;
     for (const { id } of [...cast, sim.player]) {
-      const head = stitchedHead(id);
+      const head = stitchedHead(id, casting);
       if (head) heads.set(id, head.toDataURL());
     }
     return heads;
-  }, [cast, entered, sim.player]);
+  }, [cast, entered, sim.player, casting]);
   const placeNamesByTag = useMemo(() => new Map(
     (sim.map.pointsOfInterest ?? []).map(({ tag, label }) => [tag.toLowerCase(), label]),
   ), [sim.map]);
@@ -617,6 +623,7 @@ export default function VisitorApp() {
             }}><span className="z-control-glyph z-loom-glyph" aria-hidden="true">✣</span></button>
           </div> : <div />}
           <div className="z-tools">
+            <CastPicker cast={casting} onChange={setCasting} onOpen={() => dictation?.cancel()} />
             <button type="button" className="z-audio" aria-label={sound ? 'Turn sound off' : 'Turn sound on'} aria-pressed={sound} onClick={() => entered ? setPlayback(!sound, !welcomeSpoken.current) : enter(true)}>
               {sound ? <Volume2 aria-hidden="true" /> : <VolumeX aria-hidden="true" />}
             </button>
@@ -631,7 +638,7 @@ export default function VisitorApp() {
         <main className="z-world" data-entered={entered} data-loom={loomVisible} aria-label="Zmaiovo village and story">
           <div className="z-map">
             <VillageView key={visitNumber} sim={sim} villagers={cast} settings={settings} aestheticSettings={AESTHETIC}
-              sidebarOpen={false} visitorView visitorSpeakerId={speakerId} onVisitorSpeakerChange={setSpeakerId}
+              sidebarOpen={false} visitorView casting={casting} visitorSpeakerId={speakerId} onVisitorSpeakerChange={setSpeakerId}
               onUpdateSettings={updateSettings} onOpenMonitor={() => undefined} />
             {!entered ? (
               <div className="z-entry">
@@ -664,7 +671,7 @@ export default function VisitorApp() {
                           : <UserRound size={16} />}
                       </span>
                       <div>
-                        <strong>{line.senderId === sim.player.id ? `You${line.addresseeId && names.has(line.addresseeId) ? ` → ${names.get(line.addresseeId)}` : ''}` : line.senderName}:</strong>
+                        <strong>{line.senderId === sim.player.id ? `You${line.addresseeId && names.has(line.addresseeId) ? ` → ${names.get(line.addresseeId)}` : ''}` : names.get(line.senderId) ?? line.senderName}:</strong>
                         {' '}<span className="z-utterance">{loomDialogueText(line, sim.player.id, placeNamesByTag)}</span>
                       </div>
                     </li>

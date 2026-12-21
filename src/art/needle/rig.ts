@@ -1,3 +1,4 @@
+import { actorFor, initialCasting } from './casting';
 import { danceSleeve, balkanVariant, isBalkan, type SnakeLock } from './balkan';
 import type { FigureRig } from '../gameLook';
 import type { Expression, FigureView } from '../figures';
@@ -5,28 +6,30 @@ import { assembled, costume, coilCharts, wardrobe, type PartName } from './costu
 import { swatch, Work } from './work';
 
 const cache = new Map<string, FigureRig>();
-const picks = new URLSearchParams(typeof location === 'undefined' ? '' : location.search);
-const variantFor = (id: string) => {
-  const v = picks.get(id);
-  if (v === null && picks.get('cast') === 'balkan') return balkanVariant;
-  return v === '1' || v === '2' || isBalkan(id, Number(v)) ? Number(v) : 0;
+export const stature = (role: string, cast = initialCasting) => {
+  const id = actorFor(cast, role)?.design ?? role;
+  return id === 'lamia' ? 1.76 : id === 'kuker-marin' ? 1.15 : 1;
 };
-export const stature = (id: string) => (id === 'lamia' ? 1.76 : id === 'kuker-marin' ? 1.15 : 1);
 
-export function stitchedHead(id: string) {
+export function stitchedHead(role: string, cast = initialCasting) {
+  const actor = actorFor(cast, role);
+  if (!actor) return;
+  const { design: id, variant } = actor;
   const person = wardrobe.find((p) => p.id === id);
   if (!person) return;
   const size = id === 'lamia' ? 164 : id === 'kuker-marin' ? 116 : 96;
-  return swatch(assembled(costume(person, variantFor(id)), true), size, size, 1);
+  return swatch(assembled(costume(person, variant), true), size, size, 1);
 }
 
 /** Attach the catalog patterns to the village's existing walk, gesture and dance pivots.
  * Crop each layer to its stitches to keep the cache and draw calls small. */
-export function stitchedRig(id: string, height: number, view: FigureView, exp?: Expression) {
+export function stitchedRig(role: string, height: number, view: FigureView, exp?: Expression, cast = initialCasting) {
+  const actor = actorFor(cast, role);
+  if (!actor) return;
+  const { design: id, variant } = actor;
   const person = wardrobe.find((p) => p.id === id);
   if (!person) return;
   if (id === 'lamia') view = 'front';
-  const variant = variantFor(id);
   const key = [id, variant, height, view, exp].join('/');
   const hit = cache.get(key);
   if (hit) return hit;

@@ -1,0 +1,37 @@
+.zmaiovo .z-help.z-casting:modal { width: min(51rem, 96vw); max-height: 94dvh; }
+.zc-paper { display: flex; flex-direction: column; padding: 0 1rem; max-height: 91dvh; }
+.zc-paper :is(header,footer,.zc-line) { display: flex; align-items: center; gap: .4rem; padding: .45rem 0; flex: none; }
+.zc-paper header { border-bottom: 3px double var(--z-red); }
+.z-casting .zc-paper h2 { margin-right: auto; font-size: 1.85rem; }
+.zc-paper button { min-height: 42px; border: 1px solid transparent; border-radius: 3px; padding: .35rem .6rem; color: var(--z-red); }
+.zc-paper button[aria-pressed=true] { border-color: var(--z-red); background: #922e2410; }
+.zc-paper button:hover { background-color: #fff9ec; }
+.zc-roles { display: grid; grid-template-columns: repeat(7,1fr); padding: .6rem 0; border-bottom: 1px dashed var(--z-seam); overflow: auto; flex: none; }
+.zc-roles button { display: flex; flex-direction: column; align-items: center; padding: .1rem; font-size: .85rem; line-height: 1.1; }
+.zc-roles img { width: 3.6rem; height: 3.6rem; }
+.zc-line { justify-content: space-between; }
+.zc-line strong { font-size: 1.1rem; }
+.zc-line em { color: var(--z-muted); font-weight: 400; }
+.zc-line button { font-size: .88rem; white-space: nowrap; }
+.zc-gallery { display: grid; grid-auto-rows: max-content; grid-template-columns: repeat(4,minmax(0,1fr)); gap: .4rem; overflow: auto; min-height: 7rem; padding-bottom: .75rem; }
+.zc-gallery button { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; color: var(--z-ink); padding: .4rem 0; background: #fff9ec75; }
+.zc-gallery img { width: 100%; max-width: 9.2rem; aspect-ratio: 1; }
+.zc-gallery small { color: var(--z-muted); font-style: italic; }
+.zc-paper footer { border-top: 1px dashed var(--z-seam); }
+.zc-paper footer button { display: flex; align-items: center; gap: .4rem; white-space: nowrap; }
+.zc-paper footer input { width: 100%; min-width: 0; }
+.zc-paper button.zc-done { margin-left: auto; background: var(--z-red); color: white; padding-inline: 1.5rem; }
+@media (max-width: 600px) {
+  .zc-paper { padding-inline: .5rem; }
+  .zc-gallery { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .zc-roles { grid-template-columns: repeat(7,1fr); }
+  .zc-roles button { min-width: 0; padding: 0; }
+  .zc-roles span { display: none; }
+  .zc-roles img { width: 100%; height: auto; }
+  .zc-line strong { font-size: .95rem; }
+  .zc-paper button { padding-inline: .3rem; }
+}
+@media (max-height: 550px) {
+  .zc-paper { max-height: none; }
+  .zc-gallery { max-height: none; overflow: visible; }
+}

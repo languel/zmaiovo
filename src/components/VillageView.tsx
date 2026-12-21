@@ -17,6 +17,7 @@ import {
   type WorldArt,
   type WorldLook,
 } from '../art/gameLook';
+import { actorFor, initialCasting, type Casting } from '../art/needle/casting';
 import { stitchedRig, stature } from '../art/needle/rig';
 import { createAppliquePainter } from '../art/figureEdge';
 import { paintCloth, paintFootStitches, villageCloth } from '../art/villageCloth';
@@ -119,6 +120,7 @@ interface VillageViewProps {
   onVisitorSpeakerChange?: (id: string) => void;
   /** Presentation mode leaves just the stitched world and speech, without studio controls. */
   visitorView?: boolean;
+  casting?: Casting;
   /**
    * A panel shown in the inspector's place (Style), at the inspector's width. The inspector
    * stays mounted underneath, hidden, so it comes back as it was.
@@ -478,6 +480,7 @@ export const VillageView: React.FC<VillageViewProps> = ({
   visitorSpeakerId,
   onVisitorSpeakerChange,
   visitorView = false,
+  casting = initialCasting,
   sidebarSwap,
   onAskSpinner,
   panelTabs,
@@ -684,8 +687,8 @@ export const VillageView: React.FC<VillageViewProps> = ({
   }, []);
 
   const figureHeight = useCallback(
-    (id: string) => sim.map.tileDim * aestheticTokens.canvasTheme.characterScale * FIGURE_HEIGHT_SCALE * (visitorView ? stature(id) : 1),
-    [sim.map.tileDim, aestheticTokens.canvasTheme.characterScale, visitorView],
+    (id: string) => sim.map.tileDim * aestheticTokens.canvasTheme.characterScale * FIGURE_HEIGHT_SCALE * (visitorView ? stature(id, casting) : 1),
+    [sim.map.tileDim, aestheticTokens.canvasTheme.characterScale, visitorView, casting],
   );
 
   /** The furthest the camera may zoom out: far enough to see the whole map, with a little margin. */
@@ -1188,8 +1191,9 @@ export const VillageView: React.FC<VillageViewProps> = ({
         worldLook === 'tiles'
           ? undefined
           : (bodyCtx, body) => {
+              const actor = visitorView ? actorFor(casting, body.id) : undefined;
               const motion = {
-                id: body.id,
+                id: actor && actor.design !== body.id ? body.id + '/' + actor.key : body.id,
                 facing: body.facing,
                 moving: body.moving,
                 animFrame: body.animFrame,
@@ -1205,11 +1209,11 @@ export const VillageView: React.FC<VillageViewProps> = ({
                 : settings.playerFigure
                   ? figureLooksFor({ figure: settings.playerFigure, voice: settings.playerVoice })
                   : { build: playerFigureBuild(aestheticSettings.player.attire), kind: 'human' as const };
-              const heightPx = body.tileDim * body.scale * FIGURE_HEIGHT_SCALE * (visitorView ? stature(body.id) : 1);
-              const view = chooseFigureView(motion, aestheticSettings.figureTurns);
+              const heightPx = body.tileDim * body.scale * FIGURE_HEIGHT_SCALE * (visitorView ? stature(body.id, casting) : 1);
+              const view = actor?.design === 'lamia' ? 'front' : chooseFigureView(motion, aestheticSettings.figureTurns);
               const expression = expressionFor(body.state, body.line);
               // Always the full figure, at every zoom (no level-of-detail switching).
-              const rig = (visitorView && stitchedRig(body.id, heightPx, view, expression)) || getFigureRig(body.id, worldLook, heightPx, expression, {
+              const rig = (visitorView && stitchedRig(body.id, heightPx, view, expression, casting)) || getFigureRig(body.id, worldLook, heightPx, expression, {
                 ...looks,
                 view,
                 quirks: aestheticSettings.figureQuirks,
@@ -1233,7 +1237,7 @@ export const VillageView: React.FC<VillageViewProps> = ({
           deferredBodies,
           bodyPainter,
           groundShadow,
-          bodyHeightScale: bodyPainter ? FIGURE_HEIGHT_SCALE * (visitorView ? stature(rt.id) : 1) : 1,
+          bodyHeightScale: bodyPainter ? FIGURE_HEIGHT_SCALE * (visitorView ? stature(rt.id, casting) : 1) : 1,
         });
       }
       drawPlayer(ctx, sim.player, map.tileDim, {
@@ -1244,7 +1248,7 @@ export const VillageView: React.FC<VillageViewProps> = ({
         deferredBodies,
         bodyPainter,
         groundShadow,
-        bodyHeightScale: bodyPainter ? FIGURE_HEIGHT_SCALE : 1,
+        bodyHeightScale: bodyPainter ? FIGURE_HEIGHT_SCALE * (visitorView ? stature(sim.player.id, casting) : 1) : 1,
       });
 
       const overlayBatch = resolveOverlayBatch(overlayCollector, aestheticSettings.deoverlapLabels, {
@@ -1284,7 +1288,7 @@ export const VillageView: React.FC<VillageViewProps> = ({
       // Woven text: what is said and thought, embroidered onto the cloth under the characters.
       if (aestheticSettings.speechStyle === 'woven') {
         const td = map.tileDim;
-        const bodyH = td * aestheticTokens.canvasTheme.characterScale * FIGURE_HEIGHT_SCALE;
+        const bodyH = figureHeight(sim.player.id);
         const look = (worldLook === 'tiles' ? 'festive' : worldLook) as PaletteName;
         const palette = clothPalette(look);
         const lineLook = look === 'ink' || look === 'night';
@@ -1309,7 +1313,7 @@ export const VillageView: React.FC<VillageViewProps> = ({
         const headOf = (x: number, y: number, h: number): [number, number] => [(x + 0.5) * td, (y + 1) * td - 4 - h * 0.8];
         for (const rt of sim.runtimes.values()) {
           const h = figureHeight(rt.id);
-          const w = visitorView && rt.id === 'lamia' ? h * 0.8 : td * 0.9;
+          const w = visitorView && actorFor(casting, rt.id)?.design === 'lamia' ? h * 0.8 : td * 0.9;
           obstacles.push({ x: (rt.x + 0.5) * td - w / 2, y: (rt.y + 1) * td - 4 - h, w, h });
           const [hx, hy] = headOf(rt.x, rt.y, h);
           if (showSpeechBubbles && rt.currentBubble?.text) {
@@ -1319,7 +1323,8 @@ export const VillageView: React.FC<VillageViewProps> = ({
             speakers.push({ id: rt.id, x: hx, y: hy, text: rt.currentThoughtBubble.text, lineId: String(rt.currentThoughtBubble.startedAt ?? rt.currentThoughtBubble.text.slice(0, 12)), kind: 'thought', colour: colourFor(rt.id) });
           }
         }
-        obstacles.push({ x: (sim.player.x + 0.5) * td - td * 0.45, y: (sim.player.y + 1) * td - 4 - bodyH, w: td * 0.9, h: bodyH });
+        const playerWidth = visitorView && actorFor(casting, sim.player.id)?.design === 'lamia' ? bodyH * 0.8 : td * 0.9;
+        obstacles.push({ x: (sim.player.x + 0.5) * td - playerWidth / 2, y: (sim.player.y + 1) * td - 4 - bodyH, w: playerWidth, h: bodyH });
         const woven = wovenRef.current;
         const style: WovenStyle = {
           hand: aestheticSettings.wovenHand,
@@ -1396,6 +1401,7 @@ export const VillageView: React.FC<VillageViewProps> = ({
     showSpeechBubbles,
     showThoughtBubbles,
     visitorView,
+    casting,
     figureHeight,
     aestheticSettings,
     worldTheme,
@@ -1430,9 +1436,9 @@ export const VillageView: React.FC<VillageViewProps> = ({
     for (const rt of sim.runtimes.values()) {
       // Include the upper body as well as the feet when tapping a tall figure.
       const dy = rt.y + 0.5 - wy / sim.map.tileDim;
-      const reach = visitorView ? aestheticTokens.canvasTheme.characterScale * FIGURE_HEIGHT_SCALE * stature(rt.id) - 1 : 0;
+      const reach = visitorView ? aestheticTokens.canvasTheme.characterScale * FIGURE_HEIGHT_SCALE * stature(rt.id, casting) - 1 : 0;
       const dx = rt.x + 0.5 - wx / sim.map.tileDim;
-      const d = Math.hypot(dx / (visitorView && rt.id === 'lamia' ? 1.55 : 1), dy - Math.max(0, Math.min(dy, reach)));
+      const d = Math.hypot(dx / (visitorView && actorFor(casting, rt.id)?.design === 'lamia' ? 1.55 : 1), dy - Math.max(0, Math.min(dy, reach)));
       if (d < best) { best = d; hit = rt; }
     }
     return hit;
