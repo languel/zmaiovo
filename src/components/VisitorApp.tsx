@@ -738,7 +738,7 @@ export default function VisitorApp() {
           </div> : <div />}
           <div className="z-tools">
             {entered &&
-              <button type="button" className="z-network" aria-label="Network" title="Network · Psychohistory" aria-pressed={historyOpen} onClick={() => setHistoryOpen(!historyOpen)}><Network aria-hidden="true" /><span>Network</span></button>}
+              <button type="button" aria-label="Network" title="Network · Psychohistory" aria-pressed={historyOpen} onClick={() => setHistoryOpen(!historyOpen)}><Network aria-hidden="true" /></button>}
             <button type="button" className="z-audio" aria-label={sound ? 'Turn sound off' : 'Turn sound on'} aria-pressed={sound} onClick={() => entered ? setPlayback(!sound, !welcomeSpoken.current) : enter(true)}>
               {sound ? <Volume2 aria-hidden="true" /> : <VolumeX aria-hidden="true" />}
             </button>

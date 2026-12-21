@@ -257,13 +257,6 @@ html:has(.zmaiovo), body:has(.zmaiovo), #root:has(> .zmaiovo) { overflow: hidden
 .z-web image { pointer-events: none; }
 .z-history .z-web text { font-size: 17px; }
 
-.z-header .z-tools > button.z-network {
-  width: 54px;
-  padding: 0;
-  align-content: center;
-  font: bold 11px/1.2 Georgia, serif;
-}
 @media (max-width: 350px) {
   .z-header { gap: 0; padding-inline: 0; }
-  .z-header .z-tools > button.z-network { width: 48px; }
 }
