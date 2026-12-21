@@ -12,11 +12,28 @@ export function villageCloth(scale: number) {
   return detail ?? overview;
 }
 
-export function paintCloth(ctx: CanvasRenderingContext2D, cloth: HTMLImageElement, flowing: boolean, t: number) {
+let redThread: HTMLCanvasElement | undefined;
+let tallyStick: HTMLCanvasElement | undefined;
+
+function token(rows: string[]) {
+  const chart = new Chart();
+  chart.motif(-4, -4, rows, { r: 'b11b28', g: 'edb739', x: '382434', b: '996033' });
+  return swatch(chart.sew(4), 40, 40, 4);
+}
+
+export function paintCloth(ctx: CanvasRenderingContext2D, cloth: HTMLImageElement, flowing: boolean, t: number, scene?: { readonly tally: boolean; readonly markedBed: boolean }) {
   ctx.drawImage(cloth, 0, 0, width, height);
   paintCurrent(ctx, t);
   paintWildlife(ctx, t);
   paintWheel(ctx, t);
+  if (scene?.markedBed) {
+    redThread ??= token(['.rr...rr.', 'r..r.r..r', 'r..rgr..r', '.rrrrrrr.', '...r.r...', '..r..r...', '.r....r..', '......r..']);
+    ctx.drawImage(redThread, 1198 - 20, 398 - 20, 40, 40);
+  }
+  if (scene?.tally) {
+    tallyStick ??= token(['...xxx...', '...xgb...', '..gggb...', '...xbb...', '..gggb...', '...xbb...', '..gggb...', '...xbb...', '...xxx...']);
+    ctx.drawImage(tallyStick, well.x + 62, well.y - 37, 40, 40);
+  }
   if (!flowing) return;
 
   ctx.save();

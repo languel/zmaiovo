@@ -793,6 +793,46 @@ export class VillageSimulation {
     this.notify(true);
   }
 
+  // Social visits own their facts. Dialogue can describe water without releasing Lamia.
+  socialScene?: { readonly tally: boolean; readonly markedBed: boolean; describe(): string };
+
+  async playSocialTurn(lines: readonly { from?: string; to?: string; text: string }[], direct: boolean) {
+    if (!lines.length) return;
+    const now = this.now();
+    const speakers = lines.map(line => line.from === 'traveler' ? this.player.id : line.from ?? 'narrator');
+    const participants = new Set([...speakers, ...lines.flatMap(line => line.to ? [line.to] : [])]);
+    const conv: Conversation = {
+      id: 'social-' + now + '-' + this.rng().toString(36).slice(2), participantIds: [...participants],
+      startedAt: now, updatedAt: now, active: false, messages: [],
+    };
+    this.conversations = [conv, ...this.conversations].slice(0, MAX_CONVERSATIONS);
+    const voices: (() => Promise<unknown>)[] = [];
+    lines.forEach(({ text, to }, index) => {
+      const id = speakers[index];
+      const cfg = this.configs.get(id);
+      const rt = this.runtimes.get(id);
+      this.pushConversationMessage(conv, {
+        id: conv.id + '-' + index, senderId: id, addresseeId: to, text, timestamp: now,
+        senderName: cfg?.name ?? (id === 'narrator' ? this.modelSettings.narratorName : this.player.name),
+        kind: id === 'narrator' ? 'narration' : 'speech', source: id === this.player.id ? 'human-text' : 'story-sim',
+      });
+      if (rt && cfg) {
+        rt.currentBubble = { text, startedAt: now, expiresAt: now + computeBubbleDurationMs(text, 4000, 9000) };
+        const mix = () => {
+          const listener = this.getListenerPosition();
+          return computeSpatialMix(rt.x, rt.y, listener.x, listener.y, this.modelSettings.proximityRadiusTiles);
+        };
+        if (this.modelSettings.eavesdropSpeech && (direct || mix().inRange))
+          voices.push(() => this.mind.speakLine(text, cfg, this.modelSettings, direct ? undefined : mix));
+      } else if (id === 'narrator') voices.push(() => this.mind.speakNarration(text, this.modelSettings));
+    });
+    this.notify(true);
+    for (const speak of voices) {
+      if (!this.modelSettings.enableOmniTts) break;
+      await speak();
+    }
+  }
+
   /** Record an authored introduction once, without waiting for an optional voice to load. */
   openWithAuthoredPrologue(text: string): void {
     if (this.storySet || this.prologueRunning || !text.trim()) return;
@@ -883,6 +923,7 @@ export class VillageSimulation {
   /** Reads a finished line of the story for the well's water coming back or running dry. */
   private lastWellLine = '';
   private noticeWellWater(text: string) {
+    if (this.socialScene) return;
     const change = wellWaterIn(text);
     if (change) this.lastWellLine = text;
     if (change) this.setWellWater(change);
@@ -2477,6 +2518,7 @@ export class VillageSimulation {
         );
       }
     }
+    if (this.socialScene) lines.push(this.socialScene.describe());
     if (this.wellWater) lines.push(this.wellWater === 'flowing' ? 'The well flows again: the water has come back.' : 'The well has run dry.');
     const pois = this.map.pointsOfInterest ?? [];
     if (pois.length > 0) {

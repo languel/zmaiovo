@@ -3,9 +3,9 @@ import { EVERYONE_ID, type ChatMessage, type Conversation } from '../engine/type
 
 /** One authored opening, shared by the entry card, Scribe’s voice, and the Loom. */
 export const VISITOR_PROLOGUE = [
-  'Traveler, welcome to Zmaiovo. The well has run dry.',
-  'A lamia lies coiled around the stones. She’ll let no water rise until the village brings her a sacrifice. No one here agrees on what to give.',
-  'Ask someone what they’ve heard, or follow a villager and listen for yourself. I’m the Scribe. Talk to me if you lose your way.',
+  'Traveler, welcome to Zmaiovo. The well is down to a trickle. By dawn it fills just one jar.',
+  'Lamia asks for a sacrifice. She won’t say what counts. At the mill, Stoyan wants to bring water from the river. Tsveta keeps her garden gate shut.',
+  'I’m the Scribe. Stay and listen, or ask Tsveta what it would take to open that gate.',
 ].join('\n\n');
 
 export interface ChronicleLine {
@@ -52,7 +52,7 @@ function toLine(key: string, message: ChatMessage, participants: string[], visit
   return {
     key, senderId, senderName, text, timestamp,
     kind: message.kind === 'narration' || senderId === 'narrator' ? 'narration' : 'speech',
-    addresseeId: senderId === visitorId ? (visitorGroup ? EVERYONE_ID : participants.find((id) => id !== visitorId)) : undefined,
+    addresseeId: message.addresseeId ?? (senderId === visitorId ? (visitorGroup ? EVERYONE_ID : participants.find((id) => id !== visitorId)) : undefined),
   };
 }
 

@@ -301,6 +301,7 @@ export interface VillagerRuntime {
 }
 
 export interface ChatMessage {
+  addresseeId?: string;
   id: string;
   senderId: string;
   senderName: string;

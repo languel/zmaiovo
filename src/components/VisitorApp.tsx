@@ -1,3 +1,7 @@
+import { Pause, Play, StepForward } from 'lucide-react';
+import { SocialVillage, type TravelerMove } from '../app/social/simulation';
+import { CAST, isPerson } from '../app/social/cast';
+import { SocialActions } from './SocialActions';
 import { useEffect, useMemo, useRef, useState, useLayoutEffect, type FormEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { ArrowDown, ArrowRight, Check, ChevronDown, CircleHelp, Maximize2, MessageCircle, Mic, Minimize2, Minus, RotateCcw, Settings2, Square, UserRound, Volume2, VolumeX } from 'lucide-react';
@@ -49,7 +53,12 @@ const AESTHETIC = { ...DEFAULT_AESTHETIC_SETTINGS, characterScale: 1.3, showDeco
 /** Always begin from the authored world, never the research studio's saved world or API settings. */
 function newVisit() {
   const pack = findWorldPack(DEFAULT_WORLD_PACK_ID)!.build();
-  const cast = pack.cast ?? [];
+  const social = new SocialVillage(Number(new URLSearchParams(location.search).get('seed')) || 27);
+  const cast = (pack.cast ?? []).map(person => isPerson(person.id) ? {
+    ...person, role: person.id === 'stoyan' ? 'Miller and craftsman' : person.role,
+    identity: CAST[person.id].history, plan: CAST[person.id].motive, voiceStyle: CAST[person.id].voice,
+  } : person);
+  pack.context.premise = VISITOR_PROLOGUE;
   const settings: ModelSettings = {
     ...DEFAULT_MODEL_SETTINGS,
     inferenceMode: 'story-sim',
@@ -63,11 +72,14 @@ function newVisit() {
   };
   const sim = createBrowserSimulation(pack.map, cast, [], settings, pack.context, { timers: 'sim' });
   sim.holdStory = true;
-  return { sim, cast, settings };
+  sim.socialScene = social;
+  return { sim, cast, settings, social };
 }
 
 export default function VisitorApp() {
-  const [{ sim, cast, settings: initial }, setVisit] = useState(newVisit);
+  const [{ sim, cast, social, settings: initial }, setVisit] = useState(newVisit);
+  const [paused, setPaused] = useState(false);
+  const [turn, setTurn] = useState(0);
   const [visitNumber, setVisitNumber] = useState(0);
   const activeVisit = useRef(sim);
   const [confirmReset, setConfirmReset] = useState(false);
@@ -186,7 +198,8 @@ export default function VisitorApp() {
   const submitting = useRef(false);
   const welcomePending = useRef(false);
   const audioChoiceEpoch = useRef(0);
-  const waitingForReply = useRef(false);
+  const [performing, setPerforming] = useState(false);
+  const socialBusy = useRef(false);
 
   useEffect(() => {
     // No other tab or frame should be able to read a pasted credential.
@@ -436,7 +449,6 @@ export default function VisitorApp() {
       } finally {
         if (activeVisit.current === visit) {
           welcomePending.current = false;
-          visit.holdStory = waitingForReply.current;
         }
       }
     }).catch(() => {
@@ -445,10 +457,45 @@ export default function VisitorApp() {
     });
   }
 
+  async function advance(move?: TravelerMove) {
+    if (socialBusy.current || submitting.current || activeVisit.current !== sim) return;
+    socialBusy.current = true;
+    setPerforming(true);
+    try {
+      await sim.withVisitorSpeechFloor(async () => {
+        if (activeVisit.current !== sim) return;
+        const before = social.lines.length;
+        if (move) {
+          if (!social.talk(move)) {
+            setNotice('Give them a little time, or ask someone else.');
+            return;
+          }
+          setNotice('');
+          if (move.type === 'ask' && move.text) setDraft('');
+          if (composerVisible) { closeComposer(); setLoomOpen(true); }
+        } else social.step();
+        setTurn(social.turn);
+        await sim.playSocialTurn(social.lines.slice(before), !!move);
+      });
+    } catch {
+      if (activeVisit.current === sim) setNotice('The voice paused. You can keep reading the Loom.');
+    } finally {
+      if (activeVisit.current === sim) { socialBusy.current = false; setPerforming(false); }
+    }
+  }
+
+  useEffect(() => {
+    if (!entered || paused || composerVisible || waiting || micActive) return;
+    const timer = window.setInterval(() => {
+      if (!document.hidden && !document.querySelector('dialog[open]') && !welcomePending.current) void advance();
+    }, 4500);
+    return () => window.clearInterval(timer);
+  }, [sim, entered, paused, composerVisible, waiting, micActive]);
+
   function enter(on: boolean) {
     setEntered(true);
     sim.openWithAuthoredPrologue(VISITOR_PROLOGUE);
-    sim.holdStory = false;
+
     setPlayback(on, true);
   }
 
@@ -495,7 +542,10 @@ export default function VisitorApp() {
     activeVisit.current = nextVisit.sim;
     nextVisit.sim.updateSettings(keptSettings);
     nextVisit.sim.openWithAuthoredPrologue(VISITOR_PROLOGUE);
-    nextVisit.sim.holdStory = false;
+    setPaused(false);
+    setTurn(0);
+    setPerforming(false);
+    socialBusy.current = false;
     chronicle.reset();
     setStory(chronicle.capture(nextVisit.sim.conversations, nextVisit.sim.player.id));
     setVisit(nextVisit);
@@ -529,10 +579,16 @@ export default function VisitorApp() {
     if (!entered || !line || submitting.current) return;
     if (window.matchMedia('(pointer: coarse)').matches) inputRef.current?.blur();
     setMicNote('');
+    if (brain === 'story' && isPerson(targetId) && /\b(what (?:do you need|would you need|do you want|would it take)|what are your terms)\b/i.test(line)) {
+      if (socialBusy.current) setNotice('Let this voice finish, then ask again.');
+      else await advance({ type: 'ask', target: targetId, text: line });
+      return;
+    }
     const toScribe = targetId === SCRIBE_ID;
     const toEveryone = targetId === EVERYONE_ID;
     const targetName = names.get(targetId) ?? speakerName;
     const authoredAnswer = toScribe ? answerVisitorScribe(line, isWholeMapEavesdrop(sim.modelSettings.proximityRadiusTiles)) : undefined;
+    const socialAnswer = toScribe && brain === 'story' ? social.describe() : undefined;
     const lane = authoredAnswer ? { id: 'story' as const } : selectedLane;
     if (!lane) {
       setDraft(originalDraft);
@@ -541,7 +597,7 @@ export default function VisitorApp() {
     }
     if (toScribe) setSpeakerId(SCRIBE_ID);
     submitting.current = true;
-    waitingForReply.current = true;
+
     villageMusic.holdForVisitor('reply', true);
     // Let the visitor's turn have the floor instead of starting a new ambient narration.
     sim.holdStory = true;
@@ -561,7 +617,7 @@ export default function VisitorApp() {
         const replySettings = replyBrainSettings(sim.modelSettings, lane);
         const started = performance.now();
         try {
-          if (toScribe) await sim.sendUserTextToScribe(line, sound, authoredAnswer, replySettings);
+          if (toScribe) await sim.sendUserTextToScribe(line, sound, authoredAnswer ?? socialAnswer, replySettings);
           else if (toEveryone) await sim.sendUserTextToEveryone(line, sound, replySettings);
           else await sim.sendUserTextToVillager(targetId, line, sound, false, replySettings);
           const reply = replies().reverse().find(({ id }) => !previousReplies.has(id));
@@ -580,9 +636,9 @@ export default function VisitorApp() {
         }
       });
     } finally {
-      waitingForReply.current = false;
+
       villageMusic.holdForVisitor('reply', false);
-      sim.holdStory = welcomePending.current;
+
       submitting.current = false;
       setWaiting(false);
     }
@@ -671,7 +727,8 @@ export default function VisitorApp() {
                           : <UserRound size={16} />}
                       </span>
                       <div>
-                        <strong>{line.senderId === sim.player.id ? `You${line.addresseeId && names.has(line.addresseeId) ? ` → ${names.get(line.addresseeId)}` : ''}` : names.get(line.senderId) ?? line.senderName}:</strong>
+                        <strong>{line.senderId === sim.player.id ? 'You' : names.get(line.senderId) ?? line.senderName}
+                          {line.addresseeId && names.has(line.addresseeId) ? ` → ${names.get(line.addresseeId)}` : ''}:</strong>
                         {' '}<span className="z-utterance">{loomDialogueText(line, sim.player.id, placeNamesByTag)}</span>
                       </div>
                     </li>
@@ -681,6 +738,10 @@ export default function VisitorApp() {
                 <div aria-hidden="true" style={{ height: composerCover }} />
               </section>
             {loomVisible ? <div className="z-dock" ref={dock}>
+              <button type="button" aria-label={paused ? 'Resume village' : 'Pause village'} title={paused ? 'Resume village' : 'Pause village'} onClick={() => setPaused(!paused)}>
+                {paused ? <Play /> : <Pause />}
+              </button>
+              {paused && <button type="button" aria-label="Step village" disabled={performing} onClick={() => void advance()}><StepForward /> {turn}</button>}
               <button type="button" className="z-dock-talk" aria-controls="z-composer" aria-expanded={composerVisible} disabled={composerVisible} onClick={openComposer}>
                 <MessageCircle aria-hidden="true" /> {waiting ? 'Waiting for a reply…' : `Talk to ${speakerName}`}
               </button>
@@ -701,6 +762,8 @@ export default function VisitorApp() {
                 </div>
                 <button type="button" className="z-minimize" aria-label="Minimize chat" onClick={closeComposer}><Minus aria-hidden="true" /></button>
               </div>
+              {isPerson(speakerId) && <SocialActions key={speakerId} target={speakerId} village={social} disabled={performing || waiting || micActive}
+                onMove={move => void advance(move)} />}
               <div className="z-input">
                 <input ref={inputRef} id="z-question" aria-label={`Say something to ${speakerName}`} placeholder={`Say something to ${speakerName}…`} value={draft}
                   maxLength={DRAFT_LIMIT} onFocus={() => { dictation?.cancel(); setMicNote(''); }} onChange={(event) => setDraft(event.target.value)} enterKeyHint="send"

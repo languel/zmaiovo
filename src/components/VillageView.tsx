@@ -1058,7 +1058,7 @@ export const VillageView: React.FC<VillageViewProps> = ({
         }
         ctx.imageSmoothingEnabled = true;
         if (cloth) {
-          paintCloth(ctx, cloth, sim.wellWater === 'flowing', timeSec);
+          paintCloth(ctx, cloth, sim.wellWater === 'flowing', timeSec, sim.socialScene);
         } else {
           ctx.drawImage(artLayer.canvas, 0, 0);
           drawSharpTiles(ctx, artLayer, map.tileDim);
