@@ -2,6 +2,7 @@
 export const cell = 32;
 export const width = 48 * cell;
 export const height = 36 * cell;
+export const beanFence = { x: 1198, y: 398 };
 export const well = { x: 752, y: 480 };
 export const square = { x: 752, y: 752, rx: 164, ry: 124 };
 export const oak = { x: 752, y: 256 };

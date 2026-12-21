@@ -1,6 +1,6 @@
 import { computeFacing, findPath, isTileWalkable, type GridPoint } from '../../engine/pathfinding';
 import type { VillageSimulation } from '../../engine/simulation';
-import { cell, homes, square, well } from '../../world/packs/villagePlan';
+import { beanFence, cell, homes, square, well } from '../../world/packs/villagePlan';
 import { CAST, isPerson, PEOPLE, type Person } from './cast';
 import type { Line, SocialVillage } from './simulation';
 
@@ -10,7 +10,7 @@ const houses: Record<Person,string> = {
 };
 const tile = (p: GridPoint) => ({ x: Math.floor(p.x / cell), y: Math.floor(p.y / cell) });
 const distance = (a: GridPoint,b: GridPoint) => Math.hypot(a.x-b.x,a.y-b.y);
-const places = { well: tile(well), square: tile(square), garden: {x:30,y:24}, spring: {x:9,y:10}, bridge: {x:14,y:23} };
+const places = { well: tile(well), square: tile(square), garden: tile(beanFence), spring: {x:9,y:10}, bridge: {x:14,y:23} };
 const work: Record<Person,keyof typeof places> = {
   stoyan:'bridge', tsveta:'garden', 'samodiva-raina':'spring', 'kuker-marin':'square', 'baba-rada':'garden', lamia:'well',
 };
@@ -42,7 +42,7 @@ export class VillageWalks {
   private progress = new Map<Person,GridPoint & {time:number}>();
   private next = 0;
   private celebration = 0;
-  private agreed = false;
+  private lastInvitation?: number;
   constructor(private sim: VillageSimulation, private story: SocialVillage) {
     // Preserve the opening tableau, then use actual doorsteps for home directions.
     for (const id of PEOPLE) {
@@ -52,13 +52,23 @@ export class VillageWalks {
     }
   }
 
-  plan(lines: readonly Line[]) {
+  private meetingAtFence = false;
+  private meetingSince = 0;
+  private regroup?: GridPoint;
+  plan(lines: readonly Line[], next?: SocialVillage) {
     this.release();
+    this.meetingSince = this.sim.simTimeMs;
     for (const {from,to} of lines) {
       if (from && from !== 'traveler' && to && from !== to) {
         this.pairs.push([from,to]);
         for (const id of [from,to]) this.sim.runtimes.get(id)!.path = [];
       }
+    }
+    // The last pledge starts the walk. Keep the delivery out of the Loom
+    // until the two participants have reached the fence shown on the cloth.
+    this.meetingAtFence = !!next?.watering && !this.story.watering;
+    if (this.meetingAtFence) {
+      for (const id of ['stoyan','tsveta']) this.sim.runtimes.get(id)!.path = [];
     }
     // A turn may include several linked replies. Build one chain per group,
     // rooted at the first listener, so nobody waits at a separate meeting.
@@ -84,10 +94,14 @@ export class VillageWalks {
   }
 
   get ready() {
+    if (this.meetingAtFence && ['stoyan','tsveta'].some(id =>
+      distance(this.sim.runtimes.get(id)!, places.garden) > 1.5)) return false;
     return this.pairs.every(([a,b]) => distance(this.sim.runtimes.get(a)!,this.sim.runtimes.get(b)!) <= 2.25);
   }
 
   release() {
+    this.meetingAtFence = false;
+    this.regroup = undefined;
     for (const id of this.pairs.flat()) {
       this.rest.set(id,this.sim.simTimeMs + 4500);
       this.sim.runtimes.get(id)!.path = [];
@@ -153,19 +167,48 @@ export class VillageWalks {
     }
     if (now < this.next) return;
     this.next = now + 250;
-    if (this.story.agreement && !this.agreed) this.celebration = now + 30000;
-    this.agreed = this.story.agreement;
+    // Several linked replies can form a triangle, or leave one speaker
+    // trapped behind a listener on a single-file path. If a meeting stalls,
+    // move both sides to nearby open ground instead of speaking at a distance.
+    if (this.pairs.length && !this.story.hasRequest && !this.ready && now - this.meetingSince > 20000 && !this.regroup) {
+      const anchor = this.sim.runtimes.get(this.pairs[0][1])!;
+      const options: GridPoint[] = [];
+      for (let x = 1; x < this.sim.map.width-1; x++) {
+        for (let y = 1; y < this.sim.map.height-1; y++) {
+          if ([0,1,-1].every(dx => [0,1,-1].every(dy => isTileWalkable(this.sim.map,x+dx,y+dy)))) options.push({x,y});
+        }
+      }
+      this.regroup = options.sort((a,b)=>distance(a,anchor)-distance(b,anchor))[0];
+      for (const id of this.pairs.flat()) this.sim.runtimes.get(id)!.path = [];
+    }
+    if (this.story.danceInvitation !== this.lastInvitation) {
+      this.lastInvitation = this.story.danceInvitation;
+      this.celebration = this.lastInvitation === undefined ? 0 : now + 30000;
+    }
+    if (!this.story.agreement) this.celebration = 0;
     for (const [index,id] of PEOPLE.entries()) {
       const r = this.sim.runtimes.get(id)!;
       if (r.errand || r.activeConversationId || (r.walkAndTalk && r.path.length && !this.pairs.some(p => p.includes(id)))) continue;
       // Let a walker squeeze past a knot of people, then restore normal spacing.
       const last = this.progress.get(id);
-      if (!last || !r.path.length || distance(last,r)>1.25) {
+      if (!last || (!r.path.length && !this.follow.has(id) && !this.meetingAtFence && !this.regroup) || distance(last,r)>1.25) {
         this.progress.set(id,{x:r.x,y:r.y,time:now});
         this.passing.delete(id);
       } else if (now-last.time>2500) this.passing.add(id);
       r.activityLabel = '';
       const pair = this.pairs.find(p => p.includes(id));
+      if ((id === 'stoyan' || id === 'tsveta') && (this.meetingAtFence || (this.story.watering && !pair))) {
+        if (r.path.length && distance(r.path.at(-1)!,places.garden)>1.5) r.path = [];
+        if (this.walk(id,places.garden,'Meeting at the bean row',1.5)) {
+          const partner = this.sim.runtimes.get(id === 'tsveta' ? 'stoyan' : 'tsveta')!;
+          r.facing = computeFacing(r,partner,r.facing);
+        }
+        continue;
+      }
+      if (pair && this.regroup) {
+        this.walk(id,this.regroup,'Making room to talk',1.1);
+        continue;
+      }
       if (pair) {
         const seeking = this.follow.has(id);
         const other = this.follow.get(id) ?? (pair[0] === id ? pair[1] : pair[0]);

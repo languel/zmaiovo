@@ -513,7 +513,7 @@ export default function VisitorApp() {
         }
         if (activeVisit.current !== sim) return;
         const walks = sim.socialWalks!;
-        if (move || !pending) walks.plan(next.lines.slice(before));
+        if (move || !pending) walks.plan(next.lines.slice(before), next);
         if (!walks.ready || (sim.paused && !direct)) {
           setPending({ next, direct });
           return;
@@ -540,7 +540,7 @@ export default function VisitorApp() {
     if (!entered || paused || composerVisible || waiting || micActive || performing) return;
     // Give each line a reading beat after speech, and the Traveler time to answer.
     const words = social.lines.at(-1)?.text.split(/\s+/).length ?? 0;
-    const beat = social.hasRequest ? 450 : social.waitingForTraveler ? 20000 : !turn || sim.modelSettings.enableOmniTts ? 1250 : Math.min(8500, Math.max(3600, words * 270));
+    const beat = social.hasRequest ? 450 : (social.waitingForTraveler || social.awaitingChallenge) ? 20000 : !turn || sim.modelSettings.enableOmniTts ? 1250 : Math.min(8500, Math.max(3600, words * 270));
     const delay = pending ? (rate ? 16 : 100) : beat / (rate || 1);
     const timer = window.setInterval(() => {
       if (!pending && !social.hasRequest && sim.socialWalks!.celebrating) return;
@@ -804,6 +804,10 @@ export default function VisitorApp() {
                   <button disabled={performing || waiting} onClick={() => void advance({ type: 'intervene', proposal: 'trial' })}>Water one row of beans</button>
                   <button disabled={performing || waiting} onClick={() => void advance({ type: 'intervene', proposal: 'dew' })}>Collect dew with Raina</button>
                   <button disabled={performing || waiting} onClick={() => void advance({ type: 'intervene', proposal: 'revolt' })}>Refuse tribute with Marin</button>
+                </div>}
+                {social.canChallenge && !composerVisible && <div className="z-choice">
+                  <button disabled={performing || waiting} onClick={() => void advance({ type: 'challenge', response: 'return' })}>Tell Rada to send it back</button>
+                  <button disabled={performing || waiting} onClick={() => void advance({ type: 'challenge', response: 'check' })}>Ask Tsveta who sent it</button>
                 </div>}
                 <div aria-hidden="true" style={{ height: composerCover }} />
               </section>

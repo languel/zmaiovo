@@ -3,7 +3,7 @@ import { swatch } from './needle/work';
 import { paintCurrent, paintWheel } from './needle/watermill';
 import { paintWildlife } from './needle/flock';
 import { getCachedImage } from '../engine/renderer';
-import { height, well, width } from '../world/packs/villagePlan';
+import { beanFence, height, well, width } from '../world/packs/villagePlan';
 
 /** Keep the overview light, then bring in the full stitch relief on retina displays and zoom. */
 export function villageCloth(scale: number) {
@@ -28,7 +28,7 @@ export function paintCloth(ctx: CanvasRenderingContext2D, cloth: HTMLImageElemen
   paintWheel(ctx, t);
   if (scene?.markedBed) {
     redThread ??= token(['.rr...rr.', 'r..r.r..r', 'r..rgr..r', '.rrrrrrr.', '...r.r...', '..r..r...', '.r....r..', '......r..']);
-    ctx.drawImage(redThread, 1198 - 20, 398 - 20, 40, 40);
+    ctx.drawImage(redThread, beanFence.x - 20, beanFence.y - 20, 40, 40);
   }
   if (scene?.tally) {
     tallyStick ??= token(['...xxx...', '...xgb...', '..gggb...', '...xbb...', '..gggb...', '...xbb...', '..gggb...', '...xbb...', '...xxx...']);

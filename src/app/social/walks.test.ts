@@ -85,10 +85,41 @@ it('reserves the square dance for a working tally and a witnessed trial', () => 
   story.talk({type:'ask',target:'tsveta'});
   story.talk({type:'relay',target:'stoyan',claim:'narrow-bed'});
   for(let i=0;i<14 && !story.markedBed;i++) story.step();
+  expect(story.turn).toBe(24);
+  expect(story.agreement).toBe(false);
+  expect(story.danceInvitation).toBeUndefined();
+  sim.stepFrame(.1);
+  expect(walks.celebrating).toBe(false);
+  while (story.turn < 30) story.step();
+  expect(story.publicPlans.recount.enacted).toBe(true);
+  expect(story.danceInvitation).toBe(30);
   expect(story.agreement).toBe(true);
   for(let i=0;i<230;i++) sim.stepFrame(.1);
   expect(walks.celebrating).toBe(true);
   expect([...sim.runtimes.values()].filter(r=>r.activityLabel.includes('Celebrate')).length).toBeGreaterThan(1);
   for(let i=0;i<100;i++) sim.stepFrame(.1);
   expect(walks.celebrating).toBe(false);
+});
+
+it.each([1,100])('reaches the marked fence before reporting delivery at %d×', speed => {
+  const {sim,story,walks} = setup();
+  sim.speedMultiplier = speed;
+  while(story.turn<7) story.step();
+  story.talk({type:'intervene',proposal:'trial'});
+  while(story.turn<10) story.step();
+  const next = story.preview();
+  next.step();
+  expect(next.watering).toBe(true);
+  walks.plan(next.lines.slice(story.lines.length),next);
+  expect(walks.ready).toBe(false);
+  expect(story.watering).toBe(false);
+  for(let i=0;i<650 && !walks.ready;i++) sim.stepFrame(.1);
+  expect(walks.ready,walks.describe()).toBe(true);
+  story.commit(next);
+  walks.release();
+  for(let i=0;i<70;i++) sim.stepFrame(.1);
+  for(const id of ['stoyan','tsveta']){
+    const person=sim.runtimes.get(id)!;
+    expect(Math.hypot(person.x-37,person.y-12)).toBeLessThanOrEqual(1.5);
+  }
 });

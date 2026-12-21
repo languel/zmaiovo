@@ -33,7 +33,15 @@ Stoyan can offer to water one row of beans once he hears Tsveta’s terms. Both 
 
 Raina can recruit a neighbour to spread linen and collect rain. A shower can supply the dye bath. A dry morning leaves the beans thirsty and makes a river trial more attractive. Marin can rally the square against tribute. He has no water plan. The protest makes Lamia less receptive to a tally and gives Tsveta a reason to try dew.
 
-When Rada hears a jar return, counting households becomes a new objective. A witness helps her distinguish theft from neighbours sharing a vessel. These initiatives last 24 turns once enacted. Asking Raina or Marin what they need can bring an idea back.
+These initiatives last 24 turns once enacted. Asking Raina or Marin what they need can bring an idea back.
+
+## Two houses, one handle
+
+In Story Sim, choose **Ask Rada to count** and watch the well. When the chipped jar returns, the Traveler can **Tell Rada to send it back** or **Ask Tsveta who sent it**. The dance waits while the count is in dispute. Ask the Scribe “Whose jar was it?” before and after the recount to hear what the village has learned.
+
+Rada recognizes the sound. Tsveta can walk the line and confirm that one carrier also brings water to a neighbour who cannot walk. Both women must commit to the recount. If the dispute expires without a witness, the notch stays unfinished.
+
+Once the village learns that two households share a handle, later rounds count houses without replaying the original dispute. Lamia and a keeper still have to agree to each new tally. The same principle applies at the garden fence. The red thread records a previous watering, and Stoyan must ask Tsveta again before watering another time.
 
 ## Scene structure
 
