@@ -4,7 +4,7 @@ import { isPerson, village, needs, CAST, CLAIMS, PEOPLE, PROPOSALS, type Claim, 
 type Stance = 'oppose' | 'consider' | 'favor';
 type Beat = 'listen' | 'appeal' | 'relay' | 'offer' | 'commit';
 type Turn = { id: string; beat: Beat; weight: number; target?: Person; proposal?: Proposal; mode?: Mode; claim?: Claim; direction?: number; text?: string };
-export type Line = { id: number; from?: Person | 'traveler'; to?: Person; speaker: string; listener?: string; privateToTraveler?: boolean; text: string; kind: 'speech' | 'event' };
+export type Line = { source?: import('../../engine/types').ChatMessage['source']; brain?: string; id: number; from?: Person | 'traveler'; to?: Person; speaker: string; listener?: string; privateToTraveler?: boolean; text: string; kind: 'speech' | 'event' };
 export type TravelerMove =
   | { type: 'intervene'; proposal: Proposal }
   | { type: 'ask'; target: Person; text?: string }
@@ -401,7 +401,7 @@ export class SocialVillage {
     if (person === 'stoyan' && !this.guarantee && this.minds.stoyan.heard.has('narrow-bed')) return true;
     return this.guarantee && !this.minds[person].committed.trial && this.minds[person].stance.trial >= threshold;
   }
-  step() {
+  step(choose?: (person: Person, options: string[]) => Promise<number>) {
     const negotiating = this.minds.stoyan.heard.has('narrow-bed') || this.tally || this.guarantee;
     if (negotiating) this.opening = firstJar.length + 1;
     if (this.opening < firstJar.length) {
@@ -450,9 +450,21 @@ export class SocialVillage {
       return;
     }
     const { person, move } = this.pick(choices);
+    if (choose) {
+      const turn = this.turn;
+      const alternatives = choices.filter(c => c.item.person === person && c.item.move !== move)
+        .sort((a,b) => b.weight - a.weight).map(c => c.item.move);
+      const options = [move, ...alternatives.slice(0, 4)];
+      if (options.length > 1) {
+        return choose(person, options.map(m => [m.beat, m.proposal, m.target, m.claim, m.mode, m.direction === -1 ? 'against' : '', m.text].filter(Boolean).join(' ')))
+          .catch(() => -1).then(i => {
+            if (this.turn === turn) this.apply(person, options[i] ?? move);
+          });
+      }
+    }
     this.apply(person, move);
   }
-  // Contract for a later brain adapter. A stale or invented move cannot mutate the sim.
+  // Contract for a brain adapter. A stale or invented move cannot mutate the sim.
   takeCandidate(person: Person, turn: number, id: string): boolean {
     if (this.count !== turn) return false;
     const move = this.offers(person).find((candidate) => candidate.id === id);

@@ -224,3 +224,16 @@ html:has(.zmaiovo), body:has(.zmaiovo), #root:has(> .zmaiovo) { overflow: hidden
 .z-history g { cursor: pointer; fill: var(--z-paper); }
 .z-history text { fill: var(--z-ink); font: bold 13px Georgia, serif; paint-order: stroke; stroke: var(--z-linen); stroke-width: 4px; }
 .z-belief { border-block-start: 1px dashed var(--z-seam); padding-top: .4rem; flex-wrap: wrap; }
+.z-history g:focus { outline: none; }
+.z-history g:focus-visible circle { stroke-dasharray: 4 2; stroke: var(--z-red); stroke-width: 4; }
+.z-history nav { flex-wrap: nowrap; justify-content: start; overflow-x: auto; white-space: nowrap; }
+.z-playback { display: flex; gap: .45rem; }
+.z-playback select { margin-left: auto; color: var(--z-red); border-bottom: 1px solid var(--z-seam); }
+.z-trends > div { display: grid; grid-template-columns: 20% 1fr 1fr; align-items: center; gap: 2%; border-bottom: 1px dashed #9d7d6180; padding: .28rem 0; }
+.z-trends > [data-chosen=true] { background: #9824190c; }
+.z-history .z-trends button { border: none; padding: 0; text-align: left; font-weight: bold; }
+.z-plot { display: flex; align-items: center; gap: .2rem; min-width: 0; }
+.z-plot strong { width: 4ch; font-size: .78rem; text-align: right; font-variant-numeric: tabular-nums; }
+.z-plot svg { height: 52px; min-width: 0; cursor: crosshair; overflow: visible; }
+.z-trends p, .z-history small { color: var(--z-muted); font-size: .83rem; }
+@media(max-width: 550px) { .z-trends { font-size: .77rem; } .z-trends > div { grid-template-columns: 22% 1fr 1fr; } }

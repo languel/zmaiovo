@@ -1,3 +1,4 @@
+import { villageRules } from '../app/social/brain';
 import { LIQUID_SMALL_MODEL } from '../app/visitorBrain';
 import { buildNarratorConfig, getEffectiveVoice } from '../data/defaultData';
 import { placeKey } from '../engine/placeNames';
@@ -521,7 +522,7 @@ class BrainRouter {
           : `Steer the moment toward a decision: make a pact, warn ${partnerName}, change the subject sharply, or commit to what you'll do next.`;
 
     const socialReply = () => params.social?.replies.find(line => !isTextTooSimilar(line, avoidLines, .5)) ?? params.social?.replies[0];
-    const systemPrompt = params.social ? `You are ${villager.name}. ${villager.identity} ${params.social.context} Answer in one short sentence in your own voice.` : greetings
+    const systemPrompt = params.social ? `${villageRules} You are ${villager.name}. ${villager.identity} ${params.social.context} Answer in one short sentence in your own voice.` : greetings
       ? [
           `You are ${villager.name} in the ${describeSetting(world)}, on an ordinary moment before anything has happened.`,
           `Who you are (keep implicit—NEVER recite your job title or copy this bio): ${villager.identity}`,
@@ -560,7 +561,7 @@ class BrainRouter {
       const compact = [
         { role: 'system' as const, content: [
           `You are ${villager.name}, speaking to a traveler in ${placeName(world)}.`,
-          params.social?.context ?? world.premise?.slice(0, 240),
+          params.social ? villageRules + ' ' + params.social.context : world.premise?.slice(0, 240),
           villager.identity.replace(/#([A-Za-z]+)/g, '$1').slice(0, 240),
           'Answer the traveler directly in one short sentence in your own voice. Only speak dialogue.',
         ].filter(Boolean).join(' ') },
@@ -823,6 +824,12 @@ class BrainRouter {
     return { text: reply, source: 'story-sim', durationMs };
   }
 
+  async socialText(system: string, task: string, settings: ReplyModelSettings) {
+    const result = await this.runTextBrain([{role: 'system', content: system}, {role: 'user', content: task}], settings,
+      {maxTokens: 78, temperature: .55, allowOmniFallback: settings.brainEngine === 'lfm3-omni'});
+    return result;
+  }
+
   private async runTextBrain(
     messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>,
     settings: ReplyModelSettings,
@@ -1045,6 +1052,7 @@ class BrainRouter {
    */
   async generateNarratorReply(params: {
     social?: string;
+    guidance?: string;
     prompt: string;
     sceneContext: string;
     history: ChatMessage[];
@@ -1086,8 +1094,10 @@ class BrainRouter {
     ];
 
     const compact = params.social ? [
-      { role: 'system' as const, content: 'You are the Scribe. Answer in one short sentence using only this village record. No new events, rituals or predictions. Say when something is unknown. ' + params.social },
-      { role: 'user' as const, content: params.prompt },
+      { role: 'system' as const, content: villageRules + ' You are the Scribe. Answer in one short sentence using only this village record. No new events, rituals or predictions. Say when something is unknown. ' + params.social },
+      { role: 'user' as const, content: params.guidance
+        ? params.prompt + '\nAnswer by restating this fact in one sentence. Preserve names and uncertainty. ' + params.guidance
+        : params.prompt },
     ] : params.settings.compactVisitorPrompt
       ? [
         { role: 'system' as const, content: [
@@ -1114,7 +1124,14 @@ class BrainRouter {
       if (routed && params.social) {
         const sentence = routed.text.match(/^[^.!?]+[.!?]/)?.[0]?.trim();
         const previous = params.history.filter(m => m.scribeReply).slice(-3).map(m => m.text);
-        if (!sentence || sentence.split(/\s+/).length > 38 || /\b(\w+(?:\s+\w+){3})\b.*\b\1\b/i.test(sentence) || isTextTooSimilar(sentence, previous, .72))
+        const facts = params.guidance?.toLowerCase().match(/[a-z]{4,}/g)?.filter(w => !['this','that','with','have','from','will','what','they','their','before','then'].includes(w));
+        const drift = facts && new Set(facts.filter(w => sentence?.toLowerCase().includes(w))).size < Math.min(2, facts.length);
+        const names = /\b(?:Lamia|Stoyan|Tsveta|Rada|Raina|Marin)\b/gi;
+        const expected: string[] = params.guidance?.toLowerCase().match(names) ?? [];
+        const mentioned: string[] = sentence?.toLowerCase().match(names) ?? [];
+        const wrongActor = params.guidance && (mentioned.some(name => !expected.includes(name)) ||
+          expected.some(name => !mentioned.includes(name)));
+        if (wrongActor || drift || !sentence || sentence.split(/\s+/).length > 38 || /\b(\w+(?:\s+\w+){3})\b.*\b\1\b/i.test(sentence) || isTextTooSimilar(sentence, previous, .72))
           return { ...routed, source: 'story-sim', text: params.sceneContext };
         return { ...routed, text: sentence };
       }

@@ -796,7 +796,7 @@ export class VillageSimulation {
   // Social visits own their facts. Dialogue can describe water without releasing Lamia.
   socialScene?: { readonly tally: boolean; readonly markedBed: boolean; describe(): string; briefing(): string; roleBrief(id: string): { context: string; replies: string[] } | undefined };
 
-  async playSocialTurn(lines: readonly { from?: string; to?: string; text: string }[], direct: boolean) {
+  async playSocialTurn(lines: readonly { source?: ChatMessage['source']; from?: string; to?: string; text: string }[], direct: boolean, silent = false) {
     if (!lines.length) return;
     const now = this.now();
     const speakers = lines.map(line => line.from === 'traveler' ? this.player.id : line.from ?? 'narrator');
@@ -814,7 +814,7 @@ export class VillageSimulation {
       this.pushConversationMessage(conv, {
         id: conv.id + '-' + index, senderId: id, addresseeId: to, text, timestamp: now,
         senderName: cfg?.name ?? (id === 'narrator' ? this.modelSettings.narratorName : this.player.name),
-        kind: id === 'narrator' ? 'narration' : 'speech', source: id === this.player.id ? 'human-text' : 'story-sim',
+        kind: id === 'narrator' ? 'narration' : 'speech', source: id === this.player.id ? 'human-text' : lines[index].source ?? 'story-sim',
       });
       if (rt && cfg) {
         rt.currentBubble = { text, startedAt: now, expiresAt: now + computeBubbleDurationMs(text, 4000, 9000) };
@@ -828,7 +828,7 @@ export class VillageSimulation {
     });
     this.notify(true);
     for (const speak of voices) {
-      if (!this.modelSettings.enableOmniTts) break;
+      if (silent || !this.modelSettings.enableOmniTts) break;
       await speak();
     }
   }
@@ -3165,6 +3165,7 @@ export class VillageSimulation {
     userText: string,
     speakReply: boolean,
     replySettings?: ReplyModelSettings,
+    guidance?: string,
   ): Promise<void> {
     const narratorName = this.modelSettings.narratorName.trim() || 'Scribe';
     const streamingMsg: ChatMessage = {
@@ -3188,8 +3189,9 @@ export class VillageSimulation {
           world: this.world,
           cast: this.castPronouns(),
           prompt: userText,
-          social: this.socialScene?.briefing(),
-          sceneContext: this.socialScene?.describe() ?? this.buildSceneContext(),
+          social: this.socialScene && (guidance ?? this.socialScene.briefing()),
+          guidance,
+          sceneContext: guidance ?? this.socialScene?.describe() ?? this.buildSceneContext(),
           history: conv.messages.slice(0, -1),
           settings: replySettings ?? this.modelSettings,
           onChunk: (chunk) => {
@@ -3247,10 +3249,10 @@ export class VillageSimulation {
       text, timestamp: this.now(), source: 'human-text',
     });
     conv.updatedAt = this.now();
-    if (authoredAnswer) {
+    if (authoredAnswer && !(replySettings && this.socialScene)) {
       await this.emitNarrationTurn(conv, authoredAnswer, speakReply, undefined, 'story-sim', true);
     } else {
-      await this.executeNarratorReplyTurn(conv, text, speakReply, replySettings);
+      await this.executeNarratorReplyTurn(conv, text, speakReply, replySettings, authoredAnswer);
     }
   }
 

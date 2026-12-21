@@ -1,3 +1,4 @@
+import { perform, rolePrompt } from '../app/social/brain';
 import { SocialHistory } from './SocialHistory';
 import { Network, Pause, Play, StepForward } from 'lucide-react';
 import { SocialVillage, type TravelerMove } from '../app/social/simulation';
@@ -80,6 +81,8 @@ function newVisit() {
 export default function VisitorApp() {
   const [{ sim, cast, social, settings: initial }, setVisit] = useState(newVisit);
   const [historyOpen, setHistoryOpen] = useState(() => new URLSearchParams(location.search).get('debug') === 'history');
+  const [speed, setSpeed] = useState(0);
+  const rate = historyOpen ? speed : 0;
   const [paused, setPaused] = useState(false);
   const [turn, setTurn] = useState(0);
   const [visitNumber, setVisitNumber] = useState(0);
@@ -160,6 +163,9 @@ export default function VisitorApp() {
       id: brain, model: 'liquid-omni', baseUrl: HOSTED_OMNI, accessCode: hostedCode.current, omniVoice,
     } : undefined) :
     privateBrains.lane(brain);
+  const [remotePlay, setRemotePlay] = useState(false);
+  const remote = !['story','omni','liquid-small','ollama'].includes(brain);
+  const villageLane = remote && !remotePlay ? undefined : selectedLane;
   const [casting, setCasting] = useState(initialCasting);
   const [speakerId, setSpeakerId] = useState(SCRIBE_ID);
   const [pendingSpeaker, setPendingSpeaker] = useState('');
@@ -289,6 +295,7 @@ export default function VisitorApp() {
   function changeBrain(id: VisitorBrain) {
     if (temporaryInput.current) temporaryInput.current.value = '';
     if (brain === 'omni' && id !== 'omni') loadAbort.current?.abort();
+    setRemotePlay(false);
     setBrain(id);
     setNotice('');
     setLoadNote('');
@@ -470,6 +477,15 @@ export default function VisitorApp() {
       await sim.withVisitorSpeechFloor(async () => {
         if (activeVisit.current !== sim) return;
         const before = social.lines.length;
+        const model = villageLane && replyBrainSettings(sim.modelSettings, villageLane);
+        let source: import('../engine/types').ChatMessage['source'];
+        const think = async (role: string, task: string) => {
+          if (activeVisit.current !== sim || !model) throw new Error('Visit ended');
+          const result = await brainRouter.socialText(role, task, model);
+          if (!result) throw new Error('Brain unavailable');
+          source = result.source;
+          return result.text;
+        };
         if (move) {
           if (!social.talk(move)) {
             setNotice('Give them a little time, or ask someone else.');
@@ -479,12 +495,18 @@ export default function VisitorApp() {
           if (move.type === 'ask' && move.text) setDraft('');
           if (composerVisible) { closeComposer(); setLoomOpen(true); }
         } else {
-          social.step();
+          await social.step(model ? async (person, options) => {
+            const prompt = options.map((option,i) => (i+1) + '. ' + option).join('\n');
+            const answer = await think(rolePrompt(social, person), 'Choose your next move. Reply with one number only.\n' + prompt);
+            return Number(answer.trim().match(/^([1-5])(?:[.)]|$)/)?.[1]) - 1;
+          } : undefined);
           // Automatic playback skips quiet time, manual stepping preserves every turn.
-          for (let i = 0; !paused && i < 36 && social.lines.length === before; i++) social.step();
+          for (let i = 0; !paused && !rate && !model && i < 36 && social.lines.length === before; i++) social.step();
         }
+        if (model) await perform(social, before, think, BRAIN_LABELS[brain], () => source, !remote);
+        if (activeVisit.current !== sim) return;
         setTurn(social.turn);
-        await sim.playSocialTurn(social.lines.slice(before), !!move);
+        await sim.playSocialTurn(social.lines.slice(before), !!move, !!rate);
       });
     } catch {
       if (activeVisit.current === sim) setNotice('The voice paused. You can keep reading the Loom.');
@@ -497,12 +519,12 @@ export default function VisitorApp() {
     if (!entered || paused || composerVisible || waiting || micActive || performing) return;
     // Give each line a reading beat after speech, and the Traveler time to answer.
     const words = social.lines.at(-1)?.text.split(/\s+/).length ?? 0;
-    const delay = social.waitingForTraveler ? 20000 : !turn || sim.modelSettings.enableOmniTts ? 1250 : Math.min(7500, Math.max(3100, words * 245));
+    const delay = rate ? 1000 / rate : social.waitingForTraveler ? 20000 : !turn || sim.modelSettings.enableOmniTts ? 1250 : Math.min(7500, Math.max(3100, words * 245));
     const timer = window.setInterval(() => {
       if (!document.hidden && !document.querySelector('dialog[open]') && !welcomePending.current) void advance();
     }, delay);
     return () => window.clearInterval(timer);
-  }, [sim, entered, paused, composerVisible, waiting, micActive, turn, performing, sound]);
+  }, [sim, entered, paused, composerVisible, waiting, micActive, turn, performing, sound, rate, brain, !!villageLane, remotePlay]);
 
   function enter(on: boolean) {
     setEntered(true);
@@ -601,7 +623,7 @@ export default function VisitorApp() {
     const targetName = names.get(targetId) ?? speakerName;
     const authoredAnswer = toScribe ? answerVisitorScribe(line, isWholeMapEavesdrop(sim.modelSettings.proximityRadiusTiles)) : undefined;
     const socialAnswer = toScribe && !authoredAnswer ? social.answer(line) ?? (brain === 'story' ? social.describe() : undefined) : undefined;
-    const lane = authoredAnswer || socialAnswer ? { id: 'story' as const } : selectedLane;
+    const lane = (authoredAnswer || socialAnswer) && !selectedLane ? { id: 'story' as const } : selectedLane;
     if (!lane) {
       setDraft(originalDraft);
       setNotice('Set up the story brain in Settings. Draft kept.');
@@ -624,8 +646,6 @@ export default function VisitorApp() {
           villagerId === targetId && (toEveryone ? senderId !== sim.player.id : senderId === targetId);
         const replies = () => visitorThread(sim.conversations, sim.player.id, castIds).filter(isReply);
         const previousReplies = new Set(replies().map(({ id }) => id));
-        // Pass the comparison brain only to this reply. Ambient turns and the public
-        // story state never inherit a paid provider or treat a model's prose as an action.
         const replySettings = replyBrainSettings(sim.modelSettings, lane);
         const started = performance.now();
         try {
@@ -710,7 +730,8 @@ export default function VisitorApp() {
             <VillageView key={visitNumber} sim={sim} villagers={cast} settings={settings} aestheticSettings={AESTHETIC}
               sidebarOpen={false} visitorView casting={casting} visitorSpeakerId={speakerId} onVisitorSpeakerChange={setSpeakerId}
               onUpdateSettings={updateSettings} onOpenMonitor={() => undefined} />
-            {historyOpen && entered && <SocialHistory key={visitNumber} heads={loomHeads} village={social} close={() => setHistoryOpen(false)} />}
+            {historyOpen && entered && <SocialHistory key={visitNumber} heads={loomHeads} village={social} rate={rate} setRate={setSpeed} busy={performing}
+              brain={villageLane ? BRAIN_LABELS[villageLane.id] : 'Story Sim'} close={() => setHistoryOpen(false)} />}
             {!entered ? (
               <div className="z-entry">
                 <div className="z-entry-paper">
@@ -830,7 +851,7 @@ export default function VisitorApp() {
               <div className="z-setting">
                 <label htmlFor="z-brain">Story brain</label>
                 <div className="z-speaker-picker z-setting-picker">
-                  <select id="z-brain" value={brain} disabled={waiting} onChange={(event) => changeBrain(event.target.value as VisitorBrain)}>
+                  <select id="z-brain" value={brain} disabled={waiting || performing} onChange={(event) => changeBrain(event.target.value as VisitorBrain)}>
                     <option value="story">{BRAIN_LABELS.story}</option>
                     <option value="liquid-small">Liquid 350M</option>
                     {HOSTED_OMNI ? <option value="hosted-omni">Liquid Omni · Hosted</option> : null}
@@ -911,6 +932,8 @@ export default function VisitorApp() {
               {privateBrains.local && !selectedLane && (brain === 'ollama' || brain === 'pratt' || brain === 'nim' || brain === 'openrouter') ? (
                 <p className="z-notice">Configure on the Mac, then restart the app.</p>
               ) : null}
+              {remote && <label className="z-setting">Use for automatic turns (sends scene text, may incur charges)
+                <input type="checkbox" checked={remotePlay} disabled={performing} onChange={e => setRemotePlay(e.target.checked)} /></label>}
               {lastReply ? <p className="z-notice" role="status">{lastReply}</p> : null}
             </div>
             <div className="z-setting">
@@ -945,10 +968,10 @@ export default function VisitorApp() {
             <form method="dialog"><button className="z-primary" type="submit">Close</button></form>
             {brain !== 'story' ? <details className="z-settings-guide" key={brain}>
               <summary>About this brain</summary>
-              <p>Only direct replies use this brain. The village runs on Story Sim.</p>
+              <p>The brain plays the villagers and Scribe. Story Sim checks moves and supplies fallback lines.</p>
               {brain === 'omni' ? <p>1.6 GB download over Wi-Fi. Runs on this device.</p> : null}
               {brain === 'liquid-small' ? <p>About 300 MB. Runs on this device.</p> : null}
-              {brain === 'ollama' ? <p>Replies stay on this Mac.</p> : null}
+              {brain === 'ollama' ? <p>The village runs on this Mac.</p> : null}
               {brain === 'hosted-omni' ? <p>No model download. Omni voice applies to direct replies; the welcome and village stay on Light Voice.</p> : null}
               {brain === 'chatgpt' ? <p>OpenAI receives text only, not microphone audio.</p> : null}
               {brain === 'openrouter-session' ? <p>Test sends one sample request, not your story. Use a spend-limited key. Only favorites are saved; the key expires when you leave, after 20 minutes, or after 12 requests.</p> : null}

@@ -8,9 +8,50 @@ const point = (index: number) => {
 };
 const score = (v: number) => (v > 0 ? '+' : '') + Math.round(100 * v);
 
-export function SocialHistory({ village, heads, close }: {
+const colors = ['#99291d','#19695a','#805192','#216296','#a45612','#4d641c'];
+
+function Trends({ village, idx, selected, select, at }: {
+  village: SocialVillage; idx: number; selected: Person; select: (id: Person) => void; at: (turn: number) => void;
+}) {
+  const frames = village.trace;
+  const frame = frames[idx];
+  const span = Math.max(1, frames.length - 1);
+  const x = (i: number) => i * 200 / span;
+  const y = (v: number) => 31 - 28 * v;
+  return <div className="z-trends">
+    <div><b>Villager</b><b>Share the well</b><b>Try one bed</b></div>
+    {frame.people.map(({ id, stance }, j) => <div key={id} data-chosen={selected === id}>
+      <button style={{ color: colors[j] }} onClick={() => select(id)}>{CAST[id].name}</button>
+      {(['ration','trial'] as const).map(plan => (
+        <div key={plan} className="z-plot">
+          <svg viewBox="0 0 200 62" preserveAspectRatio="none" role="img" aria-label={CAST[id].name+' '+plan+' '+score(stance[plan])}
+            onClick={e => {
+              const r = e.currentTarget.getBoundingClientRect();
+              at(frames[Math.round((e.clientX-r.left)/r.width*span)].turn);
+              select(id);
+            }}>
+            {frames.map((f,i) => f.plans[plan].enacted && <rect key={i} x={x(i)} width={200/span+.2} height="62" fill="#27685420"/>)}
+            <path d="M0 31H200" stroke="#ad9073"/>
+            <path d={`M0 ${y(.53)}H200`} stroke="#925539" strokeDasharray="3 4"/>
+            <polyline points={frames.map((f,i)=>x(i)+','+y(f.people[j].stance[plan])).join(' ')}
+              stroke={colors[j]} strokeWidth="2" fill="none" vectorEffect="non-scaling-stroke"/>
+            <path d={`M${x(idx)} 0v62`} stroke="#492e22"/>
+            <circle cx={x(idx)} cy={y(stance[plan])} r="4" fill={colors[j]}/>
+          </svg>
+          <strong>{score(stance[plan])}</strong>
+        </div>
+      ))}
+    </div>)}
+    <div><span>Turns</span>{[0,1].map(i => <span key={i}>{frames[0].turn} — {village.turn}</span>)}</div>
+    <p>−100 to +100 · dashed line at +53 · green shading during agreements</p>
+  </div>;
+}
+
+export function SocialHistory({ village, heads, close, rate, setRate, brain, busy }: {
+  rate: number; setRate: (speed: number) => void; brain: string; busy: boolean;
   village: SocialVillage; heads: Map<string, string>; close: () => void;
 }) {
+  const [plots, showPlots] = useState(false);
   const [selected, select] = useState<Person>('stoyan');
   const [turn, seek] = useState<number>();
   const history = village.trace;
@@ -23,6 +64,15 @@ export function SocialHistory({ village, heads, close }: {
   const at = (t: number) => seek(t === village.turn ? undefined : t);
   return <section className="z-history" aria-label="Psychohistory">
     <header><h2>Psychohistory</h2><button onClick={close}>Close</button></header>
+    <div className="z-playback">
+      <button aria-pressed={!plots} onClick={() => showPlots(false)}>Trust</button>
+      <button aria-pressed={plots} onClick={() => showPlots(true)}>Beliefs</button>
+      <select aria-label="Simulation speed" value={rate} onChange={e => setRate(+e.target.value)}>
+        <option value="0">Story pace</option>
+        {[1,2,5,10].map(n => <option key={n} value={n}>{n} turn{n > 1 ? 's' : ''}/s · silent</option>)}
+      </select>
+    </div>
+    <p>{brain}{busy ? ' · performing…' : ''} · {current.phase}</p>
     <nav>{history.map((frame, i) => frame.phase !== history[i - 1]?.phase &&
       <button key={frame.turn} aria-pressed={frame.phase === current.phase && frame.turn <= current.turn && !history.slice(i+1, idx+1).some(f => f.phase !== frame.phase)}
         onClick={() => at(frame.turn)}>{frame.phase}</button>)}</nav>
@@ -30,7 +80,9 @@ export function SocialHistory({ village, heads, close }: {
       <input aria-label="Inspect turn" type="range" min={history[0].turn} max={village.turn} value={current.turn} onChange={e => at(+e.target.value)} />
       <button onClick={() => seek(undefined)}>{turn === undefined ? 'Live' : 'Latest'}</button>
     </label>
-    <div>{events.length ? events.map(l => <p key={l.id}><b>{l.speaker}{l.listener && ' → ' + l.listener}</b> {l.text}</p>) : 'Listening'}</div>
+    {plots ? <Trends village={village} idx={idx} selected={selected} select={select} at={at}/> : null}
+    <div>{events.length ? events.map(l => <p key={l.id}><b>{l.speaker}{l.listener && ' → ' + l.listener}</b> {l.text} {l.brain && <small>· {l.brain}</small>}</p>) : 'Listening'}</div>
+    {!plots && <>
     <svg viewBox="0 0 440 267" aria-label="Trust from the selected villager to each other person">
       {PEOPLE.map((id, i) => {
         if (id === selected) return null;
@@ -49,7 +101,7 @@ export function SocialHistory({ village, heads, close }: {
         </g>;
       })}
     </svg>
-    <p>Trust from {CAST[selected].name} · dotted lines use the default of 76</p>
+    <p>Trust from {CAST[selected].name} · dotted lines use the default of 76</p></>}
     <h3>{CAST[selected].name}</h3><p>{person.objective}</p>
     {(['ration','trial'] as const).map(plan => {
       const value = person.stance[plan];

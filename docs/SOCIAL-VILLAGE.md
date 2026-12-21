@@ -33,7 +33,7 @@ Stoyan can promise one bed once he hears Tsveta’s terms. Both must commit. Fou
 
 ## Scene structure
 
-The first six speeches are authored. Each changes the listener’s stance using the same persuasion rules as an autonomous turn. Stoyan’s case for a canal makes Tsveta more open to a trial. Her question about feeding her family makes him hesitate. Their scores are distinct from their public promises.
+The first six speeches have authored intentions. Story Sim uses the written lines. A loaded brain improvises from each intention. Each changes the listener’s stance using the same persuasion rules as an autonomous turn. Stoyan’s case for a canal makes Tsveta more open to a trial. Her question about feeding her family makes him hesitate. Their scores are distinct from their public promises.
 
 The full jar brings the argument to a decision. Tsveta asks the Traveler to intervene. An earlier introduction between her and Stoyan can bypass this scene. Otherwise the Traveler has twenty seconds during automatic play. Silence leaves the next move to the village.
 
@@ -46,6 +46,8 @@ After the opening, the engine favors a reply from the listener on the same topic
 3. Reset, choose **Ask Rada to count** and ask the same questions. The Scribe knows that the tally is already in place.
 4. Open the network icon beside Cast on the local preview, or enter with `?debug=history`. Click a portrait to see whom that villager trusts. Select a phase or scrub through the last 240 turns to compare objectives, claims, belief changes, witnesses and pledges. Inspection leaves the simulation running. Pause to hold the current turn.
 
-The village runs locally with authored lines and seeded choices. A selected language model voices its own text in direct conversations. It receives the speaker’s current objective and local knowledge. Water advice and its immediate follow-up come directly from the simulation in every brain mode. Ordinary generated dialogue cannot create a binding agreement. Use the intervention controls for that.
+In Psychohistory, select **Beliefs** for twelve synchronized plots. Tap a plot to inspect a turn. The dashed line is the pledge threshold. Green bands mark active agreements. Speed controls set the delay between turns, skipping village speech audio at accelerated rates. Inference takes additional time. Closing the panel returns to story pace.
+
+A loaded on-device model handles the village, narration and direct replies. Remote services have an automatic turns checkbox because each turn can send several requests. The simulation keeps the authored prologue, decides who gets the floor and enforces consent and timing. When a speaker has several eligible moves the brain chooses from a shortlist. The speaker gets the [world rules](../src/app/social/brain.ts), their objective, trust, beliefs and recent exchanges. The Scribe receives the record and guidance on water decisions. Psychohistory marks failed or rejected lines that fall back to Story Sim. Generated dialogue alone cannot create a binding agreement.
 
 See [roles and claims](../src/app/social/cast.ts), [the opening](../src/app/social/scene.ts), [turn rules](../src/app/social/simulation.ts) and [paired runs](../src/app/social/simulation.test.ts).
