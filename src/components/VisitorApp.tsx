@@ -15,7 +15,6 @@ import { omniEngine } from '../ai/omniEngine';
 import { setDip } from '../ai/mixer';
 import { phononEngine } from '../ai/phononEngine';
 import { setPhononRoster } from '../ai/phononVoiceRecipe';
-import { CastPicker } from './CastPicker';
 import { actorFor, initialCasting } from '../art/needle/casting';
 import { stitchedHead } from '../art/needle/rig';
 import { createBrowserSimulation } from '../app/browserSimulation';
@@ -174,7 +173,7 @@ export default function VisitorApp() {
   const [remotePlay, setRemotePlay] = useState(false);
   const remote = !['story','omni','liquid-small','ollama'].includes(brain);
   const villageLane = remote && !remotePlay ? undefined : selectedLane;
-  const [casting, setCasting] = useState(initialCasting);
+  const [casting] = useState(initialCasting);
   const [speakerId, setSpeakerId] = useState(SCRIBE_ID);
   const [pendingSpeaker, setPendingSpeaker] = useState('');
   const [chronicle] = useState(() => new VisitorChronicle());
@@ -738,9 +737,8 @@ export default function VisitorApp() {
             }}><span className="z-control-glyph z-loom-glyph" aria-hidden="true">✣</span></button>
           </div> : <div />}
           <div className="z-tools">
-            {entered && (import.meta.env.DEV || new URLSearchParams(location.search).has('debug')) &&
-              <button type="button" aria-label="Psychohistory" title="Psychohistory" aria-pressed={historyOpen} onClick={() => setHistoryOpen(!historyOpen)}><Network /></button>}
-            <CastPicker cast={casting} onChange={setCasting} onOpen={() => dictation?.cancel()} />
+            {entered &&
+              <button type="button" className="z-network" aria-label="Network" title="Network · Psychohistory" aria-pressed={historyOpen} onClick={() => setHistoryOpen(!historyOpen)}><Network aria-hidden="true" /><span>Network</span></button>}
             <button type="button" className="z-audio" aria-label={sound ? 'Turn sound off' : 'Turn sound on'} aria-pressed={sound} onClick={() => entered ? setPlayback(!sound, !welcomeSpoken.current) : enter(true)}>
               {sound ? <Volume2 aria-hidden="true" /> : <VolumeX aria-hidden="true" />}
             </button>

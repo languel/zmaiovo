@@ -53,7 +53,7 @@ export function SocialHistory({ village, heads, close, rate, setRate, brain, bus
   rate: number; setRate: (speed: number) => void; brain: string; busy: boolean;
   village: SocialVillage; heads: Map<string, string>; close: () => void;
 }) {
-  const [tab, setTab] = useState(() => new URLSearchParams(location.search).get('debug') === 'network' ? 'Network' : 'Trust');
+  const [tab, setTab] = useState(() => new URLSearchParams(location.search).get('debug') === 'history' ? 'Trust' : 'Network');
   const [selected, select] = useState<Person>('stoyan');
   const [turn, seek] = useState<number>();
   const history = village.trace;

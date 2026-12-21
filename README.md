@@ -10,7 +10,7 @@ Zmaiovo is the visitor-facing piece. The world editor and broader research tools
 
 By dawn the well fills one jar. Six neighbours disagree about what to do next. Listen until someone asks for help, or approach anyone and carry their words across the village. A promise lasts one round. Trust and memory carry into the next.
 
-The village opens first. For recording, add `?debug=network` to the URL, enter and open **Psychohistory** beside Cast. The graph shares the live visit with the Loom. Close it to return to the cloth.
+The village opens first. After entering, tap **Network** to open the Psychohistory graph. The graph shares the live visit with the Loom. Close it to return to the cloth.
 
 [Two-minute video walkthrough](docs/FIRST-JAR-WALKTHROUGH.md) · [World rules and Psychohistory](docs/SOCIAL-VILLAGE.md) · [Dialogue brains](docs/BRAIN-COMPARISON.md)
 
@@ -31,7 +31,7 @@ A separate [private OpenAI pilot](docs/OPENAI-LIVE-DEMO.md) uses GPT-Live 1.2 fo
 
 ### Pattern book
 
-The village opens with the Balkan cast. Open **Cast** in the header, pick a role and choose a performer. **All performers** lets any of the 35 figures play any role. Choosing someone already on the map trades their roles. Story decisions, voices and dialogue stay with the roles. **Copy cast link** saves the lineup in a URL, for example `?cast=balkan&human-visitor=dara&stoyan=ognyan`. Use `?cast=classic` for the original ensemble. Numeric wardrobe links still work.
+The village opens with the Balkan cast. The cast picker is hidden. Existing cast links still select performers without changing story decisions or voices. Try `?cast=balkan&human-visitor=dara&stoyan=ognyan`. Use `?cast=classic` for the original ensemble. Numeric wardrobe links still work.
 
 Open [the classic cast](http://127.0.0.1:5184/catalog.html#cast) and choose **Wear** under any number of characters, then **View village**. The URL keeps that combination. Click a figure to see its front, side and back against linen, dark cloth or the village. In [Needlework](http://127.0.0.1:5184/catalog.html#needlework), change the seed to vary a motif. Reference numbers follow the original scan order. All stitches are generated in code.
 
