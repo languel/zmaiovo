@@ -1,0 +1,56 @@
+[
+  {
+    "seed": 27,
+    "steps": [
+      {
+        "press": "Enter quietly"
+      },
+      {
+        "press": "Network"
+      },
+      {
+        "set": "Story pace",
+        "value": "100"
+      },
+      {
+        "untilTurn": 50
+      },
+      {
+        "press": "Pause village"
+      },
+      {
+        "press": "Sentiment"
+      },
+      {
+        "screenshot": true
+      }
+    ]
+  },
+  {
+    "seed": 43,
+    "steps": [
+      {
+        "press": "Enter quietly"
+      },
+      {
+        "press": "Network"
+      },
+      {
+        "set": "Story pace",
+        "value": "100"
+      },
+      {
+        "untilTurn": 50
+      },
+      {
+        "press": "Pause village"
+      },
+      {
+        "press": "Frame all"
+      },
+      {
+        "screenshot": true
+      }
+    ]
+  }
+]

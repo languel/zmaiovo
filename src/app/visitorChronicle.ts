@@ -10,6 +10,7 @@ export const VISITOR_PROLOGUE = [
 
 export interface ChronicleLine {
   key: string;
+  source?: ChatMessage['source'];
   senderId: string;
   senderName: string;
   text: string;
@@ -50,7 +51,7 @@ export class VisitorChronicle {
 function toLine(key: string, message: ChatMessage, participants: string[], visitorId: string, visitorGroup?: true): ChronicleLine {
   const { senderId, senderName, text, timestamp } = message;
   return {
-    key, senderId, senderName, text, timestamp,
+    key, senderId, senderName, text, timestamp, source:message.source,
     kind: message.kind === 'narration' || senderId === 'narrator' ? 'narration' : 'speech',
     addresseeId: message.addresseeId ?? (senderId === visitorId ? (visitorGroup ? EVERYONE_ID : participants.find((id) => id !== visitorId)) : undefined),
   };

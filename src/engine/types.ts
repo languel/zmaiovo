@@ -326,6 +326,7 @@ export interface ChatMessage {
     | 'anthropic'
     | 'gemini'
     | 'github'
+    | 'browser-agent'
     | 'openrouter'
     | 'custom-api'
     | 'human-text'
@@ -481,7 +482,7 @@ export interface ModelSettings {
 export type VisitorTextOverride = (
   messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>,
   options: { maxTokens: number; temperature: number },
-) => Promise<{ text: string; durationMs: number }>;
+) => Promise<{ text: string; durationMs: number; source?: 'browser-agent' }>;
 export type ReplyModelSettings = ModelSettings & { visitorTextOverride?: VisitorTextOverride; compactVisitorPrompt?: boolean; visitorReplyVoice?: boolean };
 
 export type ModelStatus = 'unloaded' | 'loading' | 'ready' | 'error';

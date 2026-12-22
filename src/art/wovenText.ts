@@ -183,7 +183,7 @@ export class WovenText {
   }
 
   /** Lays one more character of a line; false when there is no room anywhere near. */
-  private place(line: LineState, ch: string, t: number, obstacles: WovenObstacle[], opts: WovenOptions): boolean {
+  private place(line: LineState, ch: string, t: number, obstacles: WovenObstacle[], opts: WovenOptions, retry = true): boolean {
     const size = opts.size * (line.kind === 'thought' ? 0.85 : 1);
     if (!line.started && !this.start(line, obstacles, opts)) return false;
     const adv = (opts.advance ?? advanceOf)(ch);
@@ -221,10 +221,10 @@ export class WovenText {
         line.heading = a;
         return true;
       }
-      // Blocked: widen the orbit and jump to a fresh spot, leaving a gap in the line.
-      line.orbit += size * 1.2;
+      // start() is deterministic. A second failure would retry the same spot forever.
+      if (!retry) return false;
       line.started = false;
-      return this.start(line, obstacles, opts) && this.place(line, ch, t, obstacles, opts);
+      return this.place(line, ch, t, obstacles, opts, false);
     }
     line.hx += Math.cos(preferred) * step;
     line.hy += Math.sin(preferred) * step;

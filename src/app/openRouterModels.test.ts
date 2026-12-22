@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { freeTextModels, isOpenRouterModelId, toggleOpenRouterFavorite } from './openRouterModels';
+import { paidOpenAIModels, freeTextModels, isOpenRouterModelId, toggleOpenRouterFavorite } from './openRouterModels';
 
 const row = (id: string, input = ['text'], output = ['text'], prompt = '0', completion = '0') => ({
   id, name: id, architecture: { input_modalities: input, output_modalities: output }, pricing: { prompt, completion },
@@ -29,4 +29,12 @@ describe('OpenRouter model choices', () => {
     expect(isOpenRouterModelId('openrouter/auto')).toBe(false);
     expect(isOpenRouterModelId('~liquid/chat:free')).toBe(true);
   });
+});
+
+it('lists only available paid interactive OpenAI picks with text output', () => {
+  const paid = (id: string) => row(id, ['text'], ['text'], '0.01');
+  expect(paidOpenAIModels({data: [
+    paid('openai/gpt-6.3-astra'), paid('openai/gpt-6.3-astra:batch'), paid('other/gpt-6-luna'),
+    row('openai/gpt-6-luna'), row('openai/gpt-6.2-sol', ['text'], ['image'], '1'),
+  ]}).map(m => m.id)).toEqual(['openai/gpt-6.3-astra']);
 });

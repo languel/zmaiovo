@@ -1,6 +1,6 @@
 import { useEffect, useState, type RefObject } from 'react';
 import { ChevronDown, Star } from 'lucide-react';
-import { fetchFreeTextModels, isOpenRouterModelId, readOpenRouterFavorites, saveOpenRouterFavorites, toggleOpenRouterFavorite, type OpenRouterModel } from '../app/openRouterModels';
+import { fetchTextCatalog, isOpenRouterModelId, readOpenRouterFavorites, saveOpenRouterFavorites, toggleOpenRouterFavorite, type OpenRouterModel } from '../app/openRouterModels';
 import { openRouterProblemMessage, type createTemporaryKeySession } from '../app/visitorTemporaryKey';
 
 const MANUAL = '__manual__';
@@ -15,6 +15,7 @@ export default function VisitorOpenRouter({ model, allowed, waiting, input, sess
   choose: (id: string) => void;
 }) {
   const [catalog, setCatalog] = useState<OpenRouterModel[]>([]);
+  const [paid, setPaid] = useState<OpenRouterModel[]>([]);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [refresh, setRefresh] = useState(0);
@@ -29,8 +30,8 @@ export default function VisitorOpenRouter({ model, allowed, waiting, input, sess
     const timer = setTimeout(() => controller.abort(), 10_000);
     setLoading(true);
     setFailed(false);
-    void fetchFreeTextModels(controller.signal).then((models) => {
-      if (!ignore) setCatalog(models);
+    void fetchTextCatalog(controller.signal).then((models) => {
+      if (!ignore) { setCatalog(models.free); setPaid(models.paid); }
     }).catch(() => { if (!ignore) setFailed(true); }).finally(() => {
       clearTimeout(timer);
       if (!ignore) setLoading(false);
@@ -40,10 +41,11 @@ export default function VisitorOpenRouter({ model, allowed, waiting, input, sess
 
   const valid = isOpenRouterModelId(selected.trim());
   const favorite = favorites.includes(selected.trim());
-  const isListed = catalog.some(({ id }) => id === selected);
+  const premium = paid.some(m => m.id === selected);
+  const isListed = premium || catalog.some(({ id }) => id === selected);
   // Keep a manual ID visible when returning to Settings, even outside the free catalog.
   const choosingManually = manual || (!!selected && !isListed && !favorite);
-  const names = new Map(catalog.map(({ id, label }) => [id, label]));
+  const names = new Map([...catalog, ...paid].map(({ id, label }) => [id, label]));
   function apply() {
     const id = selected.trim();
     const key = input.current;
@@ -76,9 +78,12 @@ export default function VisitorOpenRouter({ model, allowed, waiting, input, sess
           choose(value === MANUAL ? '' : value);
           setNote('');
         }}>
-          <option value="">{loading ? 'Loading free models…' : 'Choose a model'}</option>
+          <option value="">{loading ? 'Loading models…' : 'Choose a model'}</option>
           {favorites.length ? <optgroup label="Favorites">
-            {favorites.map((id) => <option key={id} value={id}>{names.get(id) ?? id}</option>)}
+            {favorites.map((id) => <option key={id} value={id}>{paid.some(m => m.id === id) ? names.get(id) + ' · Paid' : names.get(id) ?? id}</option>)}
+          </optgroup> : null}
+          {paid.length ? <optgroup label="OpenAI · Paid via OpenRouter">
+            {paid.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
           </optgroup> : null}
           {catalog.length ? <optgroup label="Free text models">
             {catalog.filter(({ id }) => !favorites.includes(id)).map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
@@ -100,8 +105,9 @@ export default function VisitorOpenRouter({ model, allowed, waiting, input, sess
       Model ID
       <input id="z-temporary-model" type="text" value={selected} placeholder="provider/model" autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={165} disabled={waiting || testing} onChange={(event) => choose(event.target.value)} />
     </label> : null}
-    {failed ? <p className="z-notice" role="status">Free list unavailable. <button type="button" className="underline" onClick={() => setRefresh((previous) => previous + 1)}>Retry</button></p> : null}
+    {failed ? <p className="z-notice" role="status">Model list unavailable. <button type="button" className="underline" onClick={() => setRefresh((previous) => previous + 1)}>Retry</button></p> : null}
     {!failed && !loading && !catalog.length ? <p className="z-notice" role="status">No free text models listed.</p> : null}
+    {premium && <p className="z-notice">Paid model. Use an OpenRouter key. Tests and village turns cost credits.</p>}
     {valid && !isListed ? <p className="z-notice">Not on the current free list. Check pricing before use.</p> : null}
     {!allowed ? <p className="z-notice" role="status">Use a normal browser tab to enter a key.</p> :
       model ? <div className="z-router-active">

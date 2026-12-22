@@ -1,3 +1,6 @@
+import { chosenMeeting, pledgeRecord, scribeIntent } from '../app/scribeDirector';
+import { connectVisitor } from '../app/visitorControls';
+import { createBrowserBrain, type AgentTurn } from '../app/browserBrain';
 import { VillageWalks, requestMeeting } from '../app/social/walks';
 import { perform, rolePrompt } from '../app/social/brain';
 import { SocialHistory } from './SocialHistory';
@@ -36,6 +39,7 @@ import { DEFAULT_AESTHETIC_SETTINGS } from '../utils/aestheticThemes';
 import { DEFAULT_WORLD_PACK_ID, findWorldPack } from '../world/packs';
 import { OpenAILiveDemo } from './OpenAILiveDemo';
 import { VillageView } from './VillageView';
+import { openAIModels } from '../app/openAIModels';
 import VisitorOpenRouter from './VisitorOpenRouter';
 import './visitor.css';
 
@@ -150,6 +154,14 @@ export default function VisitorApp() {
   const temporaryInput = useRef<HTMLInputElement>(null);
   const [temporaryKey] = useState(() => createTemporaryKeySession(setTemporaryModel, () => canAcceptTemporaryKey(window, navigator)));
   const [brain, setBrain] = useState<VisitorBrain>('story');
+  const [controlsEnabled, setControlsEnabled] = useState(() => import.meta.env.DEV &&
+    ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname) && new URLSearchParams(location.search).get('agent') === '1');
+  const [agentTurn, setAgentTurn] = useState<AgentTurn | null>(null);
+  const agent = useMemo(() => brain === 'browser-agent' && entered ? createBrowserBrain(setAgentTurn, () => {
+    setBrain('story');
+    setNotice('Browser agent timed out. Story Sim resumed.');
+  }) : null, [brain, entered]);
+  useEffect(() => agent?.connect(), [agent]);
   const [omniProgress, setOmniProgress] = useState(() => omniEngine.progress);
   const [smallProgress, setSmallProgress] = useState(() => brainRouter.textProgress);
   const [startingBrain, setStartingBrain] = useState<'omni' | 'liquid-small' | null>(null);
@@ -160,7 +172,9 @@ export default function VisitorApp() {
   const smallLoading = startingBrain === 'liquid-small' || smallProgress.status === 'loading';
   const loadAbort = useRef<AbortController | null>(null);
   const smallDeadline = useRef<ReturnType<typeof setTimeout> | undefined>();
+  const [openAIModel, setOpenAIModel] = useState(openAIModels[0].id);
   const selectedLane: BrainLane | undefined =
+    brain === 'browser-agent' ? (agent ? { id: brain, textOverride: agent.ask('Village', social.turn, social.describe()) } : undefined) :
     brain === 'story' ? { id: 'story' } :
     brain === 'omni' ? (omniProgress.status === 'ready' ? { id: 'omni', omniVoice } : undefined) :
     brain === 'liquid-small' ? (smallProgress.status === 'ready' ? { id: brain } : undefined) :
@@ -170,8 +184,9 @@ export default function VisitorApp() {
       id: brain, model: 'liquid-omni', baseUrl: HOSTED_OMNI, accessCode: hostedCode.current, omniVoice,
     } : undefined) :
     privateBrains.lane(brain);
+  if (selectedLane?.id === 'openai') selectedLane.model = openAIModel;
   const [remotePlay, setRemotePlay] = useState(false);
-  const remote = !['story','omni','liquid-small','ollama'].includes(brain);
+  const remote = !['browser-agent','story','omni','liquid-small','ollama'].includes(brain);
   const villageLane = remote && !remotePlay ? undefined : selectedLane;
   const [casting] = useState(initialCasting);
   const [speakerId, setSpeakerId] = useState(SCRIBE_ID);
@@ -488,7 +503,9 @@ export default function VisitorApp() {
         let source: import('../engine/types').ChatMessage['source'];
         const think = async (role: string, task: string) => {
           if (activeVisit.current !== sim || !model) throw new Error('Visit ended');
-          const result = await brainRouter.socialText(role + '\n' + sim.socialWalks!.describe(), task, model);
+          const part = role.match(/You play ([^.]+)\./)?.[1] ?? 'Scribe';
+          const settings = agent ? { ...model, visitorTextOverride: agent.ask(part, social.turn, social.describe()) } : model;
+          const result = await brainRouter.socialText(role + '\n' + sim.socialWalks!.describe(), task, settings);
           if (!result) throw new Error('Brain unavailable');
           source = result.source;
           return result.text;
@@ -519,7 +536,7 @@ export default function VisitorApp() {
         }
         setPending(undefined);
         social.commit(next);
-        if (model && move?.type !== 'send') await perform(social, before, think, BRAIN_LABELS[brain], () => source, !remote);
+        if (model && move?.type !== 'send') await perform(social, before, think, BRAIN_LABELS[brain], () => source, !remote && !agent);
         if (activeVisit.current !== sim) return;
         setTurn(social.turn);
         try {
@@ -585,6 +602,7 @@ export default function VisitorApp() {
 
   function resetVisit() {
     if (!entered || submitting.current) return;
+    if (agent) changeBrain('story');
     const nextVisit = newVisit();
     const keptSettings = { ...sim.modelSettings };
     // Retire the old simulation so delayed ambient turns cannot reappear in the new Loom.
@@ -637,10 +655,13 @@ export default function VisitorApp() {
     if (!entered || !line || submitting.current) return;
     if (window.matchMedia('(pointer: coarse)').matches) inputRef.current?.blur();
     setMicNote('');
-    const request = requestMeeting(originalDraft.trim(),targetId);
+    const directed = targetId === SCRIBE_ID;
+    const previous = story.at(-1);
+    const choice = directed && previous?.senderId === SCRIBE_ID && chosenMeeting(line, previous?.text);
+    const request = requestMeeting(choice || (directed ? line.replace(/^scribe[, ]+/i, '') : originalDraft.trim()),targetId);
     if (request) {
       if (socialBusy.current) setNotice('Let this voice finish, then ask again.');
-      else await advance({ type: 'send', request, text: originalDraft.trim() });
+      else await advance({ type: 'send', request, text: choice || originalDraft.trim() });
       return;
     }
     if (brain === 'story' && isPerson(targetId) && /\b(what (?:do you need|would you need|do you want|would it take)|what are your terms)\b/i.test(line)) {
@@ -651,8 +672,9 @@ export default function VisitorApp() {
     const toScribe = targetId === SCRIBE_ID;
     const toEveryone = targetId === EVERYONE_ID;
     const targetName = names.get(targetId) ?? speakerName;
-    const authoredAnswer = toScribe ? sim.socialWalks!.whereabouts(line) ?? answerVisitorScribe(line, isWholeMapEavesdrop(sim.modelSettings.proximityRadiusTiles)) : undefined;
-    const socialAnswer = toScribe && !authoredAnswer ? social.answer(line) ?? (brain === 'story' ? social.describe() : undefined) : undefined;
+    const record = toScribe && (brain === 'story' || scribeIntent(line) === 'record');
+    const authoredAnswer = record ? pledgeRecord(line, social.publicPlans) ?? sim.socialWalks!.whereabouts(line) ?? answerVisitorScribe(line, isWholeMapEavesdrop(sim.modelSettings.proximityRadiusTiles)) : undefined;
+    const socialAnswer = record && !authoredAnswer ? social.answer(line) ?? (brain === 'story' ? social.describe() : undefined) : undefined;
     const lane = (authoredAnswer || socialAnswer) && !selectedLane ? { id: 'story' as const } : selectedLane;
     if (!lane) {
       setDraft(originalDraft);
@@ -677,9 +699,12 @@ export default function VisitorApp() {
         const replies = () => visitorThread(sim.conversations, sim.player.id, castIds).filter(isReply);
         const previousReplies = new Set(replies().map(({ id }) => id));
         const replySettings = replyBrainSettings(sim.modelSettings, lane);
+        if (agent && replySettings) {
+          replySettings.visitorTextOverride = agent.ask(toScribe ? 'Scribe' : targetName, social.turn, social.briefing() + '\n' + sim.socialWalks!.describe());
+        }
         const started = performance.now();
         try {
-          if (toScribe) await sim.sendUserTextToScribe(line, sound, authoredAnswer ?? socialAnswer, replySettings);
+          if (toScribe) await sim.sendUserTextToScribe(line, sound, authoredAnswer ?? socialAnswer, authoredAnswer ? undefined : replySettings);
           else if (toEveryone) await sim.sendUserTextToEveryone(line, sound, replySettings);
           else await sim.sendUserTextToVillager(targetId, line, sound, false, replySettings);
           const reply = replies().reverse().find(({ id }) => !previousReplies.has(id));
@@ -718,6 +743,34 @@ export default function VisitorApp() {
       void submitMessage(text, recipient);
     };
   });
+
+  const controlState = useRef<() => {entered: boolean}>(() => ({entered: false}));
+  useLayoutEffect(() => {
+    controlState.current = () => ({
+      entered, paused, brain, waiting, performing, turn: social.turn, phase: social.phase, seed: social.seed,
+      scene: social.briefing(), positions: sim.socialWalks?.describe(), speakerId,
+      recipients: Object.fromEntries(names), traveler: {x:sim.player.x, y:sim.player.y},
+      map: {width:sim.map.width,height:sim.map.height}, proposals: social.publicPlans,
+      recent: story.slice(-12).map(line => ({speaker:line.senderName,text:line.text,source:line.source})),
+      agentPending: !!agentTurn, notice, agenda: social.agenda,
+      actors: cast.map(({id}) => {
+        const actor = sim.runtimes.get(id);
+        return {id, x: actor?.x, y: actor?.y};
+      }),
+    });
+  });
+  useEffect(() => {
+    if (!controlsEnabled || !appFrame.current) return;
+    return connectVisitor(appFrame.current, {
+      state: () => controlState.current(),
+      ready: () => controlState.current().entered,
+      move(x,y) {
+        if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0 || x >= sim.map.width || y >= sim.map.height) return false;
+        sim.movePlayerTo(x,y);
+        return true;
+      },
+    });
+  }, [controlsEnabled, sim]);
 
   return (
     <div className="zmaiovo" ref={appFrame} data-large-text={largeText || undefined}>
@@ -866,6 +919,9 @@ export default function VisitorApp() {
           </div>
           ) : null}
         </main>
+        {agentTurn && <button type="button" key={agentTurn.id} className="z-agent-call" onClick={() => preferences.current?.showModal()}>
+          {agentTurn.role} · Awaiting agent
+        </button>}
         <dialog ref={preferences} className="z-help z-settings-dialog" aria-labelledby="z-settings-title" onClose={() => {
           setConfirmReset(false);
           if (hostedInput.current) hostedInput.current.value = '';
@@ -884,6 +940,7 @@ export default function VisitorApp() {
                 <div className="z-speaker-picker z-setting-picker">
                   <select id="z-brain" value={brain} disabled={waiting || performing} onChange={(event) => changeBrain(event.target.value as VisitorBrain)}>
                     <option value="story">{BRAIN_LABELS.story}</option>
+                    <option value="browser-agent">Browser agent · WebMCP</option>
                     <option value="liquid-small">Liquid 350M</option>
                     {HOSTED_OMNI ? <option value="hosted-omni">Liquid Omni · Hosted</option> : null}
                     <option value="omni">{handheldApple ? 'Liquid Omni · On device (experimental)' : 'Liquid Omni · On device'}</option>
@@ -893,6 +950,23 @@ export default function VisitorApp() {
                   <ChevronDown aria-hidden="true" />
                 </div>
               </div>
+              {brain === 'browser-agent' && <div className="z-agent">
+                <p className="z-notice">Your browser agent can read scene text and Traveler messages, speak as the Scribe and villagers, and choose moves. Close Settings to let the village advance.</p>
+                {agentTurn && <form key={agentTurn.id} onSubmit={e => {
+                  e.preventDefault();
+                  window.zmaiovoBrain?.answer(agentTurn.id, String(new FormData(e.currentTarget).get('reply') ?? ''));
+                }}>
+                  <strong>{agentTurn.role} · Turn {agentTurn.turn}</strong>
+                  <details><summary>Scene and role</summary>
+                    <p>{agentTurn.scene}</p>
+                    {agentTurn.messages.slice(0,-1).map((m,i) => <p key={i}>{m.content}</p>)}
+                  </details>
+                  <p>{agentTurn.messages.at(-1)?.content}</p>
+                  <textarea aria-label="Agent reply" name="reply" required maxLength={1200} />
+                  <button type="submit" className="z-brain-action">Answer turn</button>
+                </form>}
+                <button type="button" className="z-brain-action" onClick={() => changeBrain('story')}>Return to Story Sim</button>
+              </div>}
               {brain === 'omni' ? <>
                 {handheldApple ? <p className="z-notice">Safari may close the tab while loading (1.6 GB).</p> : null}
                 {omniProgress.status !== 'ready' && !omniLoading ? <button type="button" className="z-brain-action" disabled={smallLoading} onClick={loadOmni}>
@@ -953,13 +1027,25 @@ export default function VisitorApp() {
                   </>}
                 </>) : null}
               {brain === 'openrouter-session' ? <VisitorOpenRouter model={temporaryModel} allowed={temporaryAllowed} waiting={waiting}
-                input={temporaryInput} session={temporaryKey} selected={routerSelection} choose={setRouterSelection} /> : null}
+                input={temporaryInput} session={temporaryKey} selected={routerSelection} choose={id => { setRemotePlay(false); setRouterSelection(id); }} /> : null}
               {privateBrains.local && brain === 'chatgpt' ? <>
                 {(privateBrains.siwc.connected || privateBrains.siwc.signedIn) ? <button type="button" className="z-brain-action" onClick={privateBrains.disconnect} disabled={waiting}>Disconnect ChatGPT</button> :
                  privateBrains.siwc.enabled ? <button type="button" className="z-brain-action" onClick={privateBrains.connect} disabled={privateBrains.polling}>Sign in with ChatGPT</button> :
                    <p className="z-notice">Enable the private sign-in pilot and open the Mac loopback URL in the handoff.</p>}
                 {privateBrains.signInNote ? <p className="z-notice" role="status">{privateBrains.signInNote}</p> : null}
               </> : null}
+              {import.meta.env.DEV && privateBrains.local && brain === 'openai' && <>
+                <label className="z-setting">Model
+                  <select aria-label="OpenAI model" value={openAIModel} disabled={waiting || performing} onChange={e => {
+                    setRemotePlay(false);
+                    setOpenAIModel(e.target.value);
+                  }}>
+                    {openAIModels.map(m => <option key={m.id} value={m.id}>{m.label}</option>)}
+                  </select>
+                </label>
+                <p className="z-notice">{selectedLane ? 'OpenAI receives scene text. Model access and API charges depend on your project.' :
+                  'Set ZMAIOVO_OPENAI_API_KEY in .env.local and restart the local server.'}</p>
+              </>}
               {privateBrains.local && !selectedLane && (brain === 'ollama' || brain === 'pratt' || brain === 'nim' || brain === 'openrouter') ? (
                 <p className="z-notice">Configure on the Mac, then restart the app.</p>
               ) : null}
@@ -977,6 +1063,11 @@ export default function VisitorApp() {
                 <ChevronDown aria-hidden="true" />
               </div>
             </div>
+            <label className="z-setting"><span>Traveler controls for agents</span><span className="z-setting-check">
+              <input type="checkbox" checked={controlsEnabled} onChange={e => setControlsEnabled(e.target.checked)} />
+              <span className="z-check-stitch" aria-hidden="true"><Check /></span>
+            </span></label>
+            {controlsEnabled && <p className="z-notice">Agents can read the Loom, speak as you and operate this visit, including settings and reset. Turn off to disconnect.</p>}
             <label className="z-setting"><span>Village music</span><span className="z-setting-check">
               <input type="checkbox" checked={musicOn} onChange={(event) => {
                 setMusicOn(event.target.checked);

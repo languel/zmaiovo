@@ -1,4 +1,5 @@
 import type { VisitorTextOverride } from '../engine/types';
+import { openAIModels } from './openAIModels';
 import { isOpenRouterModelId, LIQUID_FREE_MODEL } from './openRouterModels';
 
 export const OPENROUTER_CHAT = 'https://openrouter.ai/api/v1/chat/completions';
@@ -79,16 +80,15 @@ export function createTemporaryKeySession(
       throw new OpenRouterProblem('expired');
     }
     if (session.busy) throw new OpenRouterProblem('busy');
+    const reasoning = openAIModels.some(m => m.id.startsWith('gpt-6') && session.model === 'openai/' + m.id);
     const body = JSON.stringify({
       model: session.model,
       messages: messages.slice(-MAX_MESSAGES),
-      // This free Liquid route counts thinking toward the same cap and rejects
-      // disabling reasoning. Leave room for the spoken reply; do not raise the
-      // ceiling on manually selected (potentially paid) models.
-      max_tokens: session.model === LIQUID_FREE_MODEL
+      // Reasoning counts toward the output cap. Keep unrelated manual models capped.
+      max_tokens: reasoning || session.model === LIQUID_FREE_MODEL
         ? 1024
         : Math.max(32, Math.min(256, options.maxTokens)),
-      temperature: options.temperature,
+      ...(reasoning ? { reasoning: { effort: 'low' } } : { temperature: options.temperature }),
       stream: false,
     });
     if (body.length > MAX_JSON) throw new OpenRouterProblem('large');

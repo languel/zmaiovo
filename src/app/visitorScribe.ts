@@ -17,7 +17,7 @@ export function answerVisitorScribe(question: string, wholeVillage = true): stri
   if (/\b(?:dictat(?:e|ion)|microphone|mic|voice input)\b/.test(text)) {
     return 'Open the speech bubble and tap the little microphone, if your browser offers one. Speak, then pause to send. Tap Stop if you’d rather keep your words as a draft.';
   }
-  if (/\b(?:sound|audio|volume|mute|unmute|light voice|voices?|silent|cant hear|cannot hear)\b/.test(text)) {
+  if (!/\b(?:sounds? like|sound of)\b/.test(text) && /\b(?:sound|audio|volume|mute|unmute|light voice|voices?|silent|cant hear|cannot hear)\b/.test(text)) {
     return 'See the speaker at the top? Touch it to let the village sound through or quiet it again. On your first visit, the voices can take a moment to arrive.';
   }
   if (/\b(?:follow|overhear|eavesdrop|listen in|long press|long tap)\b/.test(text)) {

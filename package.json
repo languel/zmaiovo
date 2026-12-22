@@ -15,6 +15,7 @@
     "assets:village": "node --experimental-strip-types scripts/embroidery/village.mjs",
     "assets:balkan": "node --experimental-strip-types scripts/generateBalkanMythAssets.mjs",
     "sim:headless": "vite-node scripts/headless-run.ts",
+    "sim:compare": "vite-node scripts/compare-villages.ts",
     "export:showcase": "vite-node scripts/export-showcase.ts --"
   },
   "dependencies": {

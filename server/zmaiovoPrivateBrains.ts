@@ -1,4 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { openAIModels } from '../src/app/openAIModels';
 import type { Plugin } from 'vite';
 
 const PREFIX = '/__zmaiovo_brains';
@@ -8,7 +9,7 @@ const MODELS = /^[a-z0-9][a-z0-9_.:/-]{0,127}$/i;
 const HOST = /^(?:127\.0\.0\.1|localhost|\[::1\])(?::[0-9]{1,5})?$/;
 const LOCAL_PEERS = new Set(['::1', '127.0.0.1', '::ffff:127.0.0.1']);
 type Environment = Readonly<Record<string, string | undefined>>;
-type ProviderId = 'pratt' | 'ollama' | 'openrouter' | 'nim';
+type ProviderId = 'pratt' | 'ollama' | 'openrouter' | 'openai' | 'nim';
 type Message = { role: 'system' | 'user' | 'assistant'; content: string };
 type Profile = {
   id: ProviderId;
@@ -26,6 +27,7 @@ function configuredModel(value?: string): string | null {
 
 function profiles(env: Environment): Profile[] {
   const pratt = env.PRATT_LLM_API_KEY?.trim();
+  const openAI = env.ZMAIOVO_OPENAI_API_KEY?.trim();
   const openRouter = env.OPENROUTER_API_KEY?.trim();
   const nvidia = env.NVIDIA_NIM_API_KEY?.trim() || env.NVIDIA_API_KEY?.trim();
   const openRouterModel = configuredModel(env.ZMAIOVO_OPENROUTER_MODEL);
@@ -43,6 +45,10 @@ function profiles(env: Environment): Profile[] {
     {
       id: 'openrouter', label: 'OpenRouter', model: openRouterModel, available: Boolean(openRouter && openRouterModel),
       endpoint: 'https://openrouter.ai/api/v1/chat/completions', key: openRouter,
+    },
+    {
+      id: 'openai', label: 'OpenAI', model: 'gpt-4.1-mini', available: Boolean(openAI),
+      endpoint: 'https://api.openai.com/v1/chat/completions', key: openAI,
     },
     {
       id: 'nim', label: 'NVIDIA NIM', model: nvidiaModel, available: Boolean(nvidia && nvidiaModel),
@@ -181,7 +187,7 @@ export function zmaiovoPrivateBrainsPlugin(env: Environment): Plugin {
             return json(res, 200, { providers: allProfiles.map(({ id, label, model, available }) => ({ id, label, model, available })) });
           }
 
-          const match = /^\/(pratt|ollama|openrouter|nim)\/chat\/completions$/.exec(path ?? '');
+          const match = /^\/(pratt|ollama|openrouter|openai|nim)\/chat\/completions$/.exec(path ?? '');
           if (!match || req.method !== 'POST') return json(res, 404, { error: 'Not found.' });
           if (req.headers.origin !== `http://${host}` || req.headers['content-type']?.split(';')[0] !== 'application/json') {
             return json(res, 403, { error: 'Expected a same-origin JSON request.' });
@@ -199,7 +205,8 @@ export function zmaiovoPrivateBrainsPlugin(env: Environment): Plugin {
             return json(res, 400, { error: 'Expected a JSON object under 48 KB.' });
           }
           const messages = textMessages(data.messages);
-          if (data.model !== profile.model || !messages) {
+          const model = profile.id === 'openai' ? openAIModels.find(m => m.id === data.model)?.id : profile.model;
+          if (!model || data.model !== model || !messages) {
             return json(res, 400, { error: 'Use the configured model and a text conversation ending in a visitor message.' });
           }
 
@@ -230,11 +237,12 @@ export function zmaiovoPrivateBrainsPlugin(env: Environment): Plugin {
               signal: AbortSignal.timeout(25_000),
               redirect: 'error',
               body: JSON.stringify({
-                model: profile.model,
+                model,
                 messages: profile.id === 'nim' ? nimMessages(messages) : messages,
                 stream: false,
-                max_tokens: maxTokens,
-                temperature: profile.id === 'ollama' ? 0.2 : 0.5,
+                ...(profile.id === 'openai' && model.startsWith('gpt-6')
+                  ? { max_completion_tokens: 2048, reasoning_effort: 'low', store: false }
+                  : { max_tokens: maxTokens, temperature: profile.id === 'ollama' ? 0.2 : 0.5 }),
                 ...(profile.id === 'ollama' ? { reasoning_effort: 'none' } : {}),
               }),
             });

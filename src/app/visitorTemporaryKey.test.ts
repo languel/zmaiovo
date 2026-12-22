@@ -109,7 +109,7 @@ describe('temporary OpenRouter key', () => {
     await testing;
   });
 
-  it('allows measured reasoning headroom for the tested free Liquid model only', async () => {
+  it('allows measured reasoning headroom for Liquid and premium GPT models', async () => {
     const network = vi.fn<typeof fetch>().mockImplementation(async () => reply());
     const lease = createTemporaryKeySession(vi.fn(), () => true, network);
     expect(lease.use(testKey, 'liquid/lfm-3-1.7b:free')).toBe(true);
@@ -118,5 +118,8 @@ describe('temporary OpenRouter key', () => {
     expect(lease.selectModel('liquid/lfm-3-1.7b')).toBe(true);
     await lease.settings(messages, { ...request, maxTokens: 900 });
     expect(JSON.parse(String(network.mock.calls[1][1]?.body)).max_tokens).toBe(256);
+    expect(lease.selectModel('openai/gpt-6.3-astra')).toBe(true);
+    await lease.settings(messages, request);
+    expect(JSON.parse(String(network.mock.calls[2][1]?.body))).toMatchObject({ max_tokens: 1024, reasoning: { effort: 'low' } });
   });
 });

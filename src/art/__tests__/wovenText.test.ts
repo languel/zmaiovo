@@ -67,3 +67,12 @@ describe('woven text', () => {
     expect(run()).toBe(run());
   });
 });
+
+it('stops when a free starting point cannot fit the next glyph', () => {
+  const w = new WovenText();
+  const speaker = { id: 'a', x: 400, y: 300, text: 'W', lineId: '1', kind: 'speech' as const, colour: '#a00' };
+  const wide = { ...opts, advance: () => 1000 };
+  w.update(0, [speaker], [], wide);
+  w.update(1, [speaker], [], wide);
+  expect(w.letters).toHaveLength(0);
+});

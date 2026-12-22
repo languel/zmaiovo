@@ -213,8 +213,7 @@ html:has(.zmaiovo), body:has(.zmaiovo), #root:has(> .zmaiovo) { overflow: hidden
 .z-choice button, .z-history button { color: var(--z-red); border: 1px dashed var(--z-seam); padding: .4rem .6rem; min-height: 36px; }
 .z-history { --z-trust: #245b96; --z-distrust: #d9a500; container-type: size; position: absolute; inset: 0; z-index: 4; background: var(--z-weave), var(--z-linen); padding: .9rem; overflow: auto; font-size: .92rem; line-height: 1.32; }
 .z-history > * { max-width: 40rem; margin: 0 auto .5rem; }
-.z-history :is(header, nav, label, .z-belief) { display: flex; align-items: center; gap: .5rem; justify-content: space-between; }
-.z-history nav { justify-content: start; flex-wrap: wrap; }
+.z-history :is(header, label, .z-belief) { display: flex; align-items: center; gap: .5rem; justify-content: space-between; }
 .z-history h2, .z-history h3 { color: var(--z-red); font-weight: bold; font-size: 1.2rem; }
 .z-history [aria-pressed=true] { background: var(--z-red); color: white; }
 .z-history input { flex: 1; min-width: 4rem; }
@@ -224,7 +223,6 @@ html:has(.zmaiovo), body:has(.zmaiovo), #root:has(> .zmaiovo) { overflow: hidden
 .z-belief { border-block-start: 1px dashed var(--z-seam); padding-top: .4rem; flex-wrap: wrap; }
 .z-history g:focus { outline: none; }
 .z-history g:focus-visible circle { stroke-dasharray: 4 2; stroke: var(--z-red); stroke-width: 4; }
-.z-history nav { flex-wrap: nowrap; justify-content: start; overflow-x: auto; white-space: nowrap; }
 .z-playback { display: flex; gap: .3rem; flex-wrap: wrap; }
 .z-history header select { margin-left: auto; color: var(--z-red); border: 1px dashed var(--z-seam); padding: .25rem; background: transparent; min-height: 40px; cursor: pointer; }
 .z-history small { color: var(--z-muted); font-size: .83rem; }
@@ -258,9 +256,9 @@ html:has(.zmaiovo), body:has(.zmaiovo), #root:has(> .zmaiovo) { overflow: hidden
 .z-key-distrust::before { border-color: var(--z-distrust); }
 .z-web g[aria-pressed=true] > circle { fill: #ebd7b6; }
 .z-history .z-web rect + text { font-weight: normal; stroke: none; }
-.z-web-tools { display: flex; justify-content: center; gap: .35rem; }
-.z-history .z-web-tools button svg { width: 1.1rem; height: 1.1rem; margin: auto; }
-.z-history .z-web > svg { touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; overflow: hidden; max-width: none; height: max(17rem, 100cqh - 17rem); }
+.z-history .z-frame-all { margin-left: auto; display: grid; place-items: center; width: 44px; height: 44px; background: var(--z-weave), var(--z-paper); }
+.z-history .z-frame-all svg { width: 1.1rem; height: 1.1rem; margin: auto; }
+.z-history .z-web > svg { touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; overflow: hidden; max-width: none; height: max(17rem, 100cqh - 14.5rem); }
 .z-web > svg:active, .z-web > svg:active g { cursor: grabbing; }
 .z-web svg > g { cursor: grab; }
 .z-web image { pointer-events: none; }
@@ -274,12 +272,11 @@ html:has(.zmaiovo), body:has(.zmaiovo), #root:has(> .zmaiovo) { overflow: hidden
 .z-history .z-history-close svg { width: 1.25rem; height: 1.25rem; }
 .z-history .z-web { max-width: none; }
 .z-web > p { max-width: 40rem; margin-inline: auto; }
-.z-history .z-web-tools button { min-width: 42px; min-height: 40px; }
 @media (max-width: 700px) {
   .z-history { padding: .25rem .55rem; }
   .z-history > * { margin-bottom: .25rem; }
   .z-history .z-playback button { min-height: 40px; }
-  .z-history .z-web > svg { height: max(16rem, 100cqh - 16rem); }
+  .z-history .z-web > svg { height: max(16rem, 100cqh - 13.5rem); }
 }
 @container (max-width: 330px) {
   .z-history .z-playback { gap: .2rem; }
@@ -300,3 +297,8 @@ html:has(.zmaiovo), body:has(.zmaiovo), #root:has(> .zmaiovo) { overflow: hidden
   .z-history header h2 { font-size: 1.06rem; }
   .z-history header select { gap: .25rem; white-space: nowrap; }
 }
+
+.z-agent-call { position: absolute; top: 3.3rem; left: 50%; transform: translateX(-50%); z-index: 8; background: var(--z-weave), var(--z-paper); color: var(--z-red); border: 1px dashed var(--z-seam); padding: .55rem; white-space: nowrap; }
+.z-agent form { margin-block: .5rem; }
+.z-agent form p { white-space: pre-wrap; font-size: .9rem; margin-block: .5rem; }
+.z-agent textarea { display: block; width: 100%; border: 1px dashed var(--z-seam); background: var(--z-paper); padding: .45rem; }

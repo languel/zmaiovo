@@ -51,19 +51,24 @@ The full jar brings the argument to a decision. Tsveta asks the Traveler to inte
 
 After the opening, the engine favors a reply from the listener on the same topic. An offer and its commitments take priority, and a first watering gets time to show its result. Autonomous appeals and relays cannot reuse a spoken line for 48 turns. Renewing a lapsed agreement requires a fresh argument. In automatic playback, quiet turns pass quickly.
 
-## Rehearsal and Psychohistory
+## Psychohistory
 
-See the [recording plan](FIRST-JAR-WALKTHROUGH.md) for one complete take. Every URL opens on the village. After entering, tap **Network** to open Psychohistory. Use the Trust and Beliefs tabs to switch views.
+Enter the village and tap **Network**. The three views share the same visit and inspected turn.
 
-1. Enter quietly with the default seed 27. Pause and step to turn seven, or wait for Tsveta’s question.
-2. Choose **Water one row of beans** and follow the offer and two commitments. At turn 15 look for the red thread. Ask the Scribe what to do with the well water, then ask what happens next.
-3. Reset, choose **Ask Rada to count** and ask the same questions. The Scribe knows that the tally is already in place.
-4. Open **Network** and select **Trust**. The optional `?debug=history` link starts the panel on Trust. Click a portrait to see whom that villager trusts. Select a phase or scrub through the last 240 turns to compare objectives, claims, belief changes, witnesses and pledges. Inspection leaves the simulation running. Pause to hold the current turn.
+- **Network** opens first. Select a portrait to see that villager’s stance in the proposal backgrounds. Select a proposal to see each villager’s stance in their portrait ring. Green means for, brown means unsure and red means against. The strongest lines follow your selection. Other connections remain faint.
+- **Sentiment** ranks proposals by supporters, breaking ties by fewer opponents. Each strip shows the distribution over time, with opposition above uncertainty and support below. Blank stretches mean the proposal was off the agenda. The counts and portraits beside each strip show the inspected turn. A supporter has not necessarily made a pledge.
+- **Trust** shows how the selected villager regards each neighbour. A neighbour may feel differently in return. Blue dotted curves show trust and yellow ones show distrust. Thicker curves indicate higher scores. An asterisk marks the default score of 76. The optional `?debug=history` link opens this tab when you enter Psychohistory.
 
-In Psychohistory, select **Beliefs** for synchronized plots of the current objectives. Tap a plot to inspect a turn. The dashed line is the pledge threshold. Green bands mark active agreements. Speed controls set the delay between turns, skipping village speech audio at accelerated rates. Inference takes additional time. Closing the panel returns to story pace.
+### Moving around
+
+Drag the background to pan. Pinch or use the mouse wheel to zoom. Drag a portrait or proposal to pin it and double-click it to release it. **Frame all** is the corner glyph beside the tabs. It fits the graph while keeping pinned positions. To restart the story, use **Settings → Reset story**.
+
+Scrub the timeline to inspect up to 240 recorded turns. The phase name follows the inspected turn. Tap **Latest** to return to the live edge. You can also tap a Sentiment strip to inspect a turn. Inspection leaves the simulation running. Use the village pause button to hold it still.
+
+**Story pace** offers speeds up to 100×. Accelerated turns skip speech audio. Model inference takes additional time. Closing Psychohistory restores normal pacing.
+
+See [The first jar](FIRST-JAR-WALKTHROUGH.md) for the original rehearsal plan.
 
 A loaded on-device model handles the village, narration and direct replies. Remote services have an automatic turns checkbox because each turn can send several requests. The simulation keeps the authored prologue, decides who gets the floor and enforces consent and timing. When a speaker has several eligible moves the brain chooses from a shortlist. The speaker gets the [world rules](../src/app/social/brain.ts), their objective, trust, beliefs and recent exchanges. The Scribe receives the record and guidance on water decisions. Psychohistory marks failed or rejected lines that fall back to Story Sim. Generated dialogue alone cannot create a binding agreement.
 
 See [roles and claims](../src/app/social/cast.ts), [the opening](../src/app/social/scene.ts), [turn rules](../src/app/social/simulation.ts) and [paired runs](../src/app/social/simulation.test.ts).
-
-Tap **Network** to see the village graph. Select a portrait to inspect trust and inclination. Select a proposal to compare its supporters and opponents. The dotted purple curves show trust, solid green lines show support and dashed red lines show opposition. Drag the cloth to pan. Pinch, scroll or use the zoom controls. Drag a node to pin it, double-click to release it, or reset the view to free all nodes.

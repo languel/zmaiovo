@@ -6,6 +6,7 @@ import { zmaiovoPrivateBrainsPlugin } from './zmaiovoPrivateBrains';
 const localhostFetch = globalThis.fetch;
 const env = {
   PRATT_LLM_API_KEY: 'fake-pratt',
+  ZMAIOVO_OPENAI_API_KEY: 'fake-openai',
   OPENROUTER_API_KEY: 'fake-openrouter',
   ZMAIOVO_OPENROUTER_MODEL: 'liquid/lfm-fixture:free',
   NVIDIA_NIM_API_KEY: 'fake-nim',
@@ -69,12 +70,13 @@ describe('Zmaiovo local comparison HTTP routes', () => {
       { id: 'pratt', label: 'PrattLLM', model: 'pratt-qwen', available: true },
       { id: 'ollama', label: 'Ollama (this Mac)', model: 'lfm3-1.7b-pi:latest', available: true },
       { id: 'openrouter', label: 'OpenRouter', model: 'liquid/lfm-fixture:free', available: true },
+      { id: 'openai', label: 'OpenAI', model: 'gpt-4.1-mini', available: true },
       { id: 'nim', label: 'NVIDIA NIM', model: 'nvidia/llm-fixture', available: false },
     ]);
     expect(JSON.stringify(result)).not.toMatch(/fake-|https:/);
   });
 
-  it('routes four fixed providers and strips extra model output/client tool fields', async () => {
+  it('routes five fixed providers and strips extra model output/client tool fields', async () => {
     const upstream = vi.fn(async (_url: unknown, _options: RequestInit | undefined) => mockReply());
     vi.stubGlobal('fetch', upstream);
     const { post } = await start();
@@ -82,6 +84,7 @@ describe('Zmaiovo local comparison HTTP routes', () => {
       ['pratt', 'pratt-qwen', 'https://llm.pratt.edu/v1/chat/completions', 'fake-pratt'],
       ['ollama', 'lfm3-1.7b-pi:latest', 'http://127.0.0.1:11434/v1/chat/completions', ''],
       ['openrouter', 'liquid/lfm-fixture:free', 'https://openrouter.ai/api/v1/chat/completions', 'fake-openrouter'],
+      ['openai', 'gpt-4.1-mini', 'https://api.openai.com/v1/chat/completions', 'fake-openai'],
       ['nim', 'nvidia/llm-fixture', 'https://integrate.api.nvidia.com/v1/chat/completions', 'fake-nim'],
     ]) {
       const response = await post(id, body(model));
@@ -97,14 +100,27 @@ describe('Zmaiovo local comparison HTTP routes', () => {
     }
   });
 
+  it('allows premium OpenAI models only from the picker', async () => {
+    const upstream = vi.fn(async (_url: unknown, _options: RequestInit | undefined) => mockReply());
+    vi.stubGlobal('fetch', upstream);
+    const { post } = await start();
+    expect((await post('openai', body('unlisted'))).status).toBe(400);
+    expect((await post('openai', body('gpt-6.3-astra'))).status).toBe(200);
+    expect(upstream).toHaveBeenCalledOnce();
+    expect(JSON.parse(String(upstream.mock.calls[0][1]?.body))).toMatchObject({
+      model: 'gpt-6.3-astra', max_completion_tokens: 2048, reasoning_effort: 'low', store: false,
+    });
+  });
+
   it('rejects proxying, cross-origin access, unauthorized models, and nontext messages before spending', async () => {
     const upstream = vi.fn(async () => mockReply());
     vi.stubGlobal('fetch', upstream);
-    const { get, post } = await start({ ...env, OPENROUTER_API_KEY: undefined });
+    const { get, post } = await start({ ...env, ZMAIOVO_OPENAI_API_KEY: undefined, OPENROUTER_API_KEY: undefined });
     expect((await get('/status', { 'X-Forwarded-For': '203.0.113.1' })).status).toBe(403);
     expect((await post('pratt', body('pratt-qwen'), { Origin: 'https://elsewhere.invalid' })).status).toBe(403);
     expect((await post('pratt', body('unauthorized-model'))).status).toBe(400);
     expect((await post('pratt', { ...body('pratt-qwen'), messages: [{ role: 'user', content: [{ type: 'image_url' }] }] })).status).toBe(400);
+    expect((await post('openai', body('gpt-4.1-mini'))).status).toBe(503);
     expect((await post('openrouter', body('liquid/lfm-fixture:free'))).status).toBe(503);
     expect(upstream).not.toHaveBeenCalled();
   });

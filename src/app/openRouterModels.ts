@@ -1,3 +1,4 @@
+import { openAIModels } from './openAIModels';
 export const OPENROUTER_MODELS = 'https://openrouter.ai/api/v1/models';
 export const LIQUID_FREE_MODEL = 'liquid/lfm-3-1.7b:free';
 const FAVORITES_KEY = 'zmaiovo:openrouter-favorites-v1';
@@ -36,12 +37,27 @@ export function freeTextModels(payload: unknown): OpenRouterModel[] {
   return [...models.values()].sort((a, b) => a.label.localeCompare(b.label) || a.id.localeCompare(b.id));
 }
 
-export async function fetchFreeTextModels(signal: AbortSignal): Promise<OpenRouterModel[]> {
+export function paidOpenAIModels(payload: unknown): OpenRouterModel[] {
+  const { data } = objectFields(payload);
+  if (!Array.isArray(data)) return [];
+  return data.flatMap(entry => {
+    const { id, name, architecture, pricing } = objectFields(entry);
+    const { input_modalities, output_modalities } = objectFields(architecture);
+    const { prompt, completion } = objectFields(pricing);
+    if (typeof id !== 'string' || !openAIModels.some(m => id === 'openai/' + m.id) || !isOpenRouterModelId(id) ||
+        !includesText(input_modalities) || !includesText(output_modalities) ||
+        !(Number(prompt) > 0 || Number(completion) > 0)) return [];
+    return [{ id, label: typeof name === 'string' ? name.slice(0,100) : id }];
+  }).sort((a,b) => b.id.localeCompare(a.id, 'en', { numeric: true }));
+}
+
+export async function fetchTextCatalog(signal: AbortSignal) {
   const result = await fetch(OPENROUTER_MODELS, {
     signal, credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer',
   });
   if (!result.ok) throw new Error('Model catalog unavailable.');
-  return freeTextModels(await result.json());
+  const payload = await result.json();
+  return { free: freeTextModels(payload), paid: paidOpenAIModels(payload) };
 }
 
 function cleanFavorites(items: unknown): string[] {

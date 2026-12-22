@@ -1,3 +1,4 @@
+import { type Plans, recallGesture, scribeIntent, scribePrompt, stageReply } from '../app/scribeDirector';
 import { villageRules } from '../app/social/brain';
 import { LIQUID_SMALL_MODEL } from '../app/visitorBrain';
 import { buildNarratorConfig, getEffectiveVoice } from '../data/defaultData';
@@ -846,7 +847,7 @@ class BrainRouter {
       const reply = await settings.visitorTextOverride(messages, opts);
       const text = parseDialogueAndNarration(reply.text, opts.sanitizeName).display;
       if (text) opts.onChunk?.(text);
-      return { text, durationMs: reply.durationMs, source: 'openrouter' };
+      return { text, durationMs: reply.durationMs, source: reply.source ?? 'openrouter' };
     }
     if (settings.inferenceMode === 'story-sim') return null;
 
@@ -1052,6 +1053,7 @@ class BrainRouter {
    */
   async generateNarratorReply(params: {
     social?: string;
+    plans?: Plans;
     guidance?: string;
     prompt: string;
     sceneContext: string;
@@ -1093,12 +1095,11 @@ class BrainRouter {
       { role: 'user', content: params.prompt },
     ];
 
-    const compact = params.social ? [
-      { role: 'system' as const, content: villageRules + ' You are the Scribe. Answer in one short sentence using only this village record. No new events, rituals or predictions. Say when something is unknown. ' + params.social },
-      { role: 'user' as const, content: params.guidance
-        ? params.prompt + '\nAnswer by restating this fact in one sentence. Preserve names and uncertainty. ' + params.guidance
-        : params.prompt },
-    ] : params.settings.compactVisitorPrompt
+    if (params.social && scribeIntent(params.prompt) === 'memory') {
+      const recalled = recallGesture(params.prompt, params.history);
+      if (recalled) return {text:recalled, source:'story-sim', durationMs:0};
+    }
+    const compact = params.social ? scribePrompt(params.prompt, params.history, params.social, params.guidance, params.plans) : params.settings.compactVisitorPrompt
       ? [
         { role: 'system' as const, content: [
           `You are ${narratorName} speaking to a traveler in ${placeName(params.world ?? GENERIC_WORLD_CONTEXT)}.`,
@@ -1114,14 +1115,24 @@ class BrainRouter {
 
     try {
       const routed = await this.runTextBrain(compact, params.settings, {
-        maxTokens: params.social ? 58 : 125,
-        temperature: params.social || params.settings.compactVisitorPrompt ? .35 : .78,
+        maxTokens: params.social ? 100 : 125,
+        temperature: params.social ? (scribeIntent(params.prompt) === 'tale' ? .75 : .35) : params.settings.compactVisitorPrompt ? .35 : .78,
         onChunk: params.social ? undefined : params.onChunk,
         logLabel: `DM (${narratorName})`,
         sanitizeName: narratorName,
         allowOmniFallback: true,
       });
       if (routed && params.social) {
+        if (scribeIntent(params.prompt) !== 'record') {
+          const reply = stageReply(params.prompt, routed.text, params.plans);
+          if (!reply || reply.fallback) {
+            const fallback = scribeIntent(params.prompt) === 'tale'
+              ? 'So the old ones tell it. A miller once paid the river with a song. The next morning his wheel hummed the tune backwards.'
+              : 'That thread slips through my fingers, Traveler. Tell me a little more.';
+            return { ...routed, source: 'story-sim', text: reply?.text ?? fallback };
+          }
+          return { ...routed, text: reply.text };
+        }
         const sentence = routed.text.match(/^[^.!?]+[.!?]/)?.[0]?.trim();
         const previous = params.history.filter(m => m.scribeReply).slice(-3).map(m => m.text);
         const facts = params.guidance?.toLowerCase().match(/[a-z]{4,}/g)?.filter(w => !['this','that','with','have','from','will','what','they','their','before','then'].includes(w));

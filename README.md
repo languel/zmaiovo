@@ -1,5 +1,7 @@
 # Zmaiovo
 
+[Let a browser agent play the Scribe, automate a visit or compare parallel villages](docs/BROWSER-AGENT.md).
+
 An embroidered village in drought. Enter the village and talk to the Scribe, a villager, or Everyone. Tap a figure to select them, or hold to follow them with the camera. Drag or pinch to take the camera back.
 
 Zmaiovo is the visitor-facing piece. The world editor and broader research tools stay in [seloai](https://github.com/languel/seloai). The starting village and engine come from seloai's `v0.4.0-studio` baseline (commit `156bd4a`). This repo starts with the extracted visitor build rather than importing the research history.
@@ -10,9 +12,13 @@ Zmaiovo is the visitor-facing piece. The world editor and broader research tools
 
 By dawn the well fills one jar. Six neighbours disagree about what to do next. Listen until someone asks for help, or approach anyone and carry their words across the village. A promise lasts one round. Trust and memory carry into the next.
 
-The village opens first. After entering, tap **Network** to open the Psychohistory graph. The graph shares the live visit with the Loom. Close it to return to the cloth.
+Tap **Network** to open Psychohistory during a visit. Select a portrait to see whom that villager trusts, or a proposal to see who supports it. Drag to pan, pinch or scroll to zoom, and tap **Frame all** to fit the graph. **Sentiment** compares proposals over time. **Trust** shows one villager’s relationships in detail. Scrub the timeline to revisit a turn and tap **Latest** to catch up.
 
 [Two-minute video walkthrough](docs/FIRST-JAR-WALKTHROUGH.md) · [World rules and Psychohistory](docs/SOCIAL-VILLAGE.md) · [Dialogue brains](docs/BRAIN-COMPARISON.md)
+
+## OpenAI village brain
+
+For local text dialogue, set `ZMAIOVO_OPENAI_API_KEY` in the ignored `.env.local` file and restart the dev server. Choose **Settings → Brain → OpenAI · API key** on localhost. Choose GPT-4.1 mini (default), GPT-6.3 Astra, GPT-6.2 Sol or GPT-6 Luna. Your project needs access to the selected model. API usage is billed separately. Leave **Use for automatic turns** off to keep background turns on Story Sim. On the public site, choose **OpenRouter · Key** and look under **OpenAI · Paid via OpenRouter** for currently listed GPT models. This requires an OpenRouter key and credits. Direct OpenAI keys work only on the local server.
 
 ## Run locally
 

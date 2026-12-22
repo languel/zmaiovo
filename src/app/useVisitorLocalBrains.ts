@@ -6,7 +6,7 @@ const ROUTES = import.meta.env.DEV ? {
   signIn: '/__zmaiovo_siwc',
 } : null;
 
-const PRIVATE_IDS = ['pratt', 'ollama', 'openrouter', 'nim'] as const;
+const PRIVATE_IDS = ['pratt', 'ollama', 'openrouter', 'openai', 'nim'] as const;
 type SiwcStatus = { enabled: boolean; connected: boolean; model: string | null; signedIn?: boolean; reason?: string | null };
 const CLOSED: SiwcStatus = { enabled: false, connected: false, model: null };
 

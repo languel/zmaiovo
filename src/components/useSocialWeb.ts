@@ -9,7 +9,7 @@ type Body = Point & { id: Id; home: Point; vx: number; vy: number; pinned: boole
 const initial = { x: 0, y: 0, k: 1 };
 const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
 
-// Keep the SVG centre fixed so pinch, wheel and button zoom share an origin.
+// Keep pinch and wheel zoom in the same SVG coordinate system.
 type Room = { x: number; y: number };
 function sync(nodes: Map<Id, Body>, frame: Frame, room: Room) {
   const ids = [...frame.people.map(p => p.id), ...frame.agenda];
@@ -128,7 +128,7 @@ export function useSocialWeb(frame: Frame) {
     };
     draw();
   }
-  function zoom(factor:number, from:Point={x:320,y:250}, to=from) {
+  function zoom(factor:number, from:Point, to=from) {
     const v = view.current;
     const k = clamp(v.k*factor,Math.min(v.k,.45),4);
     view.current = {x:to.x-(from.x-v.x)*k/v.k,y:to.y-(from.y-v.y)*k/v.k,k};
@@ -175,12 +175,7 @@ export function useSocialWeb(frame: Frame) {
     points.current.delete(e.pointerId);
     drag.current.id = undefined;
   };
-  function reset() {
-    view.current = {...initial};
-    for (const n of nodes.values()) n.pinned=false;
-    wake();
-  }
-  return {svg,view:view.current,zoom,frameAll,reset,nodes,drag,
+  return {svg,view:view.current,frameAll,nodes,drag,
     handlers:{onPointerDown:down,onPointerMove:move,onPointerUp:up,onPointerCancel:up},
     release:(id:Id)=>{const n=nodes.get(id); if(n) n.pinned=false; wake();}};
 }

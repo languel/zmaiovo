@@ -2,6 +2,7 @@ import { TrustEdge } from './TrustEdge';
 import { stanceName } from '../app/social/simulation';
 import { Maximize } from 'lucide-react';
 import { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { CAST, PEOPLE, titles, type Person, type Proposal } from '../app/social/cast';
 import { useSocialWeb, type Frame } from './useSocialWeb';
 
@@ -25,13 +26,14 @@ function proposalThread(cx: number, cy: number, x: number, y: number) {
   return `M${edge} ${start} C${edge+reach} ${start} ${x-reach} ${y} ${x} ${y}`;
 }
 
-export function SocialWeb({ frame, heads, selected, select }: {
+export function SocialWeb({ frame, heads, selected, select, tools }: {
+  tools: HTMLDivElement | null;
   frame: Frame; heads: Map<string,string>; selected: Person; select: (id: Person) => void;
 }) {
   const [focus, setFocus] = useState<Proposal>();
   const topic = focus && frame.agenda.includes(focus) ? focus : undefined;
   const actor = frame.people[PEOPLE.indexOf(selected)];
-  const {svg, view, zoom, frameAll, reset, nodes, drag, handlers, release} = useSocialWeb(frame);
+  const {svg, view, frameAll, nodes, drag, handlers, release} = useSocialWeb(frame);
   const {x,y} = nodes.get(selected)!;
   const button = (id: Person | Proposal, label: string, action: () => void) => ({
     role: 'button', tabIndex: 0, 'aria-label': label, 'data-node': id,
@@ -42,12 +44,9 @@ export function SocialWeb({ frame, heads, selected, select }: {
     },
   });
   return <div className="z-web">
-    <div className="z-web-tools">
-      <button aria-label="Zoom out" onClick={() => zoom(.8)}>−</button>
-      <button aria-label="Reset network" title="Reset view and release all nodes" onClick={reset}>Reset</button>
-      <button aria-label="Zoom in" onClick={() => zoom(1.25)}>+</button>
-      <button aria-label="Frame all" title="Frame all" onClick={frameAll}><Maximize aria-hidden="true" /></button>
-    </div>
+    {tools && createPortal(<button type="button" className="z-frame-all" aria-label="Frame all" title="Frame all" onClick={frameAll}>
+      <Maximize aria-hidden="true" />
+    </button>, tools)}
     <svg ref={svg} {...handlers} viewBox="0 0 640 500" aria-label="Villagers, trust and shared objectives">
       <g transform={`translate(${view.x} ${view.y}) scale(${view.k})`}>
       {frame.people.map(({id}) => {

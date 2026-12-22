@@ -89,6 +89,7 @@ export function SocialHistory({ village, heads, close, rate, setRate, brain, bus
 }) {
   const [tab, setTab] = useState(() => new URLSearchParams(location.search).get('debug') === 'history' ? 'Trust' : 'Network');
   const [selected, select] = useState<Person>('stoyan');
+  const [tools, setTools] = useState<HTMLDivElement | null>(null);
   const [turn, seek] = useState<number>();
   const history = village.trace;
   const current = history.find(f => f.turn === turn) ?? history[history.length - 1];
@@ -105,18 +106,15 @@ export function SocialHistory({ village, heads, close, rate, setRate, brain, bus
         {[1,2,5,10,100].map(n => <option key={n} value={n}>{n}×</option>)}
       </select>
       <button className="z-history-close" aria-label="Close Psychohistory" onClick={close}><X aria-hidden="true" /></button></header>
-    <div className="z-playback">
+    <div className="z-playback" ref={setTools}>
       {['Trust','Sentiment','Network'].map(name => <button key={name} aria-pressed={tab === name} onClick={() => setTab(name)}>{name}</button>)}
     </div>
     <p>{brain}{rate > 0 && ' · silent'}{busy ? ' · performing…' : ''} · {current.phase}</p>
-    {history.some(frame => frame.phase !== history[0].phase) && <nav aria-label="Story phases">{history.map((frame, i) => frame.phase !== history[i - 1]?.phase &&
-      <button key={frame.turn} aria-pressed={frame.phase === current.phase && frame.turn <= current.turn && !history.slice(i+1, idx+1).some(f => f.phase !== frame.phase)}
-        onClick={() => at(frame.turn)}>{frame.phase}</button>)}</nav>}
     <label>Turn {current.turn}
       <input aria-label="Inspect turn" type="range" min={history[0].turn} max={village.turn} value={current.turn} onChange={e => at(+e.target.value)} />
       <button onClick={() => seek(undefined)}>{turn === undefined ? 'Live' : 'Latest'}</button>
     </label>
-    {tab === 'Network' && <SocialWeb frame={current} heads={heads} selected={selected} select={select}/>}
+    {tab === 'Network' && <SocialWeb tools={tools} frame={current} heads={heads} selected={selected} select={select}/>}
     {tab === 'Sentiment' && <Sentiment frames={history} idx={idx} heads={heads} at={at}/>}
     <div>{events.length ? events.map(l => <p key={l.id}><b>{l.speaker}{l.listener && ' → ' + l.listener}</b> {l.text} {l.brain && <small>· {l.brain}</small>}</p>) : 'Listening'}</div>
     {tab === 'Trust' && <>

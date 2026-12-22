@@ -2,16 +2,29 @@
 
 Zmaiovo is the visitor-facing piece. Keep the public build small and immediately usable: an embroidered village in drought, a human visitor who can join or overhear a scene, and the Loom recording what was actually said. The authoring tools and research environment stay in [seloai](https://github.com/languel/seloai). Use [the studio reference](docs/SELOAI-STUDIO-REFERENCE.md) only for inherited engine and editor context.
 
-## December 21 • Submission checkpoint
+## December 21 • After submission
+
+The user confirmed the entry is live in the gallery. The [walkthrough](https://www.youtube.com/watch?v=e54AvJl5MnQ) is public. The playable URL is [languel.github.io/zmaiovo](https://languel.github.io/zmaiovo/). The last verified Pages deployment was [1c3f999](https://github.com/languel/zmaiovo/commit/1c3f999). The simpler toolbar and timeline described below were tested locally after that release. Check the current remote and Pages run before assuming they are live.
+
+### Visitor interface
+
+- Keep the village first. The Network toggle opens Psychohistory with **Trust**, **Sentiment** and **Network**. Sentiment replaced Beliefs. Use the [visitor guide](docs/SOCIAL-VILLAGE.md#psychohistory) for the visual key and controls.
+- Keep the mobile graph clear. Frame all sits beside the tabs so it cannot cover a portrait. Pinch and wheel zoom remain. Frame all preserves pinned positions. The timeline and Latest handle history navigation. The chapter name is informational.
+- In Network, keep curved threads and unrelated connections at 7% opacity. The trust colour cutoff of 0.5 is a display choice. Use the simulation’s `stanceName` for proposal colours. The shared `TrustEdge.tsx` draws the curves in both views. Lamia’s curled snakes are a portrait treatment only.
+- Local checks used Chrome at 320, 390 and 1366 pixels wide. After multiple phases, scrub back, tap Latest, zoom, drag a portrait and tap Frame all. The camera should fit the graph and preserve the drag. Check physical Safari separately.
+- **Local automation** — [Browser agent and parallel villages](docs/BROWSER-AGENT.md) covers role handoff, Traveler actions and repeatable experiments. Keep the local opening-screen shortcut development-only. Native tool execution was tested in experimental Chrome. Recheck the target host before an installation.
+- **Accelerated playback** — Bounded glyph retries in `WovenText.place` locally. Two isolated pages reached turn 50 at 100× without page errors. Use the parallel visits fixture for regression checks.
+
+### Original rehearsal context
 
 The social village from `soicalsim` builds on the cast and map in `3759a98`. The force graph and evolving proposals landed at `68e4c71`. The visitor app uses this system by default. The older impasse branch is reference material. Leave the current cloth and cast intact.
 
-**Record one encounter first.** Use [The first jar](docs/FIRST-JAR-WALKTHROUGH.md) for the shot list, lines and turn numbers. Start with the village. The Scribe introduces the drought and invites the Traveler to speak to anyone. Let the argument unfold. Show the Traveler proposing a single row of beans, the two promises, the red thread and the change in trust. Reveal Network briefly near the end. Return to the village for the last shot.
+**Original shot plan.** Use [The first jar](docs/FIRST-JAR-WALKTHROUGH.md) for the shot list, lines and turn numbers. Start with the village. The Scribe introduces the drought and invites the Traveler to speak to anyone. Let the argument unfold. Show the Traveler proposing a single row of beans, the two promises, the red thread and the change in trust. Reveal Network briefly near the end. Return to the village for the last shot.
 
-- **Entry** — The plain URL is the visitor experience. The [recording URL](http://localhost:5184/?debug=network&seed=27) also starts on the cloth. Open Psychohistory beside Cast to see the graph. Reset closes the panel, restores story pace and starts a fresh visit.
-- **Reproducibility** — Story Sim, seed 27, quiet entry and manual stepping. Leave dialogue untouched until turn 7. The red thread appears at turn 15 on the bean route. Free conversation, different interventions and model-driven choices may change the sequence.
+- **Entry** — The plain URL is the visitor experience. The [recording URL](http://localhost:5184/?debug=network&seed=27) also starts on the cloth. Use the Network toggle to see the graph. Settings → Reset story starts a fresh visit.
+- **Reproducibility** — Story Sim, seed 27, quiet entry and village play/pause. Leave dialogue untouched until turn 7. The red thread appears at turn 15 on the bean route. Free conversation, different interventions and model-driven choices may change the sequence.
 - **What to improve next** — Watch the recording for a clear connection between the Traveler’s choice, consent and trust. Tune pacing after the scene reads clearly. Liquid Omni can confuse speakers, repeat itself or miss an intention. Inspect fallback labels before describing any line as improvised.
-- **Release status** — A local merge does not publish Pages. Check the remote commit, workflow and deployed bundle separately before using the public link. Recording, upload and submission are still pending.
+- **Release status** — A local merge does not publish Pages. Check the remote commit, workflow and deployed bundle separately before using the public link.
 
 ### Implementation map
 

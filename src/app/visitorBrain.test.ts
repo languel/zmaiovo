@@ -46,6 +46,7 @@ describe('visitor brain comparison', () => {
   it('reports the actual engine, not the chosen option, on Story Sim fallback', () => {
     expect(observedBrain('chatgpt', 'story-sim')).toBe('story');
     expect(observedBrain('pratt', 'custom-api')).toBe('pratt');
+    expect(observedBrain('openai', 'custom-api')).toBe('openai');
     expect(observedBrain('nim', 'custom-api')).toBe('nim');
     expect(observedBrain('omni', 'lfm3-omni')).toBe('omni');
     expect(observedBrain('story', 'custom-api')).toBeNull();
