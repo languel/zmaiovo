@@ -62,14 +62,24 @@ export const CLAIMS: Record<Claim, { source: Person; title: string; account: str
   'narrow-bed': { source: 'tsveta', title: 'Tsveta’s condition', account: 'Tsveta would consider watering one row of beans with river water, not risking the whole garden.' },
 };
 
+export const initialKnowledge = Object.fromEntries(PEOPLE.map(id => [
+  id, (Object.keys(CLAIMS) as Claim[]).filter(key => CLAIMS[key].source === id),
+])) as Record<Person, Claim[]>;
+
 // Facts shared by everyone. The claims above remain attributed, even when repeated.
-export const village = {
+export const village: {
+  well: { supply: string; keeper: Person; sacrifice: string };
+  river: { drinkingSafety: string; speaker: Person };
+  mill: { operator: Person };
+  garden: { keeper: Person; limit: string };
+  tallyKeepers: Person[];
+} = {
   well: { supply: 'trickle', keeper: 'lamia', sacrifice: 'unsettled' },
   river: { drinkingSafety: 'unknown', speaker: 'samodiva-raina' },
   mill: { operator: 'stoyan' },
   garden: { keeper: 'tsveta', limit: 'one row of beans' },
   tallyKeepers: ['baba-rada', 'tsveta'],
-} as const;
+};
 
 export const isPerson = (id: string): id is Person => PEOPLE.some(person => person === id);
 
@@ -81,3 +91,43 @@ export const needs: Record<Person, string> = {
   tsveta: 'One row of beans, not the whole garden. If he means that, I’ll listen.',
   stoyan: 'Tsveta’s permission to water her beans. I can bring the water, but I can’t lend someone else’s soil.',
 };
+
+// IDs stay fixed across experiments. Resolve references in authored prose in a
+// single pass so a replacement never gets interpreted as another reference.
+export const authoredNames = Object.fromEntries(PEOPLE.map(id => [id, CAST[id].name])) as Record<Person,string>;
+const references = new Map(PEOPLE.flatMap(id => {
+  const name = authoredNames[id];
+  return [name, name.split(' ').at(-1)!].map(word => [word,id] as const);
+}));
+export const visitorNames = { scribe: 'The Scribe', traveler: 'Traveler' };
+const pattern = new RegExp('\\b(' + [...references.keys()].join('|') + ')\\b', 'g');
+export function storyText(text: string, roles?: Partial<Record<Person,Person>>) {
+  const prose = text.replace(/\b(?:[Tt]he Scribe|Traveler)\b/g, word => {
+    if (word === 'Traveler') return visitorNames.traveler;
+    return visitorNames.scribe === 'The Scribe' ? word : visitorNames.scribe;
+  });
+  return prose.replace(pattern, word => {
+    const key = references.get(word)!;
+    const id = roles?.[key] ?? key;
+    return id === key && CAST[id].name === authoredNames[id] ? word : CAST[id].name;
+  });
+}
+
+export const rules = {
+  threshold: .53, withdrawal: .08, persuasion: .16, variation: .10,
+  travelerTrust: .75, rainChance: .45, offerStrength: .92, disclosure: .28,
+  agenda: ['ration','trial'] as Proposal[], travelerKnows: [] as Claim[],
+  events: [
+    'The well gives a trickle. Lamia asks for a sacrifice, but will not say what counts.',
+    'Some want to share the trickle. Stoyan wants to try the river. Neither has the backing to act.',
+  ],
+};
+
+export function sharedFacts() {
+  return [
+    'Well supply: ' + village.well.supply + '. Keeper: ' + CAST[village.well.keeper].name + '. Sacrifice: ' + village.well.sacrifice + '.',
+    'River drinking safety: ' + village.river.drinkingSafety + '. River speaker: ' + CAST[village.river.speaker].name + '.',
+    'Sharing needs the keeper and one of ' + village.tallyKeepers.map(id => CAST[id].name).join(', ') + '.',
+    'Watering needs ' + CAST[village.mill.operator].name + ' at the mill and ' + CAST[village.garden.keeper].name + ' at the garden. Limit: ' + village.garden.limit + '.',
+  ].join(' ');
+}

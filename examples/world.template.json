@@ -1,0 +1,471 @@
+{
+  "format": "zmaiovo",
+  "version": 1,
+  "kind": "world",
+  "setup": {
+    "title": "Zmaiovo",
+    "subtitle": "A village in drought",
+    "visitorNames": {
+      "scribe": "The Scribe",
+      "traveler": "Traveler"
+    },
+    "seed": 27,
+    "prologue": "Traveler, welcome to Zmaiovo. The well is down to a trickle. By dawn it fills just one jar.\n\nLamia asks for a sacrifice. She won’t say what counts. The river still turns the mill wheel. At the well, six neighbours argue over who gets the first pour.\n\nI’m the Scribe. I’ll keep their words in the Loom. Stay and listen, or speak to anyone you like.",
+    "brainRules": "You are performing a live folk drama in Zmaiovo. The Traveler can change minds. Keep the argument moving by responding to the last speaker. Drought leaves one jar by dawn. Lamia demands an unnamed sacrifice. Her protection from the Halla and her power to bless water are claims. River drinking safety is unknown. Lamia must allow sharing, and Rada or Tsveta must count the jars. A river test needs Stoyan and Tsveta to agree on watering one row of beans. Raina can collect dew or rain with a helper. Marin can rally neighbours against tribute but has no source of water. No canal has been dug. Only the supplied record establishes events. Never invent a ritual, action, agreement or outcome. Never decide for someone else. Avoid repetition.",
+    "village": {
+      "well": {
+        "supply": "trickle",
+        "keeper": "lamia",
+        "sacrifice": "unsettled"
+      },
+      "river": {
+        "drinkingSafety": "unknown",
+        "speaker": "samodiva-raina"
+      },
+      "mill": {
+        "operator": "stoyan"
+      },
+      "garden": {
+        "keeper": "tsveta",
+        "limit": "one row of beans"
+      },
+      "tallyKeepers": [
+        "baba-rada",
+        "tsveta"
+      ]
+    },
+    "rules": {
+      "threshold": 0.53,
+      "withdrawal": 0.08,
+      "persuasion": 0.16,
+      "variation": 0.1,
+      "travelerTrust": 0.75,
+      "rainChance": 0.45,
+      "offerStrength": 0.92,
+      "disclosure": 0.28,
+      "agenda": [
+        "ration",
+        "trial"
+      ],
+      "travelerKnows": [],
+      "events": [
+        "The well gives a trickle. Lamia asks for a sacrifice, but will not say what counts.",
+        "Some want to share the trickle. Stoyan wants to try the river. Neither has the backing to act."
+      ]
+    },
+    "stanceLimits": {
+      "oppose": -0.32,
+      "favor": 0.4
+    },
+    "proposals": {
+      "ration": "Share the trickle",
+      "trial": "Water the beans from the river",
+      "dew": "Collect dew and rain",
+      "revolt": "Refuse tribute",
+      "recount": "Count households"
+    },
+    "titles": {
+      "ration": "Share the well",
+      "trial": "Water the beans",
+      "dew": "Catch dew & rain",
+      "revolt": "Refuse tribute",
+      "recount": "Count households"
+    },
+    "initiatives": {
+      "dew": {
+        "lead": "samodiva-raina",
+        "allies": [
+          "tsveta",
+          "baba-rada",
+          "stoyan"
+        ],
+        "ask": "Raina, show us what a sheet can catch before sunrise.",
+        "pledge": "I’ll stretch the linen over the meadow tonight.",
+        "join": "I’ll bring the cloth and a clean jar.",
+        "yes": "Let the grass pay us a little water before we give anything away.",
+        "no": "And when the wind dries the cloth before dawn?",
+        "start": "Raina and her helper peg linen across the meadow and put jars under the eaves.",
+        "end": "The linen is dry again. Who will get up before dawn tomorrow?"
+      },
+      "revolt": {
+        "lead": "kuker-marin",
+        "allies": [
+          "stoyan",
+          "tsveta",
+          "baba-rada"
+        ],
+        "ask": "Marin, ring the bells. Let those who refuse tribute stand with you.",
+        "pledge": "I’ll ring first. No more tribute.",
+        "join": "I’ll stand beside Marin when the bells sound.",
+        "yes": "She can hear a single voice and laugh. Let her hear the whole square.",
+        "no": "When the bells fall quiet, who fills the jars?",
+        "start": "Marin rings his bells. Another voice takes up the cry against tribute. The well gives the same thin trickle.",
+        "end": "The square empties. Lamia is still waiting for an answer."
+      },
+      "recount": {
+        "lead": "baba-rada",
+        "allies": [
+          "tsveta",
+          "stoyan",
+          "kuker-marin"
+        ],
+        "ask": "Rada, find out whose jar came back.",
+        "pledge": "I’ll call the houses by name this time.",
+        "join": "I’ll walk the line and ask who sent each jar.",
+        "yes": "A house can borrow a jar. Let’s count the houses.",
+        "no": "Must every family explain its thirst in public?",
+        "start": "Rada calls the names. The chipped jar went back for a neighbour who cannot walk. Two households, one handle.",
+        "end": "The neighbours take the list home. The next count will need fresh witnesses."
+      }
+    },
+    "claims": {
+      "river-danger": {
+        "source": "lamia",
+        "title": "Lamia’s warning",
+        "account": "Lamia says the river is dangerous unless she blesses it.",
+        "firsthand": "Take water from the river without my blessing and see what follows it home."
+      },
+      "river-speaks": {
+        "source": "samodiva-raina",
+        "title": "Raina’s account",
+        "account": "Raina says she heard the water spirit, and that it did not offer the river without terms.",
+        "firsthand": "I heard the water spirit. It had terms of its own."
+      },
+      "old-rite": {
+        "source": "kuker-marin",
+        "title": "Marin’s memory",
+        "account": "Marin says they rang the bells at the river long before Lamia came.",
+        "firsthand": "I rang the bells at the river before she ever came here."
+      },
+      "narrow-bed": {
+        "source": "tsveta",
+        "title": "Tsveta’s condition",
+        "account": "Tsveta would consider watering one row of beans with river water, not risking the whole garden.",
+        "firsthand": "You may ask me for one row of beans, Stoyan. Leave the rest of the garden out of it."
+      }
+    },
+    "opening": [
+      {
+        "from": "stoyan",
+        "to": "tsveta",
+        "proposal": "trial",
+        "mode": "reason",
+        "direction": 1,
+        "text": "Tsveta, come up to the mill. I’ve marked a canal all the way to your gate. Why pay tribute when the river runs for free?"
+      },
+      {
+        "from": "tsveta",
+        "to": "stoyan",
+        "proposal": "trial",
+        "mode": "bargain",
+        "direction": -1,
+        "text": "And if your ditch spoils the roots, will you feed my family through the winter?"
+      },
+      {
+        "from": "samodiva-raina",
+        "to": "tsveta",
+        "proposal": "dew",
+        "mode": "hope",
+        "direction": 1,
+        "text": "Keep his spade out of it. Hang your linen over the grass tonight. Dew at dawn, rain in the jars under the eaves. Enough for us all."
+      },
+      {
+        "from": "baba-rada",
+        "to": "samodiva-raina",
+        "proposal": "dew",
+        "mode": "omen",
+        "direction": -1,
+        "text": "Rain? I heard the swallows leave before the light. That’s a bad sign, Raina. We’d best count what we have."
+      },
+      {
+        "from": "lamia",
+        "to": "kuker-marin",
+        "proposal": "trial",
+        "mode": "omen",
+        "direction": -1,
+        "text": "Your bells won’t turn the Halla from the fields, Marin. I kept her hail off your rye. Only I can bless that river."
+      },
+      {
+        "from": "kuker-marin",
+        "to": "stoyan",
+        "proposal": "revolt",
+        "mode": "fable",
+        "direction": 1,
+        "text": "Stoyan, stand with me. When I ring the bells, we refuse her tribute. Where we’ll get water tomorrow, I can’t say."
+      }
+    ],
+    "people": {
+      "lamia": {
+        "name": "Lamia",
+        "motive": "Demand tribute for keeping the Halla away. Insist that only you can bless the river.",
+        "history": "She has left a trickle and demanded a sacrifice. She claims to have held back storms and to be able to bless the river.",
+        "voice": "Measured, intimate; speaks as if she remembers more winters than the village does.",
+        "need": "Count the trickle, if you wish. Who will answer for the last jar?",
+        "known": [
+          "river-danger"
+        ],
+        "opening": {
+          "ration": 0.34,
+          "trial": -0.82,
+          "dew": -0.12,
+          "revolt": -0.95,
+          "recount": -0.28
+        },
+        "modes": {
+          "omen": 1.3,
+          "bargain": 1.2,
+          "rumor": 0.55,
+          "fable": 0.8
+        },
+        "hears": {
+          "bargain": 1.3,
+          "fable": 1.1,
+          "hope": 0.5
+        },
+        "trust": {
+          "baba-rada": 0.95,
+          "kuker-marin": 0.44,
+          "stoyan": 0.58
+        },
+        "arguments": {
+          "omen": [
+            "The hail has missed your roofs for so long you’ve forgotten the sound.",
+            "There is a reason the river never learned to hold still."
+          ],
+          "bargain": [
+            "Count the jars, if you must. You still owe me an answer.",
+            "Bring me what I asked for before you bring the river to my door."
+          ],
+          "fable": [
+            "When the Halla beat on your shutters, whose scales took the hail?",
+            "A cauldron never asks what the fire wants. Ask it when your supper burns."
+          ]
+        }
+      },
+      "kuker-marin": {
+        "name": "Kuker Marin",
+        "motive": "Restore the ways from before Lamia; keep spirits out and resist the miller’s changes.",
+        "history": "He wears the bells to drive away what he believes the village has invited to its own well.",
+        "voice": "Blunt and grounded in the old rites. Does not casually concede the Lamia’s authority.",
+        "need": "I need someone to stand beside me and refuse tribute. Where the water comes from after that, I don’t know.",
+        "known": [
+          "old-rite"
+        ],
+        "opening": {
+          "ration": -0.32,
+          "trial": -0.58,
+          "dew": 0.07,
+          "revolt": 0.96,
+          "recount": 0.4
+        },
+        "modes": {
+          "fable": 1.5,
+          "omen": 1.1,
+          "reason": 0.8
+        },
+        "hears": {
+          "fable": 1.35,
+          "omen": 1.2,
+          "hope": 0.65
+        },
+        "trust": {
+          "lamia": 0.32,
+          "tsveta": 1,
+          "baba-rada": 0.9
+        },
+        "arguments": {
+          "fable": [
+            "My father carved a cup for every house. No serpent ever had a cup.",
+            "My teacher said to ring the bells at the gate, not put a spirit in charge of the well."
+          ],
+          "omen": [
+            "The bells are meant to keep such things outside.",
+            "If the water begs to be brought in, ask why it can’t cross the threshold alone."
+          ],
+          "reason": [
+            "Share the water if you need to. But don’t call it hers to give.",
+            "A wheel is one thing. A new river through the village is another."
+          ]
+        }
+      },
+      "baba-rada": {
+        "name": "Baba Rada",
+        "motive": "Warn the next person you meet about a fresh bad omen. Keep count at the well.",
+        "history": "Blind, she reads sounds and changes in familiar routines as signs; her observations and her interpretations can part company.",
+        "voice": "Spare and concrete. Names the thing she noticed before saying what it might mean.",
+        "need": "Let me hear each jar strike the stone. I can keep the count myself.",
+        "known": [],
+        "opening": {
+          "ration": 0.56,
+          "trial": -0.25,
+          "dew": 0.25,
+          "revolt": -0.34,
+          "recount": 0.84
+        },
+        "modes": {
+          "omen": 1.4,
+          "fable": 0.95,
+          "rumor": 0.85
+        },
+        "hears": {
+          "omen": 1.3,
+          "rumor": 1.12,
+          "reason": 0.8
+        },
+        "trust": {
+          "tsveta": 1,
+          "samodiva-raina": 0.87
+        },
+        "arguments": {
+          "omen": [
+            "I heard the bucket strike stone twice this morning. Nobody waited for it to fill.",
+            "There’s a hollow sound under the millstones. I wouldn’t cut the bank there."
+          ],
+          "fable": [
+            "There was a man who saved every drop and forgot who he was saving it for.",
+            "The last time the frogs fell silent, we lost the lower gardens."
+          ],
+          "rumor": [
+            "Someone at the well said the jars were counted after dark. I did not hear it myself.",
+            "I hear the wheel turning. That’s not the same as hearing the river give its consent."
+          ]
+        }
+      },
+      "samodiva-raina": {
+        "name": "Samodiva Raina",
+        "motive": "Persuade the households to catch morning dew and rain in jars instead of diverting the river.",
+        "history": "She claims she can speak to the water spirit. No one else can verify what she heard.",
+        "voice": "Oracular about the river, plain about what she actually saw.",
+        "need": "Put a jar under every eave. I’ll show you how to wring the dew from a sheet.",
+        "known": [
+          "river-speaks"
+        ],
+        "opening": {
+          "ration": 0.05,
+          "trial": -0.18,
+          "dew": 0.9,
+          "revolt": -0.1,
+          "recount": 0.11
+        },
+        "modes": {
+          "hope": 1.25,
+          "rumor": 1.05,
+          "fable": 1.1
+        },
+        "hears": {
+          "hope": 1.3,
+          "fable": 1.2,
+          "bargain": 0.9
+        },
+        "trust": {
+          "baba-rada": 0.91,
+          "lamia": 0.62
+        },
+        "arguments": {
+          "hope": [
+            "Set our jars under the eaves. Let the rain take a turn filling them.",
+            "A river can run beside us without belonging to us."
+          ],
+          "fable": [
+            "A shepherd hung her shawl out overnight. At dawn she wrung a cupful from it.",
+            "Even in August the grass wears beads of water before sunrise."
+          ],
+          "rumor": [
+            "The words I heard at the brook were not meant for the whole village.",
+            "The river said it would come. It did not say what it would bring."
+          ]
+        }
+      },
+      "tsveta": {
+        "name": "Tsveta",
+        "motive": "Keep enough water for both the dye bath and the garden.",
+        "history": "A weaver and embroiderer (везачка). What goes into one jar is no longer available for the other.",
+        "voice": "Exact, tactile; counts in jars, skeins and rows.",
+        "need": "One row of beans, not the whole garden. If he means that, I’ll listen.",
+        "known": [
+          "narrow-bed"
+        ],
+        "opening": {
+          "ration": 0.43,
+          "trial": 0.03,
+          "dew": 0.42,
+          "revolt": 0.08,
+          "recount": 0.44
+        },
+        "modes": {
+          "reason": 1.15,
+          "bargain": 1.5,
+          "hope": 0.8
+        },
+        "hears": {
+          "reason": 1.25,
+          "bargain": 1.38,
+          "hope": 1.05,
+          "rumor": 0.68
+        },
+        "trust": {
+          "stoyan": 0.81,
+          "baba-rada": 0.98
+        },
+        "arguments": {
+          "reason": [
+            "A jar for indigo is a jar I can’t take to the beans.",
+            "Wet soil is something I can see. I can’t measure what a promise will cost."
+          ],
+          "bargain": [
+            "I’ll count jars if everyone knows when her turn comes.",
+            "One row of beans, not the whole garden. I need that said back to me."
+          ],
+          "hope": [
+            "I want to finish the blue border and still have beans in August.",
+            "I can spare the corner where the beans didn’t come up. That is not the same as giving you the garden."
+          ]
+        }
+      },
+      "stoyan": {
+        "name": "Stoyan",
+        "motive": "Win a gardener’s support for a canal from the mill so the village can stop paying tribute.",
+        "history": "Miller who can lay out a ditch, knows how to make the wheel turn, not whether the water is fit to drink.",
+        "voice": "Practical, sometimes overeager; sketches with the things at hand.",
+        "need": "Tsveta’s permission to water her beans. I can bring the water, but I can’t lend someone else’s soil.",
+        "known": [],
+        "opening": {
+          "ration": -0.38,
+          "trial": 0.77,
+          "dew": -0.28,
+          "revolt": 0.44,
+          "recount": 0.26
+        },
+        "modes": {
+          "reason": 1.4,
+          "hope": 1.15,
+          "bargain": 1.2
+        },
+        "hears": {
+          "reason": 1.3,
+          "bargain": 1.22,
+          "omen": 0.6
+        },
+        "trust": {
+          "tsveta": 1,
+          "lamia": 0.55,
+          "kuker-marin": 0.7
+        },
+        "arguments": {
+          "reason": [
+            "We could dig a ditch in the time we spend waiting here.",
+            "The millrace is higher than the beans. All I need is a spade and your leave."
+          ],
+          "hope": [
+            "We can keep taking turns at the well, but I’d rather not leave our children counting drops.",
+            "Imagine coming home with mud on your shoes instead of dust."
+          ],
+          "bargain": [
+            "Give me one jar and I won’t hold up the line.",
+            "One row of beans, and no one drinks from it. I can work with that."
+          ]
+        }
+      }
+    }
+  }
+}

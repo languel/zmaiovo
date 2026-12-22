@@ -524,7 +524,7 @@ class BrainRouter {
           : `Steer the moment toward a decision: make a pact, warn ${partnerName}, change the subject sharply, or commit to what you'll do next.`;
 
     const socialReply = () => params.social?.replies.find(line => !isTextTooSimilar(line, avoidLines, .5)) ?? params.social?.replies[0];
-    const systemPrompt = params.social ? `${villageRules} You are ${villager.name}. ${villager.identity} ${params.social.context} Answer in one short sentence in your own voice.` : greetings
+    const systemPrompt = params.social ? `${villageRules} You are ${villager.name}. ${params.social.context} Answer in one short sentence in your own voice.` : greetings
       ? [
           `You are ${villager.name} in the ${describeSetting(world)}, on an ordinary moment before anything has happened.`,
           `Who you are (keep implicit—NEVER recite your job title or copy this bio): ${villager.identity}`,
@@ -564,7 +564,7 @@ class BrainRouter {
         { role: 'system' as const, content: [
           `You are ${villager.name}, speaking to a traveler in ${placeName(world)}.`,
           params.social ? villageRules + ' ' + params.social.context : world.premise?.slice(0, 240),
-          villager.identity.replace(/#([A-Za-z]+)/g, '$1').slice(0, 240),
+          params.social ? '' : villager.identity.replace(/#([A-Za-z]+)/g, '$1').slice(0, 240),
           'Answer the traveler directly in one short sentence in your own voice. Only speak dialogue.',
         ].filter(Boolean).join(' ') },
         ...spokenHistory.slice(-3).map((turn) => ({

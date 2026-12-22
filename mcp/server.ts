@@ -1,3 +1,6 @@
+import { directorTool } from '../src/app/directorTool';
+import { headlessDirector } from '../src/app/director';
+
 /**
  * seloai Model Context Protocol (MCP) stdio server.
  *
@@ -9,6 +12,9 @@
 import { SELO_TOOL_DEFINITIONS, seloToolHost } from '../src/api/seloToolRegistry';
 import { AUTHORING_GUIDE, AUTHORING_PROMPTS, authoringPromptMessages, toolResultContent } from '../src/api/authoringTools';
 import { startHeadlessHost, type HeadlessHost } from '../src/headless/headlessHost';
+
+let director: ReturnType<typeof headlessDirector> | undefined;
+const definitions = [directorTool, ...SELO_TOOL_DEFINITIONS];
 
 // The dev server's bridge: SELOAI_BRIDGE_URL if set, else the usual dev ports in turn.
 const BRIDGE_DISABLED = process.env.SELOAI_BRIDGE_URL === 'off';
@@ -64,6 +70,18 @@ async function tryBridgeCall(name: string, args: unknown): Promise<{ hit: boolea
 }
 
 async function callTool(name: string, args: Record<string, unknown>): Promise<unknown> {
+  if (name === directorTool.name) {
+    const endpoint = process.env.ZMAIOVO_BRIDGE_URL;
+    if (endpoint) {
+      const url = new URL(endpoint);
+      if (!['localhost','127.0.0.1','[::1]'].includes(url.hostname) || url.protocol !== 'http:') throw new Error('Expected loopback dev URL');
+      const reply = await postBridge(new URL('/__zmaiovo_director/call',url).href,name,args);
+      if (!reply.hit) throw new Error('No active Zmaiovo debug tab with agent controls');
+      return {mode:'browser',result:reply.result};
+    }
+    director ??= headlessDirector();
+    return {mode:'headless',result:director.command(args.command as string)};
+  }
   const bridged = await tryBridgeCall(name, args);
   if (bridged.hit) return bridged.result;
   if (!host) host = startHeadlessHost();
@@ -86,7 +104,7 @@ async function handleRpc(message: any): Promise<any> {
   }
   if (method === 'notifications/initialized') return null;
   if (method === 'ping') return { jsonrpc: '2.0', id, result: {} };
-  if (method === 'tools/list') return { jsonrpc: '2.0', id, result: { tools: SELO_TOOL_DEFINITIONS } };
+  if (method === 'tools/list') return { jsonrpc: '2.0', id, result: { tools: definitions } };
 
   if (method === 'tools/call') {
     try {
@@ -122,7 +140,7 @@ async function handleRpc(message: any): Promise<any> {
       const text = uri === 'seloai://guide' ? AUTHORING_GUIDE : ((await callTool('read_story_markdown', {})) as { markdown: string }).markdown;
       return { jsonrpc: '2.0', id, result: { contents: [{ uri, mimeType: 'text/markdown', text }] } };
     }
-    const payload = uri === 'seloai://tools' ? SELO_TOOL_DEFINITIONS : await callTool('get_world_state', {});
+    const payload = uri === 'seloai://tools' ? definitions : await callTool('get_world_state', {});
     return {
       jsonrpc: '2.0',
       id,

@@ -24,6 +24,11 @@ export class VisitorChronicle {
   private readonly archive = new Map<string, ChronicleLine>();
   private lines: ChronicleLine[] = [];
 
+  constructor(restored: ChronicleLine[] = []) {
+    for (const line of restored) this.archive.set(line.key,line);
+    this.lines = restored;
+  }
+
   reset(): void {
     this.archive.clear();
     this.lines = [];

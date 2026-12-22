@@ -32,7 +32,8 @@ function strictPublicStaticPlugin(): Plugin {
   };
 }
 
-function seloBridgePlugin(): Plugin {
+function seloBridgePlugin(director = false): Plugin {
+  const endpoint = director ? '/__zmaiovo_director' : '/__seloai_bridge';
   const queue: Array<{
     id: string;
     name: string;
@@ -63,9 +64,20 @@ function seloBridgePlugin(): Plugin {
     });
 
   return {
-    name: 'selo-mcp-dev-bridge',
+    name: director ? 'zmaiovo-director' : 'selo-mcp-dev-bridge',
     configureServer(server) {
-      server.middlewares.use('/__seloai_bridge', async (req, res, next) => {
+      server.middlewares.use(endpoint, async (req, res, next) => {
+        if (director) {
+          res.setHeader('Cache-Control','no-store');
+          if (!['::1','127.0.0.1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress ?? '') ||
+              !/^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(req.headers.host ?? '') ||
+              (req.headers.origin && req.headers.origin !== 'http://' + req.headers.host) ||
+              (req.method === 'POST' && !req.headers['content-type']?.startsWith('application/json'))) {
+            res.statusCode = 403;
+            res.end();
+            return;
+          }
+        }
         const sub = (req.url || '').split('?')[0];
         if (sub === '/pending' && req.method === 'GET') {
           const item = queue.shift();
@@ -105,13 +117,14 @@ function seloBridgePlugin(): Plugin {
         if (sub === '/call' && req.method === 'POST') {
           try {
             const data = await readJson(req);
+            if (director && data.name !== 'zmaiovo_director') throw new Error('Unknown director tool');
             const id = `mcp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
             const result = await new Promise((resolve, reject) => {
               const timer = setTimeout(() => {
                 const idx = queue.findIndex((q) => q.id === id);
                 if (idx >= 0) queue.splice(idx, 1);
                 inflight.delete(id);
-                reject(new Error('No active SeloAI browser tab answered within timeout.'));
+                reject(new Error(director ? 'No active debug tab with agent controls.' : 'No active SeloAI browser tab answered within timeout.'));
               }, 3000);
               queue.push({ id, name: data.name, args: data.args ?? {}, resolve, reject, timer });
             });
@@ -138,7 +151,7 @@ export default defineConfig(({ mode }) => {
   return {
     base: process.env.VITE_BASE_PATH || '/',
     plugins: [
-      react(), strictPublicStaticPlugin(), seloBridgePlugin(), openaiDemoPlugin(),
+      react(), strictPublicStaticPlugin(), seloBridgePlugin(), seloBridgePlugin(true), openaiDemoPlugin(),
       zmaiovoPrivateBrainsPlugin(privateEnv),
       zmaiovoSiwcPlugin({ enabled: () => privateEnv.ZMAIOVO_SIWC === '1' }),
     ],

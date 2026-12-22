@@ -1,0 +1,71 @@
+.zmaiovo .vi:modal {
+  display: flex;
+  flex-direction: column;
+  width: min(39rem, 96vw);
+  height: min(49rem, 90dvh);
+  max-height: 94dvh;
+  padding: 0;
+  overflow: hidden;
+  line-height: 1.35;
+}
+.vi :is(header, nav, footer) { display: flex; align-items: center; padding: .45rem 1rem; gap: .7rem; }
+.vi header { border-bottom: 1px solid var(--z-seam); }
+.vi header h2 { font-size: 1.55rem; margin-right: auto; }
+.vi header span, .vi small { color: var(--z-muted); font: .78rem/1.45 system-ui, sans-serif; }
+.vi button { min-height: 36px; color: var(--z-red); }
+.vi button:disabled { opacity: .55; cursor: default; }
+.vi nav { justify-content: space-between; border-bottom: 3px double var(--z-red); gap: .25rem; }
+.vi nav button { border-bottom: 2px solid transparent; }
+.vi nav [aria-pressed=true] { border-color: var(--z-red); font-weight: bold; }
+.vi img { width: 42px; height: auto; aspect-ratio: 1; object-fit: contain; }
+.vi section { flex: 1; overflow: auto; padding: .35rem 1.25rem 1rem; }
+.vi h3 { font-size: 1.26rem; font-weight: bold; margin: .6rem 0; }
+.vi p { margin: .45rem 0; }
+.vi details { border-block-start: 1px dashed var(--z-seam); padding: .55rem 0; margin-top: .6rem; }
+.vi summary, .vi label { color: var(--z-red); cursor: pointer; font-weight: bold; }
+.vi label, .vi small { display: block; margin-top: .45rem; }
+.vi small { margin-top: .1rem; }
+.vi textarea {
+  display: block; width: 100%; resize: vertical; margin: .25rem 0 .75rem;
+  background: #fff9ec91; border: 1px solid #9d7d6180; padding: .4rem .55rem;
+  color: var(--z-ink); font: normal 1rem/1.35 Georgia, serif; field-sizing: content; min-height: 3.75rem;
+}
+.vi .vi-weight, .vi .vi-check { display: flex; align-items: center; gap: .7rem; color: var(--z-ink); font-weight: normal; }
+.vi-weight span { flex: 1; }
+.vi-weight input { width: 30%; }
+.vi-weight output { width: 3rem; text-align: right; font-variant-numeric: tabular-nums; }
+.vi footer { border-top: 3px double var(--z-red); font-size: .92rem; }
+.vi footer .z-primary { width: auto; margin: 0 0 0 auto; color: white; }
+.vi [role=alert] { padding: 0 1rem; color: var(--z-red); }
+@media (max-width: 480px) {
+  .vi :is(header,nav,footer,section) { padding-inline: .55rem; }
+  .vi nav, .vi footer { font-size: .84rem; gap: .2rem; }
+  .z-header:has(.vi) :is(.z-story-tools, .z-tools) > button { width: min(40px, 12vw); }
+}
+.vi :is(select,input[type=text],input[type=number]) {
+  background: #fff9ec91; border: 1px solid #9d7d6180; padding: .3rem .4rem;
+  color: var(--z-ink); font-weight: normal; margin-left: .5rem; max-width: 100%;
+}
+.vi .vi-beat { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; }
+.vi .vi-beat select { margin: 0; font-size: .86rem; }
+.vi pre, .vi .vi-json, .z-director-output {
+  font: .8rem/1.45 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.vi .vi-json { field-sizing: fixed; }
+.vi section button { padding-inline: .45rem; text-decoration: underline; }
+.z-director-output { max-height: 26vh; overflow: auto; user-select: text; }
+@media (max-width: 480px) {
+  .vi nav { display: grid; grid-template-columns: repeat(6,1fr); }
+  .vi nav button:is(:first-child,:nth-child(2),:last-child) { grid-row: 1; grid-column: span 2; }
+  .vi nav img { margin: auto; width: 30px; }
+}
+.vi-files { display: flex; justify-content: space-between; padding-inline: 1rem; border-bottom: 1px solid var(--z-seam); font-size: .92rem; }
+.vi .vi-pending { margin: .25rem 1rem; font-size: .9rem; color: var(--z-muted); }
+.vi input[type=number] { width: 8rem; }
+@media (max-width: 480px) {
+  .vi-files { font-size: .8rem; padding-inline: .4rem; }
+}
+.vi-group { margin-top: .75rem; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.vi-group legend { color: var(--z-red); font-weight: bold; }
+.vi label, .vi p, .vi summary { overflow-wrap: anywhere; }
+.vi select, .vi input[type=text] { max-width: calc(100% - .6rem); }

@@ -1,5 +1,7 @@
 # Zmaiovo
 
+[Direct a social experiment, create a world or save a visit](docs/DIRECTOR.md).
+
 [Let a browser agent play the Scribe, automate a visit or compare parallel villages](docs/BROWSER-AGENT.md).
 
 An embroidered village in drought. Enter the village and talk to the Scribe, a villager, or Everyone. Tap a figure to select them, or hold to follow them with the camera. Drag or pinch to take the camera back.

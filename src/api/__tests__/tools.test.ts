@@ -149,7 +149,8 @@ describe('Agent tools', () => {
       );
     });
     expect(mcpResponses[0].result.serverInfo.name).toBe('seloai-mcp');
-    expect(mcpResponses[1].result.tools.length).toBe(host.listTools().length);
+    expect(mcpResponses[1].result.tools[0].name).toBe('zmaiovo_director');
+    expect(mcpResponses[1].result.tools.slice(1)).toHaveLength(host.listTools().length);
     const callPayload = JSON.parse(mcpResponses[2].result.content[0].text);
     expect(callPayload.ok).toBe(true);
     expect(callPayload.world.map.name).toBe('MCP Fortress');
@@ -315,7 +316,7 @@ describe('Agent tools', () => {
         }) + '\n',
       );
     });
-    expect(mcpResponses[0].result.tools.map((t: { name: string }) => t.name)).toEqual(tools.map((t) => t.name));
+    expect(mcpResponses[0].result.tools.map((t: { name: string }) => t.name)).toEqual(['zmaiovo_director', ...tools.map((t) => t.name)]);
     expect(JSON.parse(mcpResponses[1].result.content[0].text).tab).toBe('tapestry');
     expect(JSON.parse(mcpResponses[2].result.content[0].text).preset).toBe('shevitsa');
     const mcpCompose = JSON.parse(mcpResponses[3].result.content[0].text);

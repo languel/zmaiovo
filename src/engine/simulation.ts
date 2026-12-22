@@ -1010,7 +1010,10 @@ export class VillageSimulation {
     return findNearestWalkableTile(this.map, tx + 1, ty);
   }
 
+  directorFrozen = false;
+
   movePlayerTo(tileX: number, tileY: number) {
+    if (this.directorFrozen) return;
     const occupied = this.getOccupiedTileSet(this.player.id);
     const target = findNearestWalkableTile(this.map, tileX, tileY);
     const path = findPath(this.map, { x: this.player.x, y: this.player.y }, target, occupied);
@@ -1018,6 +1021,7 @@ export class VillageSimulation {
   }
 
   nudgePlayer(dx: number, dy: number, dt: number) {
+    if (this.directorFrozen) return;
     if (dx === 0 && dy === 0) return;
     this.player.path = [];
     this.player.isMoving = true;
@@ -1044,7 +1048,7 @@ export class VillageSimulation {
     }
 
     // Player moves even if simulation is paused so inspection feels responsive
-    this.advanceEntityPath(this.player, rawDt);
+    if (!this.directorFrozen) this.advanceEntityPath(this.player, rawDt);
     this.player.isMoving =
       this.player.path.length > 0 || performance.now() - this.player.lastNudgeAt < 120;
     this.mind.refreshActiveSpatialMix();

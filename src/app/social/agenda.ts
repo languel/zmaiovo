@@ -1,6 +1,8 @@
 import type { Person } from './cast';
 
-export const initiatives = {
+export type Initiative = 'dew' | 'revolt' | 'recount';
+type Definition = {lead: Person; allies: Person[]} & Record<'pledge'|'join'|'yes'|'no'|'ask'|'start'|'end',string>;
+export const initiatives: Record<Initiative,Definition> = {
   dew: {
     lead: 'samodiva-raina', allies: ['tsveta', 'baba-rada', 'stoyan'],
     ask: 'Raina, show us what a sheet can catch before sunrise.',
@@ -28,9 +30,8 @@ export const initiatives = {
     start: 'Rada calls the names. The chipped jar went back for a neighbour who cannot walk. Two households, one handle.',
     end: 'The neighbours take the list home. The next count will need fresh witnesses.',
   },
-} as const satisfies Record<string, {lead: Person; allies: readonly Person[]} & Record<'pledge'|'join'|'yes'|'no'|'ask'|'start'|'end',string>>;
+};
 
-export type Initiative = keyof typeof initiatives;
 export const extraPlans = Object.keys(initiatives) as Initiative[];
 export const isInitiative = (plan: string): plan is Initiative => Object.hasOwn(initiatives, plan);
 export const canJoin = (id: Person, plan: Initiative) =>

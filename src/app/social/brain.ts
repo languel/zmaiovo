@@ -1,9 +1,9 @@
 import { isTextTooSimilar } from '../../engine/dialogueText';
 import { firstJar } from './scene';
-import { CAST, PROPOSALS, type Person } from './cast';
+import { CAST, village as roles, storyText, type Person } from './cast';
 import type { SocialVillage } from './simulation';
 
-export const villageRules = [
+export let villageRules = [
   'You are performing a live folk drama in Zmaiovo. The Traveler can change minds. Keep the argument moving by responding to the last speaker.',
   'Drought leaves one jar by dawn. Lamia demands an unnamed sacrifice. Her protection from the Halla and her power to bless water are claims. River drinking safety is unknown.',
   'Lamia must allow sharing, and Rada or Tsveta must count the jars. A river test needs Stoyan and Tsveta to agree on watering one row of beans. Raina can collect dew or rain with a helper. Marin can rally neighbours against tribute but has no source of water. No canal has been dug.',
@@ -36,12 +36,12 @@ const beats: [RegExp, string, RegExp][] = [
 export type Think = (system: string, task: string) => Promise<string>;
 
 export function rolePrompt(village: SocialVillage, id: Person) {
-  const view = village.viewFor(id);
-  return [villageRules, 'You play ' + view.name + '. ' + view.history, view.voice,
-    'Your objective: ' + view.objective, village.agenda.map(plan => PROPOSALS[plan] + ' — ' + view.stance[plan]).join('. '),
-    'People you trust (0 to 1) ' + Object.entries(view.trust).map(([k,v]) => CAST[k as Person].name + ' ' + v).join(', '),
-    ...view.remembered, ...view.witnessed].join('\n');
+  return [villageRules, 'You play ' + CAST[id].name + '.', village.characterBrief(id)].join('\n');
 }
+
+export const standardRules = villageRules;
+export function setVillageRules(text: string) { villageRules = text; }
+const scripted = structuredClone(firstJar);
 
 // The improviser can change the phrasing, never the speech act. In particular,
 // don't fill in answers to questions that are meant to drive the next turn.
@@ -53,7 +53,7 @@ export function keepsBeat(original: string, take: string) {
       /\b(?:I agree|I promise|I pledge|I will|I['’]ll|have my word)\b/i.test(take)) return false;
   if (/^Two houses/i.test(original) && !/\btwo (?:houses|households|homes|families)\b/i.test(take)) return false;
   if (/^Rain rattles/i.test(original) && /\bRaina\b/i.test(take)) return false;
-  if (/\b(?:safe to drink|safe for drinking|water is safe|river is safe)\b/i.test(take) &&
+  if (roles.river.drinkingSafety === 'unknown' && /\b(?:safe to drink|safe for drinking|water is safe|river is safe)\b/i.test(take) &&
       !/\b(?:unknown|whether|nobody knows|no one knows|untested)\b/i.test(take)) return false;
   return true;
 }
@@ -62,16 +62,16 @@ export async function perform(village: SocialVillage, start: number, think: Thin
   for (const line of village.lines.slice(start)) {
     if (line.from === 'traveler') continue;
     const actor = line.from;
-    const opening = actor && firstJar.some(row => row[5] === line.text) ? directions[actor] : undefined;
+    const opening = actor && scripted.some(row => row[0] === actor && row[5] === line.text) ? directions[actor] : undefined;
     const beat = beats.find(([pattern]) => pattern.test(line.text));
-    const direction = opening?.[0] ?? beat?.[1];
+    const direction = opening ? storyText(opening[0]) : beat && storyText(beat[1]);
     const required = opening?.[1] ?? beat?.[2];
     const prior = village.lines.slice(0, line.id - 1).filter(l => actor
       ? (opening && l.from !== 'traveler' && !l.privateToTraveler) || l.from === actor || l.to === actor || (!l.to && !l.privateToTraveler)
       : !l.privateToTraveler && l.from !== 'traveler').slice(-2);
     const inRole = (text: string) =>
-      !(actor === 'baba-rada' && /\bI (see|saw|watch)\b/i.test(text)) &&
-      !(actor !== 'lamia' && /\bI (?:can |will |shall )?bless\b/i.test(text));
+      !(actor === 'baba-rada' && /\bblind\b/i.test(CAST[actor].history) && /\bI (see|saw|watch)\b/i.test(text)) &&
+      !(actor !== roles.well.keeper && /\bI (?:can |will |shall )?bless\b/i.test(text));
     const role = actor ? rolePrompt(village, actor) : villageRules + '\nYou are the Scribe. Report only the specified event in third person.';
     const task = [...prior.map(l => l.speaker + ': ' + l.text),
       actor ? 'Speak as ' + line.speaker + ' to ' + (line.listener ?? (line.privateToTraveler ? 'the Traveler' : 'the village')) + ' in first person.' : '',
@@ -87,7 +87,7 @@ export async function perform(village: SocialVillage, start: number, think: Thin
       };
       let words = extract(await think(role, task));
       if (!words && direction && retry) {
-        words = extract(await think(villageRules + ' You play ' + line.speaker + '.', direction + ' Give your exact words in one short sentence. No explanation.'));
+        words = extract(await think(role, direction + ' Give your exact words in one short sentence. No explanation.'));
       }
       if (!words || !keepsBeat(line.text,words) || /\bbeds?\b/i.test(words) || !inRole(words) || words === line.text || words.split(/\s+/).length > 38 || !/[.!?]$/.test(words) ||
           /\b(\w+(?:\s+\w+){3})\b.*\b\1\b/i.test(words) || /\b(?:basil|yarrow|altar)\b/i.test(words) ||

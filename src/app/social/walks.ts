@@ -1,7 +1,7 @@
 import { computeFacing, findPath, isTileWalkable, type GridPoint } from '../../engine/pathfinding';
 import type { VillageSimulation } from '../../engine/simulation';
 import { beanFence, cell, homes, square, well } from '../../world/packs/villagePlan';
-import { CAST, isPerson, PEOPLE, type Person } from './cast';
+import { village, CAST, isPerson, PEOPLE, type Person } from './cast';
 import type { Line, SocialVillage } from './simulation';
 
 const houses: Record<Person,string> = {
@@ -15,10 +15,11 @@ const work: Record<Person,keyof typeof places> = {
   stoyan:'bridge', tsveta:'garden', 'samodiva-raina':'spring', 'kuker-marin':'square', 'baba-rada':'garden', lamia:'well',
 };
 export type Request = { speaker: Person; listener: Person; topic: string };
-const names = PEOPLE.flatMap(id => [CAST[id].name,...CAST[id].name.split(' ')].map(name => ({ name, id })))
-  .sort((a,b) => b.name.length-a.name.length);
 function named(text: string) {
-  return names.find(({name}) => new RegExp('^@?' + name + '\\b','i').test(text));
+  const value = text.replace(/^@/, '').toLowerCase();
+  return PEOPLE.flatMap(id => [CAST[id].name,...CAST[id].name.split(' ')].map(name => ({ name, id })))
+    .sort((a,b) => b.name.length-a.name.length)
+    .find(({name}) => value.startsWith(name.toLowerCase()) && !/^[\p{L}\p{N}]/u.test(value.slice(name.length)));
 }
 export function requestMeeting(text: string, selected: string): Request | undefined {
   const parts = text.trim().match(/^(.*?)\b(?:(?:talk|speak|chat)\s+(?:to|with)|find|ask|meet|convince|persuade)\s+(.+)$/i);
@@ -68,7 +69,7 @@ export class VillageWalks {
     // until the two participants have reached the fence shown on the cloth.
     this.meetingAtFence = !!next?.watering && !this.story.watering;
     if (this.meetingAtFence) {
-      for (const id of ['stoyan','tsveta']) this.sim.runtimes.get(id)!.path = [];
+      for (const id of [village.mill.operator,village.garden.keeper]) this.sim.runtimes.get(id)!.path = [];
     }
     // A turn may include several linked replies. Build one chain per group,
     // rooted at the first listener, so nobody waits at a separate meeting.
@@ -94,7 +95,7 @@ export class VillageWalks {
   }
 
   get ready() {
-    if (this.meetingAtFence && ['stoyan','tsveta'].some(id =>
+    if (this.meetingAtFence && [village.mill.operator,village.garden.keeper].some(id =>
       distance(this.sim.runtimes.get(id)!, places.garden) > 1.5)) return false;
     return this.pairs.every(([a,b]) => distance(this.sim.runtimes.get(a)!,this.sim.runtimes.get(b)!) <= 2.25);
   }
@@ -197,10 +198,10 @@ export class VillageWalks {
       } else if (now-last.time>2500) this.passing.add(id);
       r.activityLabel = '';
       const pair = this.pairs.find(p => p.includes(id));
-      if ((id === 'stoyan' || id === 'tsveta') && (this.meetingAtFence || (this.story.watering && !pair))) {
+      if ((id === village.mill.operator || id === village.garden.keeper) && (this.meetingAtFence || (this.story.watering && !pair))) {
         if (r.path.length && distance(r.path.at(-1)!,places.garden)>1.5) r.path = [];
         if (this.walk(id,places.garden,'Meeting at the bean row',1.5)) {
-          const partner = this.sim.runtimes.get(id === 'tsveta' ? 'stoyan' : 'tsveta')!;
+          const partner = this.sim.runtimes.get(id === village.garden.keeper ? village.mill.operator : village.garden.keeper)!;
           r.facing = computeFacing(r,partner,r.facing);
         }
         continue;

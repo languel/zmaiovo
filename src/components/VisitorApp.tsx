@@ -6,7 +6,7 @@ import { perform, rolePrompt } from '../app/social/brain';
 import { SocialHistory } from './SocialHistory';
 import { Network, Pause, Play } from 'lucide-react';
 import { SocialVillage, type TravelerMove } from '../app/social/simulation';
-import { CAST, isPerson } from '../app/social/cast';
+import { CAST, isPerson, visitorNames, storyText, PROPOSALS, rules } from '../app/social/cast';
 import { SocialActions } from './SocialActions';
 import { useEffect, useMemo, useRef, useState, useLayoutEffect, type FormEvent } from 'react';
 import { flushSync } from 'react-dom';
@@ -57,16 +57,19 @@ const HOSTED_OMNI = (() => {
 const AESTHETIC = { ...DEFAULT_AESTHETIC_SETTINGS, characterScale: 1.3, showDecorations: false };
 
 /** Always begin from the authored world, never the research studio's saved world or API settings. */
-function newVisit() {
+function newVisit(prologue: string, seed?: number, restored?: DebugTools) {
   const pack = findWorldPack(DEFAULT_WORLD_PACK_ID)!.build();
-  const social = new SocialVillage(Number(new URLSearchParams(location.search).get('seed')) || 27);
+  const state = restored?.state;
+  const social = restored && state ? restored.restoreStory(state) : new SocialVillage(seed ?? (Number(new URLSearchParams(location.search).get('seed')) || 27));
   const cast = (pack.cast ?? []).map(person => isPerson(person.id) ? {
-    ...person, ...(person.id === 'stoyan' ? { name: 'Stoyan', role: 'Miller' } : {}),
-    identity: CAST[person.id].history, plan: CAST[person.id].motive, voiceStyle: CAST[person.id].voice,
+    ...person, ...(person.id === 'stoyan' ? { role: 'Miller' } : {}),
+    name: seed !== undefined ? CAST[person.id].name : person.id === 'stoyan' ? 'Stoyan' : person.name,
+    identity: storyText(CAST[person.id].history), plan: storyText(CAST[person.id].motive), voiceStyle: storyText(CAST[person.id].voice),
   } : person);
-  pack.context.premise = VISITOR_PROLOGUE;
+  pack.context.premise = prologue;
   const settings: ModelSettings = {
     ...DEFAULT_MODEL_SETTINGS,
+    ...(seed !== undefined ? { narratorName:visitorNames.scribe, playerName:visitorNames.traveler } : {}),
     inferenceMode: 'story-sim',
     localApiEnabled: false,
     autoLoadCachedModel: false,
@@ -76,30 +79,40 @@ function newVisit() {
     interludeSeconds: 10,
     proximityRadiusTiles: EAVESDROP_WHOLE_MAP_RADIUS,
   };
-  const sim = createBrowserSimulation(pack.map, cast, [], settings, pack.context, { timers: 'sim' });
+  const sim = createBrowserSimulation(pack.map, cast, structuredClone(state?.conversations ?? []), settings, pack.context, { timers: 'sim' });
+  if (state) {
+    sim.storySet = true;
+    sim.directorFrozen = sim.paused = true;
+    if (!state.conversations?.length) {
+      void sim.playSocialTurn([{text:prologue}, ...social.lines.slice(rules.events.length)], false, true);
+    }
+  }
   sim.holdStory = true;
   sim.socialScene = social;
   sim.socialWalks = new VillageWalks(sim, social);
   return { sim, cast, settings, social };
 }
 
-export default function VisitorApp() {
-  const [{ sim, cast, social, settings: initial }, setVisit] = useState(newVisit);
+type DebugTools = ReturnType<typeof import('./VillageInspector').loadInspector>;
+export default function VisitorApp({ debug }: { debug?: DebugTools }) {
+  const prologue = debug?.prologue ?? VISITOR_PROLOGUE;
+  const [{ sim, cast, social, settings: initial }, setVisit] = useState(() => newVisit(prologue, debug?.seed, debug));
   const [historyOpen, setHistoryOpen] = useState(false);
   const [speed, setSpeed] = useState(0);
   const rate = historyOpen ? speed : 0;
-  const [paused, setPaused] = useState(false);
-  const [turn, setTurn] = useState(0);
+  const [paused, setPaused] = useState(!!debug?.state);
+  const [turn, setTurn] = useState(social.turn);
   const [visitNumber, setVisitNumber] = useState(0);
   const activeVisit = useRef(sim);
   const [confirmReset, setConfirmReset] = useState(false);
   const [settings, setSettings] = useState(initial);
-  const [entered, setEntered] = useState(false);
+  const [entered, setEntered] = useState(!!debug?.state);
   const [sound, setSound] = useState(false);
   const [musicOn, setMusicOn] = useState(true);
   const [largeText, setLargeText] = useState(false);
   const [lightVoiceStatus, setLightVoiceStatus] = useState(() => phononEngine.getProgress().status);
   const [loomOpen, setLoomOpen] = useState(true);
+  const [response, setResponse] = useState('');
   const [draft, setDraft] = useState('');
   const [composerOpen, setComposerOpen] = useState(false);
   const [trails, setTrails] = useState(false);
@@ -191,16 +204,16 @@ export default function VisitorApp() {
   const [casting] = useState(initialCasting);
   const [speakerId, setSpeakerId] = useState(SCRIBE_ID);
   const [pendingSpeaker, setPendingSpeaker] = useState('');
-  const [chronicle] = useState(() => new VisitorChronicle());
-  const [story, setStory] = useState<ChronicleLine[]>([]);
+  const [chronicle] = useState(() => new VisitorChronicle(debug?.state?.loom));
+  const [story, setStory] = useState<ChronicleLine[]>(() => chronicle.capture(sim.conversations, sim.player.id));
   const welcomeSpoken = useRef(false);
   const names = useMemo(() => new Map([
     [SCRIBE_ID, initial.narratorName], [EVERYONE_ID, 'Everyone'],
     ...cast.map(({ id, name }) => {
       const actor = actorFor(casting, id);
-      return [id, actor && actor.name !== name ? actor.name + ' as ' + name : name] as const;
+      return [id, actor && actor.name !== name && !debug ? actor.name + ' as ' + name : name] as const;
     }),
-  ]), [cast, casting, initial.narratorName]);
+  ]), [cast, casting, initial.narratorName, debug]);
   const loomHeads = useMemo(() => {
     const heads = new Map<string, string>();
     if (!entered) return heads;
@@ -474,7 +487,7 @@ export default function VisitorApp() {
       try {
         // Separate stitched paragraphs give the local voice natural breaths.
         await visit.withVisitorSpeechFloor(async () => {
-          for (const paragraph of VISITOR_PROLOGUE.split('\n\n')) {
+          for (const paragraph of prologue.split('\n\n')) {
             if (audioChoiceEpoch.current !== epoch) break;
             await brainRouter.speakNarration(paragraph, visit.modelSettings);
           }
@@ -492,7 +505,7 @@ export default function VisitorApp() {
   }
 
   async function advance(move?: TravelerMove) {
-    if (socialBusy.current || submitting.current || activeVisit.current !== sim) return;
+    if (sim.directorFrozen || socialBusy.current || submitting.current || activeVisit.current !== sim) return;
     socialBusy.current = true;
     setPerforming(true);
     try {
@@ -530,7 +543,7 @@ export default function VisitorApp() {
         if (activeVisit.current !== sim) return;
         const walks = sim.socialWalks!;
         if (move || !pending) walks.plan(next.lines.slice(before), next);
-        if (!walks.ready || (sim.paused && !direct)) {
+        if (sim.directorFrozen || !walks.ready || (sim.paused && !direct)) {
           setPending({ next, direct });
           return;
         }
@@ -567,7 +580,7 @@ export default function VisitorApp() {
 
   function enter(on: boolean) {
     setEntered(true);
-    sim.openWithAuthoredPrologue(VISITOR_PROLOGUE);
+    sim.openWithAuthoredPrologue(prologue);
 
     setPlayback(on, true);
   }
@@ -603,7 +616,7 @@ export default function VisitorApp() {
   function resetVisit() {
     if (!entered || submitting.current) return;
     if (agent) changeBrain('story');
-    const nextVisit = newVisit();
+    const nextVisit = newVisit(prologue, debug?.seed);
     const keptSettings = { ...sim.modelSettings };
     // Retire the old simulation so delayed ambient turns cannot reappear in the new Loom.
     sim.holdStory = true;
@@ -615,10 +628,11 @@ export default function VisitorApp() {
     villageMusic.resetStory();
     activeVisit.current = nextVisit.sim;
     nextVisit.sim.updateSettings(keptSettings);
-    nextVisit.sim.openWithAuthoredPrologue(VISITOR_PROLOGUE);
+    nextVisit.sim.openWithAuthoredPrologue(prologue);
     setHistoryOpen(false);
     setSpeed(0);
     setPaused(false);
+    setResponse('');
     setTurn(0);
     setPerforming(false);
     socialBusy.current = false;
@@ -650,7 +664,18 @@ export default function VisitorApp() {
     if (!micActive) void submitMessage(draft, speakerId);
   }
 
-  async function submitMessage(originalDraft: string, recipient: string) {
+  async function submitMessage(originalDraft: string, recipient: string, dictated = false) {
+    if (debug && !dictated && originalDraft.trimStart().startsWith('!')) {
+      try {
+        const result = debug.director.command(originalDraft);
+        setResponse(typeof result === 'string' ? result : JSON.stringify(result,null,2));
+        setDraft('');
+        setNotice('');
+      } catch (error) { setResponse(String(error)); }
+      return;
+    }
+    setResponse('');
+    if (sim.directorFrozen) { setNotice('Use !resume before speaking.'); return; }
     const { targetId, question: line } = routeVisitorQuestion(recipient, originalDraft.trim());
     if (!entered || !line || submitting.current) return;
     if (window.matchMedia('(pointer: coarse)').matches) inputRef.current?.blur();
@@ -740,9 +765,43 @@ export default function VisitorApp() {
         setDraft(text);
         return;
       }
-      void submitMessage(text, recipient);
+      void submitMessage(text, recipient, true);
     };
   });
+
+  useLayoutEffect(() => {
+    if (!debug) return;
+    debug.director.stage = {
+      story: social,
+      transcript: () => {
+        if (socialBusy.current || submitting.current) throw new Error('Wait for the current line to finish.');
+        return {loom:chronicle.capture(sim.conversations,sim.player.id), conversations:sim.conversations};
+      },
+      freeze(value) {
+        sim.directorFrozen = value;
+        sim.paused = value;
+        setPaused(value);
+        return { frozen: value, turn: social.turn };
+      },
+      step() {
+        if (!entered || !sim.directorFrozen) throw new Error('Enter the village and use !freeze first.');
+        if (socialBusy.current || submitting.current) throw new Error('A turn is still finishing.');
+        const before = social.lines.length;
+        // Consume a pending walk exactly once. A manual tick uses Story Sim,
+        // without moving bodies or asking a provider for speech.
+        if (pending) {
+          social.commit(pending.next);
+          sim.socialWalks!.release();
+          setPending(undefined);
+        } else social.step();
+        setTurn(social.turn);
+        const lines = social.lines.slice(before);
+        void sim.playSocialTurn(lines, false, true);
+        return { turn: social.turn, phase: social.phase, lines };
+      },
+    };
+    return () => { debug.director.stage = undefined; };
+  }, [debug, social, sim, entered, pending, chronicle]);
 
   const controlState = useRef<() => {entered: boolean}>(() => ({entered: false}));
   useLayoutEffect(() => {
@@ -762,6 +821,7 @@ export default function VisitorApp() {
   useEffect(() => {
     if (!controlsEnabled || !appFrame.current) return;
     return connectVisitor(appFrame.current, {
+      director: debug?.director.command,
       state: () => controlState.current(),
       ready: () => controlState.current().entered,
       move(x,y) {
@@ -770,18 +830,18 @@ export default function VisitorApp() {
         return true;
       },
     });
-  }, [controlsEnabled, sim]);
+  }, [controlsEnabled, sim, debug]);
 
   return (
     <div className="zmaiovo" ref={appFrame} data-large-text={largeText || undefined}>
       <div className="z-cloth">
         <header className="z-header">
           {entered ? (
-              <button className="z-play" type="button" aria-label={paused ? 'Resume village' : 'Pause village'} title={paused ? 'Resume village' : 'Pause village'} onClick={() => setPaused(!paused)}>
+              <button className="z-play" type="button" aria-label={paused ? 'Resume village' : 'Pause village'} title={paused ? 'Resume village' : 'Pause village'} onClick={() => { sim.directorFrozen = false; setPaused(!paused); }}>
                 {paused ? <Play /> : <Pause />}
               </button>
           ) : <span className="z-mark" aria-hidden="true">✣</span>}
-          <h1 className="sr-only">Zmaiovo: A village in drought</h1>
+          <h1 className="sr-only">{debug ? debug.title + ' · ' + debug.subtitle : 'Zmaiovo: A village in drought'}</h1>
           {entered ? <div className="z-story-tools" role="group" aria-label="Story controls">
             <button ref={openComposerButton} type="button" aria-label="Chat" title={composerVisible ? 'Hide chat' : 'Show chat'} aria-controls="z-composer" aria-expanded={composerVisible}
               onClick={composerVisible ? closeComposer : openComposer}><span className="z-control-glyph" aria-hidden="true"><MessageCircle /></span></button>
@@ -791,6 +851,7 @@ export default function VisitorApp() {
             }}><span className="z-control-glyph z-loom-glyph" aria-hidden="true">✣</span></button>
           </div> : <div />}
           <div className="z-tools">
+            {debug && <debug.Inspector social={social} />}
             {entered &&
               <button type="button" aria-label="Network" title={historyOpen ? 'Hide Psychohistory' : 'Show Psychohistory'}
                 aria-controls={historyOpen ? 'z-history' : undefined} aria-expanded={historyOpen} onClick={() => {
@@ -819,10 +880,10 @@ export default function VisitorApp() {
               <div className="z-entry">
                 <div className="z-entry-paper">
                   <span className="z-flower" aria-hidden="true">✣</span>
-                  <h2>Zmaiovo</h2>
-                  <p className="z-subtitle">A village in drought</p>
-                  <p className="z-entry-voice">The Scribe</p>
-                  <p className="z-prologue">{VISITOR_PROLOGUE}</p>
+                  <h2>{debug?.title ?? 'Zmaiovo'}</h2>
+                  <p className="z-subtitle">{debug?.subtitle ?? 'A village in drought'}</p>
+                  <p className="z-entry-voice">{initial.narratorName}</p>
+                  <p className="z-prologue">{prologue}</p>
                   <button type="button" className="z-primary" onClick={() => enter(true)}><Volume2 aria-hidden="true" /> Enter with sound</button>
                   <button type="button" className="z-quiet" onClick={() => enter(false)}>Enter quietly</button>
                 </div>
@@ -854,15 +915,18 @@ export default function VisitorApp() {
                   ))}
                 </ol>
               ) : <p className="z-empty">The story begins when you enter the village.</p>}
-                {social.waitingForTraveler && !composerVisible && <div className="z-choice">
+                {social.waitingForTraveler && !sim.directorFrozen && !composerVisible && <div className="z-choice">
+                  {debug ? social.agenda.map(proposal => <button key={proposal} disabled={performing || waiting}
+                    onClick={() => void advance({ type: 'intervene', proposal })}>{PROPOSALS[proposal]}</button>) : <>
                   <button disabled={performing || waiting} onClick={() => void advance({ type: 'intervene', proposal: 'ration' })}>Ask Rada to count</button>
                   <button disabled={performing || waiting} onClick={() => void advance({ type: 'intervene', proposal: 'trial' })}>Water one row of beans</button>
                   <button disabled={performing || waiting} onClick={() => void advance({ type: 'intervene', proposal: 'dew' })}>Collect dew with Raina</button>
                   <button disabled={performing || waiting} onClick={() => void advance({ type: 'intervene', proposal: 'revolt' })}>Refuse tribute with Marin</button>
+                  </>}
                 </div>}
-                {social.canChallenge && !composerVisible && <div className="z-choice">
-                  <button disabled={performing || waiting} onClick={() => void advance({ type: 'challenge', response: 'return' })}>Tell Rada to send it back</button>
-                  <button disabled={performing || waiting} onClick={() => void advance({ type: 'challenge', response: 'check' })}>Ask Tsveta who sent it</button>
+                {social.canChallenge && !sim.directorFrozen && !composerVisible && <div className="z-choice">
+                  <button disabled={performing || waiting} onClick={() => void advance({ type: 'challenge', response: 'return' })}>{storyText('Tell Rada to send it back')}</button>
+                  <button disabled={performing || waiting} onClick={() => void advance({ type: 'challenge', response: 'check' })}>{storyText('Ask Tsveta who sent it')}</button>
                 </div>}
                 <div aria-hidden="true" style={{ height: composerCover }} />
               </section>
@@ -886,11 +950,14 @@ export default function VisitorApp() {
                   <ChevronDown aria-hidden="true" />
                 </div>
               </div>
-              {isPerson(speakerId) && <SocialActions key={speakerId} target={speakerId} village={social} disabled={performing || waiting || micActive}
+              {isPerson(speakerId) && <SocialActions key={speakerId} target={speakerId} village={social} disabled={sim.directorFrozen || performing || waiting || micActive}
                 onMove={move => void advance(move)} />}
               <div className="z-input">
                 <input ref={inputRef} id="z-question" aria-label={`Say something to ${speakerName}`} placeholder={`Say something to ${speakerName}…`} value={draft}
-                  maxLength={DRAFT_LIMIT} onFocus={() => { dictation?.cancel(); setMicNote(''); }} onChange={(event) => setDraft(event.target.value)} enterKeyHint="send"
+                  maxLength={debug ? 8000000 : DRAFT_LIMIT} onFocus={() => { dictation?.cancel(); setMicNote(''); }} onChange={(event) => {
+                    const value = event.target.value;
+                    setDraft(debug && value.trimStart().startsWith('!') ? value : value.slice(0,DRAFT_LIMIT));
+                  }} enterKeyHint="send"
                   onKeyDown={(event) => {
                     // Safari can report 229 on the Enter that commits an IME candidate.
                     if (event.key !== 'Enter' || event.nativeEvent.isComposing || event.keyCode === 229) return;
@@ -910,6 +977,7 @@ export default function VisitorApp() {
                   <ArrowRight aria-hidden="true" />
                 </button>
               </div>
+              {debug && response && <pre className="z-director-output" role="status">{response}</pre>}
               {micActive || micNote ? <p className="z-notice" role="status">{micStage === 'starting' ? 'Opening browser dictation…' : micStage === 'listening' ? 'Listening… sends when you pause.' : micStage === 'finishing' ? 'Finishing dictation…' : micNote}</p> : null}
               {waiting || notice ? <p className="z-notice" role="status">{notice || (pendingSpeaker ? `${pendingSpeaker} is listening…` : 'Waiting for a pause…')}</p> : null}
               {sound && (lightVoiceStatus === 'error' || lightVoiceStatus === 'unloaded') ? (
@@ -1094,7 +1162,7 @@ export default function VisitorApp() {
             <form method="dialog"><button className="z-primary" type="submit">Close</button></form>
             {brain !== 'story' ? <details className="z-settings-guide" key={brain}>
               <summary>About this brain</summary>
-              <p>The brain plays the villagers and Scribe. Story Sim checks moves and supplies fallback lines.</p>
+              <p>Story Sim keeps the village’s memories and decides which moves are possible. The brain sees each speaker’s character brief, chooses among allowed moves and improvises the words. Story Sim supplies a line if the brain’s version fails its checks.</p>
               {brain === 'omni' ? <p>1.6 GB download over Wi-Fi. Runs on this device.</p> : null}
               {brain === 'liquid-small' ? <p>About 300 MB. Runs on this device.</p> : null}
               {brain === 'ollama' ? <p>The village runs on this Mac.</p> : null}
@@ -1109,8 +1177,8 @@ export default function VisitorApp() {
         }}>
           <section className="z-help-paper">
             <span className="z-flower" aria-hidden="true">✣</span>
-            <h2 id="z-help-title">Zmaiovo</h2>
-            <p className="z-subtitle">A village in drought</p>
+            <h2 id="z-help-title">{debug?.title ?? 'Zmaiovo'}</h2>
+            <p className="z-subtitle">{debug?.subtitle ?? 'A village in drought'}</p>
             <dl>
               {VISITOR_HELP.map(({ title, text }) => <div key={title}><dt>{title}</dt><dd>{text}</dd></div>)}
             </dl>
