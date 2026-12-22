@@ -51,3 +51,59 @@ it('keeps only relevant complete facts and bounded dialogue even after a long vi
   expect(messages.at(-3)?.content).toContain('99');
   expect(scribePrompt('Tell a legend',past,v.describe())).toHaveLength(2);
 });
+
+it('looks for the object across multiple gestures, without treating a shared verb as a memory', () => {
+  const history = [
+    message('I put my bone comb under the bridge. I tie a red scarf around the bell.'),
+    message('I put my cup in the grass.'),
+    message('Tell me a legend. I put my sword in the river.'),
+  ];
+  expect(recallGesture('Where did I put my comb?',history)).toContain('under the bridge');
+  expect(recallGesture('What colour was my scarf?',history)).toContain('red scarf');
+  expect(recallGesture('Where did I put my sword?',history)).toBeUndefined();
+});
+
+it('keeps unrelated dialogue out of a gesture and its consequence', () => {
+  const history = [message('I carry a comb.'), message('One tooth is missing.',true)];
+  const gesture = scribePrompt('I cover the bell with my scarf. Give me choices.',history,'');
+  expect(gesture.at(-1)?.content).toBe('You cover the bell with your scarf.');
+  const cost = scribePrompt('If I open the millrace, what might happen?',history,'');
+  expect(JSON.stringify(cost)).not.toContain('comb');
+  expect(cost[0].content).toContain('Tsveta');
+  expect(stageReply('I cover the bell. Give me choices.', 'I drape the scarf over your bell.')?.fallback).toBe(true);
+});
+
+it('carries both choices in each scene all the way to the promised conversation', () => {
+  for (const plan of [undefined,'revolt','ration','dew','pending'] as const) {
+    const plans = new SocialVillage(27).publicPlans;
+    if (plan === 'pending') plans.revolt.names.push('Kuker Marin');
+    else if (plan) plans[plan].enacted = true;
+    const reply = stageReply('Give me two choices.', 'The wind is rising.',plans)!.text;
+    for (const answer of ['first','second']) {
+      const command = chosenMeeting(answer,reply)!;
+      const request = requestMeeting(command,'narrator')!;
+      const village = new SocialVillage(27);
+      expect(village.talk({type:'send',request,text:command})).toBe(true);
+      expect(village.hasRequest).toBe(true);
+      const start = village.lines.length;
+      village.step();
+      expect(village.hasRequest).toBe(false);
+      expect(village.lines[start]).toMatchObject({from:request.speaker,to:request.listener});
+      expect(village.lines[start].text).toContain(request.topic);
+      expect(village.lines[start+1]).toMatchObject({from:request.listener,to:request.speaker});
+    }
+  }
+});
+
+it('distinguishes a question about cost from a reference to a past object', () => {
+  const history = [
+    message('I tie a blue thread on the gate.'), message('The thread flutters.',true),
+    message('Is the river safe?'),message('Nobody knows.',true),
+  ];
+  const cost = scribePrompt('If I take the first jar, what might it cost me?',history,'');
+  expect(cost).toHaveLength(2);
+  expect(cost.at(-1)?.content).toContain('what do I risk');
+  const follow = scribePrompt('What if I cut it?',history,'');
+  expect(follow).toHaveLength(4);
+  expect(follow[1].content).toContain('blue thread');
+});

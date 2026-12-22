@@ -795,7 +795,7 @@ export class VillageSimulation {
 
   // Social visits own their facts. Dialogue can describe water without releasing Lamia.
   socialWalks?: import('../app/social/walks').VillageWalks;
-  socialScene?: { readonly publicPlans?: import('../app/scribeDirector').Plans; readonly tally: boolean; readonly markedBed: boolean; describe(): string; briefing(): string; roleBrief(id: string): { context: string; replies: string[] } | undefined };
+  socialScene?: { readonly scribePlans?: import('../app/scribeRecord').Plans; readonly tally: boolean; readonly markedBed: boolean; describe(): string; briefing(): string; roleBrief(id: string): { context: string; replies: string[] } | undefined };
 
   async playSocialTurn(lines: readonly { source?: ChatMessage['source']; from?: string; to?: string; text: string }[], direct: boolean, silent = false) {
     if (!lines.length) return;
@@ -3200,7 +3200,7 @@ export class VillageSimulation {
           world: this.world,
           cast: this.castPronouns(),
           prompt: userText,
-          plans: this.socialScene?.publicPlans,
+          plans: this.socialScene?.scribePlans,
           social: this.socialScene?.describe(),
           guidance,
           sceneContext: guidance ?? this.socialScene?.describe() ?? this.buildSceneContext(),

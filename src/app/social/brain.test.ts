@@ -59,3 +59,13 @@ describe('village brain', () => {
     expect(offered).toBeGreaterThan(0);
   });
 });
+
+it('keeps questions open and prevents invented promises or a changed count', async () => {
+  const { keepsBeat } = await import('./brain');
+  expect(keepsBeat('When the bells fall quiet, who fills the jars?', 'Samodiva fills the jars.')).toBe(false);
+  expect(keepsBeat('When the bells fall quiet, who fills the jars?', 'Who brings water when the ringing stops?')).toBe(true);
+  expect(keepsBeat('You don’t have my word yet.', 'I promise to help.')).toBe(false);
+  expect(keepsBeat('Two houses. One handle.', 'One house. One jar.')).toBe(false);
+  expect(keepsBeat('I’ll bring the jar.', 'I will carry the jar yourself.')).toBe(false);
+  expect(keepsBeat('The soil held water.', 'The river is safe to drink.')).toBe(false);
+});

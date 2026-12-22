@@ -656,8 +656,8 @@ export default function VisitorApp() {
     if (window.matchMedia('(pointer: coarse)').matches) inputRef.current?.blur();
     setMicNote('');
     const directed = targetId === SCRIBE_ID;
-    const previous = story.at(-1);
-    const choice = directed && previous?.senderId === SCRIBE_ID && chosenMeeting(line, previous?.text);
+    const previous = directed && visitorThread(sim.conversations, sim.player.id, castIds).at(-1);
+    const choice = previous && previous.scribeReply && previous.senderId === SCRIBE_ID && chosenMeeting(line, previous?.text);
     const request = requestMeeting(choice || (directed ? line.replace(/^scribe[, ]+/i, '') : originalDraft.trim()),targetId);
     if (request) {
       if (socialBusy.current) setNotice('Let this voice finish, then ask again.');

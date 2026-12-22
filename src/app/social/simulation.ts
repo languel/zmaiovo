@@ -330,6 +330,12 @@ export class SocialVillage {
     if (this.accomplished.dew || this.accomplished.revolt || this.accomplished.recount) return this.phase;
     return 'impasse';
   }
+  // The Scribe needs to distinguish “never” from “not this round” even after the trace rolls over.
+  get scribePlans() {
+    const plans: import('../scribeRecord').Plans = this.publicPlans;
+    for (const id of this.expired) if (!plans[id].enacted) plans[id].expired = true;
+    return plans;
+  }
   get publicPlans() {
     return Object.fromEntries(PLANS.map((plan) => [plan, {
       enacted: this.accomplished[plan],

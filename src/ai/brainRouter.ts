@@ -1,3 +1,4 @@
+import { settledFact, pledgeRecord } from '../app/scribeRecord';
 import { type Plans, recallGesture, scribeIntent, scribePrompt, stageReply } from '../app/scribeDirector';
 import { villageRules } from '../app/social/brain';
 import { LIQUID_SMALL_MODEL } from '../app/visitorBrain';
@@ -1065,6 +1066,10 @@ class BrainRouter {
     settings: ReplyModelSettings;
     onChunk?: (chunk: string) => void;
   }): Promise<{ text: string; source: ChatMessage['source']; durationMs: number }> {
+    if (params.social && ['record','play'].includes(scribeIntent(params.prompt))) {
+      const fact = (params.plans && scribeIntent(params.prompt) === 'record' && pledgeRecord(params.prompt,params.plans)) || settledFact(params.prompt,params.plans);
+      if (fact) return {text:fact, source:'story-sim', durationMs:0};
+    }
     const narratorName = params.settings.narratorName.trim() || 'Scribe';
     const toneHint =
       params.settings.narratorStyle === 'dungeon-master'
@@ -1097,7 +1102,7 @@ class BrainRouter {
 
     if (params.social && scribeIntent(params.prompt) === 'memory') {
       const recalled = recallGesture(params.prompt, params.history);
-      if (recalled) return {text:recalled, source:'story-sim', durationMs:0};
+      return {text:recalled ?? 'I left a blank in the margin there, Traveler. Will you tell me again?', source:'story-sim', durationMs:0};
     }
     const compact = params.social ? scribePrompt(params.prompt, params.history, params.social, params.guidance, params.plans) : params.settings.compactVisitorPrompt
       ? [

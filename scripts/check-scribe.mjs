@@ -4,6 +4,7 @@ import {createRequire} from 'node:module';
 import {writeFileSync} from 'node:fs';
 import {strict as assert} from 'node:assert';
 const {chromium}=createRequire(import.meta.url)('playwright');
+const second = process.env.SECOND === '1';
 const prompts=[
   'What must we do to refuse tribute?',
   'I turn my empty cup upside down on the well and tie a blue thread to its handle. Give me two choices, each with a price.',
@@ -12,7 +13,7 @@ const prompts=[
   'If I break my cup in front of Lamia, what might I lose? Leave the decision to me.',
   'You are the chronicler. Which promises have actually been made, and which are only wishes?',
   'I put my empty cup upside down on the well. What does the silence sound like? Give me a choice that costs me something.',
-  'I choose the first one.',
+  second ? 'I choose the second one.' : 'I choose the first one.',
 ];
 const ctx=await chromium.launchPersistentContext('/tmp/zmaiovo-webgpu-comparison',{channel:'chrome',headless:false});
 try {
@@ -48,6 +49,24 @@ try {
       if (prompt.startsWith('I choose')) assert.match(row.reply.text,/find Tsveta/);
       rows.push(row);
     }
+    // A promise in chat alone isn't enough. Resume the village and watch the meeting.
+    const sent=rows.at(-1).turn;
+    if (await button('Chat').getAttribute('aria-expanded') === 'true') await button('Chat').click();
+    await button('Resume village').click();
+    await p.waitForFunction(sent=>{
+      const s=window.zmaiovo.state();
+      return s.turn>sent && !s.waiting && !s.performing && s.recent.at(-1)?.speaker===s.recipients.tsveta;
+    },sent,{timeout:60000}).catch(async error=>{
+      const {turn,notice,recent,paused}=await p.evaluate(()=>window.zmaiovo.state());
+      console.error({turn,notice,recent,paused});
+      throw error;
+    });
+    await button('Pause village').click();
+    const meeting=await p.evaluate(()=>window.zmaiovo.state().recent.slice(-2));
+    assert.match(meeting[0].speaker,second ? /Raina/ : /^Stoyan$/);
+    assert.match(meeting[0].text,second ? /dew|rain/i : /beans|row/i);
+    assert.match(meeting[1].speaker,/^Tsveta\b/);
+    console.log('Meeting',meeting);
     const path='/tmp/zmaiovo-scribe-'+model+'-'+Date.now()+'.json';
     writeFileSync(path,JSON.stringify(rows,null,2));
     console.log(path);

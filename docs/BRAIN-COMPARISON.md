@@ -1,5 +1,7 @@
 # Comparing dialogue brains
 
+The [Scribe lab](SCRIBE-LAB.md) compares LFM3 on WebGPU and Ollama, with repeatable prompts, nine simulated villages and a browser test of both meeting choices.
+
 Use **Settings → Story brain**. Story Sim is the default on every fresh visit. Compare the same question on a fresh visit (for example, ask Lamia, “Will you accept my honey as an offering?”). The Settings panel reports the actual reply source and elapsed time; with sound on the time may include playback. The “with audio” label reflects the sound toggle, not proof of the speech engine used. If a generated answer is too repetitive and Story Sim substitutes a line, the UI reports Story Sim. A failed request keeps an editable draft and never silently sends it to a different provider.
 
 Story Sim supplies the default village. A loaded on-device brain or local Ollama handles direct replies, autonomous dialogue and narration. It can choose among legal moves. Remote providers require **Use for automatic turns** to receive background scene prompts. These can include role context and recent exchanges and can trigger several billable requests per turn. The authored opening stays fixed. The Scribe receives guidance from the current world state. Check Psychohistory for rejected lines and Story Sim substitutions. **Omni voice for replies** is a separate opt-in for direct replies when Omni is ready. Comparison prose cannot itself refill the well. Cloud brain choices can receive the current dialogue context but never raw microphone audio; dictation is separate.
