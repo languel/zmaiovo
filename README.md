@@ -1,62 +1,31 @@
 # Zmaiovo
 
-[Direct a social experiment, create a world or save a visit](docs/DIRECTOR.md).
+By dawn, the village well fills one jar. The river still turns the mill, but nobody knows whether the water is safe to drink. Would you risk a row of beans to find out?
 
-[Let a browser agent play the Scribe, automate a visit or compare parallel villages](docs/BROWSER-AGENT.md).
+**[Enter the village](https://languel.github.io/zmaiovo/)** · **[Open Director Mode](https://languel.github.io/zmaiovo/?debug=1)** · [Watch the walkthrough](https://www.youtube.com/watch?v=e54AvJl5MnQ)
 
-An embroidered village in drought. Enter the village and talk to the Scribe, a villager, or Everyone. Tap a figure to select them, or hold to follow them with the camera. Drag or pinch to take the camera back.
+![Stoyan proposes a canal. Tsveta asks who will feed her family if it ruins the garden. Their words appear beside the embroidered village in the Loom.](docs/images/first-jar.png)
 
-Zmaiovo is the visitor-facing piece. The world editor and broader research tools stay in [seloai](https://github.com/languel/seloai). The starting village and engine come from seloai's `v0.4.0-studio` baseline (commit `156bd4a`). This repo starts with the extracted visitor build rather than importing the research history.
+Zmaiovo is an interactive story about six neighbours in a Bulgarian folklore village. You arrive as the Traveler. People walk to find one another, pass on what they’ve heard, and decide whose word to trust. A promise lasts for one round. The memory of who kept it can change the next.
 
-**Initial proof:** [v0.0.1](https://github.com/languel/zmaiovo/tree/v0.0.1) · [Public preview](https://languel.github.io/zmaiovo/) · [Handoff and next steps](HANDOFF.md)
+## Your first visit
 
-## The first jar
+Choose **Enter quietly** to start reading right away, or **Enter with sound** for voices and live music. You can play in a phone or desktop browser without an account or API key.
 
-By dawn the well fills one jar. Six neighbours disagree about what to do next. Listen until someone asks for help, or approach anyone and carry their words across the village. A promise lasts one round. Trust and memory carry into the next.
+- **Listen.** The Scribe keeps a record of each exchange in the Loom. Tap the stitched cross to hide it and watch the village.
+- **Speak.** Tap any villager, then the speech bubble. Ask what they need, carry a message, or try a request like “Stoyan, ask Raina about the swallows.”
+- **Follow a change of mind.** Open **Network** and choose a portrait to see who trusts whom. Scrub the timeline to see when support for a proposal changed.
 
-Tap **Network** to open Psychohistory during a visit. Select a portrait to see whom that villager trusts, or a proposal to see who supports it. Drag to pan, pinch or scroll to zoom, and tap **Frame all** to fit the graph. **Sentiment** compares proposals over time. **Trust** shows one villager’s relationships in detail. Scrub the timeline to revisit a turn and tap **Latest** to catch up.
+## Director Mode
 
-[Two-minute video walkthrough](docs/FIRST-JAR-WALKTHROUGH.md) · [World rules and Psychohistory](docs/SOCIAL-VILLAGE.md) · [Dialogue brains](docs/BRAIN-COMPARISON.md)
+What if the miller already knew how much of her garden the weaver was willing to risk?
 
-## OpenAI village brain
+[Open Director Mode](https://languel.github.io/zmaiovo/?debug=1&seed=27) and tap the **book** beside the speaker. Choose **Stoyan**’s portrait, open **Already heard**, and check the account about one row of beans. Choose **Apply & restart**, then enter quietly. Listen for what he offers first.
 
-For local text dialogue, set `ZMAIOVO_OPENAI_API_KEY` in the ignored `.env.local` file and restart the dev server. Choose **Settings → Brain → OpenAI · API key** on localhost. Choose GPT-4.1 mini (default), GPT-6.3 Astra, GPT-6.2 Sol or GPT-6 Luna. Your project needs access to the selected model. API usage is billed separately. Leave **Use for automatic turns** off to keep background turns on Story Sim. On the public site, choose **OpenRouter · Key** and look under **OpenAI · Paid via OpenRouter** for currently listed GPT models. This requires an OpenRouter key and credits. Direct OpenAI keys work only on the local server.
+You can change the cast’s motives, relationships, and opening exchanges. Save a **world** to share a starting point, or save a **state** so someone can pick up at the same turn.
 
-## Run locally
+[Director’s guide](docs/DIRECTOR.md) · [World template](examples/world.template.json) · [How the village makes decisions](docs/SOCIAL-VILLAGE.md)
 
-```sh
-pnpm install --frozen-lockfile
-pnpm dev --host 127.0.0.1 --port 5184
-```
+## Work on Zmaiovo
 
-The public preview needs no account, API key, or dialogue-model download by default. It uses Story Sim, the on-device Light Voice (downloaded on first use with sound), and the procedural village band. The Loom records the opening and each exchange for the current visit. Stitched heads identify speakers; the Scribe keeps the cross. The Loom shows readable place names in character lines and preserves what visitors type. The stitched cross shows or hides that log; the speech bubble independently opens or closes the composer. The whole village is in earshot by default, one conversation at a time. Following a villager moves the camera and centers the spatial mix on them. Visits start fresh and don't import or overwrite the studio's saved worlds. **Everyone** records one shared message and lets two rotating villagers reply in turn. **Settings → Reset story** returns to the opening and the Scribe without changing the selected brain or display settings.
-
-On a phone, opening chat doesn't open the keyboard. Press Return to send a typed message. Tap the mic and speak; it sends when the browser detects the end of the utterance. Tap Stop to keep a draft instead. Dictation uses the browser's speech service when available; on some in-app browsers you may need to open the preview in Safari. Zmaiovo itself doesn't record or store your microphone audio. This is separate from Light Voice playback and the private GPT-Live pilot.
-
-A separate [private OpenAI pilot](docs/OPENAI-LIVE-DEMO.md) uses GPT-Live 1.2 for voice and Luna for village turns. It needs an authorized server-side key, is off by default, and has not been tested against the paid upstream service. The private Live pilot is not deployed; it is separate from the public preview.
-
-`pnpm build` produces a static build. `pnpm test --maxWorkers=2 --minWorkers=1` runs the regression suite.
-
-### Pattern book
-
-The village opens with the Balkan cast. The cast picker is hidden. Existing cast links still select performers without changing story decisions or voices. Try `?cast=balkan&human-visitor=dara&stoyan=ognyan`. Use `?cast=classic` for the original ensemble. Numeric wardrobe links still work.
-
-Open [the classic cast](http://127.0.0.1:5184/catalog.html#cast) and choose **Wear** under any number of characters, then **View village**. The URL keeps that combination. Click a figure to see its front, side and back against linen, dark cloth or the village. In [Needlework](http://127.0.0.1:5184/catalog.html#needlework), change the seed to vary a motif. Reference numbers follow the original scan order. All stitches are generated in code.
-
-PNG preserves thread relief on transparency. SVG gives each stitch its own path. JSON stores ordered `[x0, y0, x1, y1, hex, width]` strands measured from the centre of the swatch, with positive Y pointing down. The generators in `src/art/needle` supply both the pattern book and the animated cast.
-
-The village drawing and walkable terrain share `src/world/packs/villagePlan.ts`. The six scenery dyes live in `scripts/embroidery/floss.mjs`. After editing the plan, scenery, thread relief or motifs used in the landscape, run `pnpm assets:village` with Node 22.6+ and `cwebp` on PATH to rebuild both WebP resolutions. The checked-in images suffice for ordinary builds.
-
-### Dialogue brain comparisons
-
-See [setup and a comparison checklist](docs/BRAIN-COMPARISON.md) for Story Sim, on-device Liquid models, temporary OpenRouter access, the time-limited hosted Omni test, and private text providers.
-
-### Legacy private dialogue routes
-
-Start only one backend at a time on the Mac. The published static build ignores these settings.
-
-- `ZMAIOVO_DIALOGUE=ollama pnpm dev --host 127.0.0.1 --port 5184`: use the installed Liquid `lfm3-1.7b-pi:latest` through local Ollama.
-- `ZMAIOVO_DIALOGUE=pratt pnpm dev --host 127.0.0.1 --port 5184`: use the server's `PRATT_LLM_API_KEY` and PrattLLM's `pratt-qwen` for typed visitor turns. Keep this to authorized Pratt testing; do not use the institutional key to serve anonymous visitors.
-- [OpenAI Live pilot](docs/OPENAI-LIVE-DEMO.md): enable it separately on localhost with a project key. [Sign in with ChatGPT](https://developers.openai.com/siwc/quickstart) supports eligible Responses API requests, not the documented [GPT-Live WebRTC credential](https://developers.openai.com/api/docs/guides/voice-webrtc?voice-api=live).
-
-When a private dialogue backend is configured, Settings identifies the brain and the source of the last reply. The key stays on the server; the village does not send ambient activity through the Pratt or Ollama test lane.
+The [collaborator quickstart](docs/GETTING-STARTED.md) covers a first story experiment, local setup, and where to make a change. The [technical guide](docs/TECHNICAL.md) links to the simulation, dialogue, art, and agent tools.
